@@ -1083,7 +1083,7 @@
 		border-radius: var(--radius-md);
 		box-shadow: none;
 	}
-	.atelic-ui .highlight-card-media .ph {
+	.atelic-ui .highlight-card:not(.is-wide) .highlight-card-media .ph {
 		padding: 8px;
 		font-size: 0.62rem;
 	}

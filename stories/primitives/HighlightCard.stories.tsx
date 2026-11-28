@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { Button, GridLayout, HighlightCard } from "../../src/primitives";
+import { Button, GridLayout, HighlightCard, ImageFrame } from "../../src/primitives";
 import { journalCards, longWord, menuCards, recentOrders } from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -300,10 +300,22 @@ export const WidePlaceholder: Story = {
 		image: undefined,
 		placeholder: "Photo: the morning bake on the racks",
 	},
-	render: wideRender,
+	render: (args) => (
+		<>
+			<HighlightCard {...args} />
+			<div style={{ marginTop: 24, maxWidth: 320 }}>
+				<ImageFrame placeholder="Photo: a frame of its own" aspectRatio="4/3" />
+			</div>
+		</>
+	),
 	play: async ({ canvas }) => {
 		const brief = canvas.getByText("Photo: the morning bake on the racks");
 		await expect(brief).toBeVisible();
+		// The brief sets as one in a frame of its own does, not as the compact square's.
+		const own = getComputedStyle(canvas.getByText("Photo: a frame of its own"));
+		await expect(getComputedStyle(brief).fontSize).toBe(own.fontSize);
+		await expect(getComputedStyle(brief).paddingTop).toBe(own.paddingTop);
+		await expect(Number.parseFloat(getComputedStyle(brief).fontSize)).toBeGreaterThanOrEqual(12);
 		const box = brief.getBoundingClientRect();
 		await expect(Math.round(box.width)).toBe(320);
 		await expect(box.right).toBeLessThan(
