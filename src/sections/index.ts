@@ -101,6 +101,7 @@ export { type LegalBlock, type LegalDoc, LegalPage, type LegalPageProps } from "
 export {
 	type LinkColumn,
 	type LinkColumnLink,
+	type LinkColumnMore,
 	LinkColumns,
 	type LinkColumnsProps,
 	LinkRow,

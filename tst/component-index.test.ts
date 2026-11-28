@@ -46,9 +46,43 @@ function indexedNames(): Set<string> {
 	return names;
 }
 
+/**
+ * The names a row of the index lists for an entry: the backticked names in
+ * its first column, outside any parenthesis (which describes, never lists).
+ */
+function rowsFor(entry: string): string[] {
+	const names: string[] = [];
+	for (const line of componentIndex().split("\n")) {
+		if (!line.startsWith("|")) continue;
+		const [, first = "", where = ""] = line.split("|");
+		if (!where.includes(`\`@atelic-action/ui/${entry}\``)) continue;
+		const listed = first.replace(/\([^)]*\)/g, "");
+		for (const m of listed.matchAll(/`([A-Za-z][A-Za-z0-9]*)`/g)) names.push(m[1]);
+	}
+	return names;
+}
+
+/** Every name an entry's index file exports, values and types alike. */
+function namesExportedBy(entry: string): Set<string> {
+	const source = readFileSync(join(ROOT, "src", entry, "index.ts"), "utf8");
+	const names = new Set<string>();
+	for (const block of source.matchAll(/export\s+(?:type\s+)?\{([^}]*)\}/g)) {
+		for (const raw of block[1].split(",")) {
+			const item = raw.trim().replace(/^type\s+/, "");
+			if (item) names.add(item.split(/\s+as\s+/).pop() ?? item);
+		}
+	}
+	return names;
+}
+
 describe("the Component Index", () => {
 	it("is where the README says it is", () => {
 		expect(componentIndex()).toContain("| Export | Entry | What It Is For | Storybook |");
+	});
+
+	it.each(ENTRIES)("lists only names the %s entry really exports", (entry) => {
+		const exported = namesExportedBy(entry);
+		expect(rowsFor(entry).filter((name) => !exported.has(name))).toEqual([]);
 	});
 
 	it.each(ENTRIES)("names every component the %s entry exports", (entry) => {
