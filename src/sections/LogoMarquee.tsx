@@ -18,9 +18,11 @@ const LOGO_MARQUEE_SPEED = 32;
 
 /**
  * Dark band with an infinitely scrolling row of chips, a use of `Marquee`:
- * the chips at the band's own pace, no dividers, and no pause on hover, as
- * the band always was. Under reduced motion the row stands still and wraps
- * to a centered block (its sheet's own rule), so nothing needs scrolling.
+ * the chips at the band's own pace and no dividers. It stops as every
+ * marquee does: at its toggle, under a resting pointer where the device
+ * hovers, and under the keyboard's focus. Under reduced motion the row
+ * stands still and wraps to a centered block (its sheet's own rule), so
+ * nothing needs scrolling.
  */
 export function LogoMarquee({
 	items,
@@ -35,7 +37,6 @@ export function LogoMarquee({
 			pauseLabel={pauseLabel}
 			speed={LOGO_MARQUEE_SPEED}
 			dividers={false}
-			pauseOnHover={false}
 		>
 			{items.map((item, i) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: two items may share a label

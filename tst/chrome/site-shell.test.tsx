@@ -81,6 +81,71 @@ describe("SiteShell", () => {
 		expect(hidden.container.querySelector(".mm-cta")).not.toBeNull();
 	});
 
+	it("puts a page's own action in the header, the menu, and the sticky bar, its own sticky words and timing too", () => {
+		const pageCTA = {
+			label: "Order wholesale",
+			href: "/wholesale/order",
+			stickyLabel: "Order",
+			stickyFromTop: false,
+		};
+		const { container } = renderShell({ pageCTA });
+		expect(container.querySelector(".nav-cta a")).toHaveAttribute("href", "/wholesale/order");
+		expect(container.querySelector(".mm-cta")).toHaveAttribute("href", "/wholesale/order");
+		const bar = container.querySelector(".sticky-cta") as HTMLElement;
+		expect(within(bar).getByRole("link", { name: "Order" })).toHaveAttribute(
+			"href",
+			"/wholesale/order",
+		);
+		// The page's timing, not the interior page default of showing from the top.
+		expect(bar).not.toHaveClass("show");
+		expect(container.querySelector(`a[href="${testSite.cta.href}"]`)).toBeNull();
+	});
+
+	it("bases a page's own action and logo under the base path", () => {
+		const { container } = renderShell({
+			basePath: "/proto",
+			pageCTA: { label: "Order wholesale", href: "/wholesale/order" },
+			pageLogo: { alt: "Wholesale", onLight: "/marks/ink.svg", onDark: "/marks/light.svg" },
+		});
+		expect(container.querySelector(".nav-cta a")).toHaveAttribute("href", "/proto/wholesale/order");
+		const marks = [...container.querySelectorAll(".nav-logo img")].map((img) =>
+			img.getAttribute("src"),
+		);
+		expect(marks).toContain("/proto/marks/ink.svg");
+		expect(marks).toContain("/proto/marks/light.svg");
+	});
+
+	it("wears a page's own logo in the header only, the footer keeping the site's", () => {
+		const pageLogo = { alt: "Wholesale", onLight: "/marks/ink.svg", onDark: "/marks/light.svg" };
+		const { container } = renderShell({ pageLogo });
+		const header = [...container.querySelectorAll(".nav-logo img")].map((img) =>
+			img.getAttribute("src"),
+		);
+		expect(header).toEqual(expect.arrayContaining(["/marks/ink.svg", "/marks/light.svg"]));
+		expect(header).not.toContain(testSite.logo.src);
+		const footer = [...(container.querySelector("footer")?.querySelectorAll("img") ?? [])].map(
+			(img) => img.getAttribute("src"),
+		);
+		expect(footer).toContain(testSite.logo.src);
+		expect(footer).not.toContain("/marks/ink.svg");
+		expect(footer).not.toContain("/marks/light.svg");
+		// The lockup still links home under the site's name.
+		const home = container.querySelector(".nav-logo") as HTMLElement;
+		expect(home).toHaveAttribute("href", "/");
+	});
+
+	it("leaves the header and the sticky bar on the site's logo and action with neither given", () => {
+		const { container } = renderShell();
+		const header = [...container.querySelectorAll(".nav-logo img")].map((img) =>
+			img.getAttribute("src"),
+		);
+		expect(header).toContain(testSite.logo.src);
+		expect(container.querySelector(".sticky-cta a.btn-primary")).toHaveAttribute(
+			"href",
+			testSite.cta.href,
+		);
+	});
+
 	it("renders the sticky CTA bar unless stickyCTA is off", () => {
 		const shown = renderShell();
 		expect(shown.container.querySelector(".sticky-cta")).not.toBeNull();

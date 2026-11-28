@@ -39,9 +39,8 @@ export interface BreadcrumbListData {
  * page is one address however it is written: `/` and the bare base both
  * name the origin and base with a trailing slash.
  */
-function absolute(origin: string, href: string): string {
+function absolute(site: URL, href: string): string {
 	if (/^[a-z][a-z\d+.-]*:/i.test(href)) return href;
-	const site = new URL(origin);
 	if (href.startsWith("//")) return `${site.protocol}${href}`;
 	const base = site.pathname.replace(/\/+$/, "");
 	const path = href.startsWith("/") ? href : `/${href}`;
@@ -50,11 +49,26 @@ function absolute(origin: string, href: string): string {
 	return `${site.origin}${base}${rest}`;
 }
 
+/** The site's URL, read once; anything short of a full URL with its scheme is refused by name. */
+function siteURL(origin: string): URL {
+	const refuse = () =>
+		new Error(
+			`breadcrumbListJSONLD: the origin must be the site's full URL with its scheme, such as "https://example.com"; got ${JSON.stringify(origin)}`,
+		);
+	if (!/^[a-z][a-z\d+.-]*:\/\//i.test(origin)) throw refuse();
+	try {
+		return new URL(origin);
+	} catch {
+		throw refuse();
+	}
+}
+
 /**
  * The trail as schema.org `BreadcrumbList` data, from the same items a page
  * hands `Breadcrumbs`, each step's page by its full address under `origin`
- * (the site's URL, which for a site served under a base already ends with
- * it). A step before the last with no `href` has no page to name, so it is
+ * (the site's full URL with its scheme, such as `https://example.com`,
+ * which for a site served under a base already ends with it; anything
+ * else, `example.com` among them, throws an Error naming this function). A step before the last with no `href` has no page to name, so it is
  * left out and the steps kept are numbered from 1; the last step, the
  * current page, is always kept, with no `item` when it has no `href`, which
  * the format allows for the last step alone. Plain data, with no React and no DOM, so a
@@ -64,6 +78,7 @@ function absolute(origin: string, href: string): string {
  * `BreadcrumbList` is never put in a head.
  */
 export function breadcrumbListJSONLD(items: BreadcrumbItem[], origin: string): BreadcrumbListData {
+	const site = siteURL(origin);
 	return {
 		"@context": "https://schema.org",
 		"@type": "BreadcrumbList",
@@ -73,7 +88,7 @@ export function breadcrumbListJSONLD(items: BreadcrumbItem[], origin: string): B
 				"@type": "ListItem",
 				position: at + 1,
 				name: step.label,
-				...(step.href ? { item: absolute(origin, step.href) } : {}),
+				...(step.href ? { item: absolute(site, step.href) } : {}),
 			})),
 	};
 }
