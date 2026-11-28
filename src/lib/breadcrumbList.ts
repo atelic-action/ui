@@ -1,3 +1,5 @@
+import { hasBase } from "../routing/basePath";
+
 /** One step of a breadcrumb trail: its words, and the page it opens when it is not the current one. */
 export interface BreadcrumbItem {
 	label: string;
@@ -32,8 +34,10 @@ export interface BreadcrumbListData {
 /**
  * A step's page by its full address, the one its link opens: a full URL as
  * given, a protocol relative one on the origin's protocol, and a path under
- * the origin, kept as it is when it already carries the origin's base, the
- * root with its slash.
+ * the origin and its base, which a path that already carries the base (by
+ * the rule the page's links use, `hasBase`) is not given twice. The home
+ * page is one address however it is written: `/` and the bare base both
+ * name the origin and base with a trailing slash.
  */
 function absolute(origin: string, href: string): string {
 	if (/^[a-z][a-z\d+.-]*:/i.test(href)) return href;
@@ -41,13 +45,9 @@ function absolute(origin: string, href: string): string {
 	if (href.startsWith("//")) return `${site.protocol}${href}`;
 	const base = site.pathname.replace(/\/+$/, "");
 	const path = href.startsWith("/") ? href : `/${href}`;
-	if (
-		base &&
-		(path === base || path.startsWith(`${base}/`) || /^[?#]/.test(path.slice(base.length)))
-	) {
-		return `${site.origin}${path}`;
-	}
-	return path === "/" ? `${site.origin}${base}/` : `${site.origin}${base}${path}`;
+	let rest = base && hasBase(base, path) ? path.slice(base.length) : path;
+	if (rest === "" || /^[?#]/.test(rest)) rest = `/${rest}`;
+	return `${site.origin}${base}${rest}`;
 }
 
 /**
@@ -59,7 +59,9 @@ function absolute(origin: string, href: string): string {
  * current page, is always kept, with no `item` when it has no `href`, which
  * the format allows for the last step alone. Plain data, with no React and no DOM, so a
  * route's head can build it and write it as `JSON.stringify(...)` in a
- * `application/ld+json` script.
+ * `application/ld+json` script. A page with no trail writes no script:
+ * given no items, the list comes back empty, and an empty
+ * `BreadcrumbList` is never put in a head.
  */
 export function breadcrumbListJSONLD(items: BreadcrumbItem[], origin: string): BreadcrumbListData {
 	return {

@@ -62,11 +62,30 @@ describe("breadcrumbListJSONLD", () => {
 			"https://example.com/proto/",
 		).itemListElement;
 		expect(steps.map((step) => step.item)).toEqual([
-			"https://example.com/proto",
+			"https://example.com/proto/",
 			"https://example.com/proto/menu",
-			"https://example.com/proto#hours",
+			"https://example.com/proto/#hours",
 			"https://example.com/proto/protocol",
 		]);
+	});
+
+	it("names the home page one address however it is written", () => {
+		const under = breadcrumbListJSONLD(
+			[
+				{ label: "Home", href: "/" },
+				{ label: "Home again", href: "/proto" },
+				{ label: "Home once more", href: "/proto/" },
+			],
+			"https://example.com/proto",
+		).itemListElement;
+		expect(new Set(under.map((step) => step.item))).toEqual(
+			new Set(["https://example.com/proto/"]),
+		);
+		const [root] = breadcrumbListJSONLD(
+			[{ label: "Home", href: "/" }],
+			"https://example.com",
+		).itemListElement;
+		expect(root.item).toBe("https://example.com/");
 	});
 
 	it("reads any other href as a path from the site's root", () => {

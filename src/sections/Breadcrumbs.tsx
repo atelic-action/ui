@@ -16,6 +16,8 @@ export interface BreadcrumbsProps {
  * marked `aria-current="page"` and never a link. The slash between steps is
  * drawn by the sheet, so a screen reader hears the steps alone. The same
  * items build the trail's structured data through `breadcrumbListJSONLD`.
+ * With no items it draws nothing, and the page writes no structured data
+ * script for the trail either.
  */
 export function Breadcrumbs({ items, ariaLabel = "Breadcrumb", className }: BreadcrumbsProps) {
 	const withBase = useWithBase();
