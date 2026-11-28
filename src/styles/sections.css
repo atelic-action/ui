@@ -2651,7 +2651,10 @@
 	   aligned on its line in tabular numerals. */
 	.atelic-ui .link-columns {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--link-columns-min)), 1fr));
+		grid-template-columns: repeat(
+				auto-fit,
+				minmax(min(100%, var(--_link-columns-min, var(--link-columns-min))), 1fr)
+			);
 		gap: 24px 28px;
 	}
 	.atelic-ui * + .link-columns {
@@ -2660,16 +2663,29 @@
 	.atelic-ui .lc-col {
 		min-width: 0;
 	}
+	/* The column's heading, a heading by role (Component Rules 21) in the
+	   heading face; a heading with a page is the link in the primary's
+	   words, underlined under the pointer. */
 	.atelic-ui .link-columns .lc-head {
-		font-size: 1.1rem;
+		font-family: var(--font-heading, var(--font-sans));
+		font-size: 1.1875rem;
 		font-weight: var(--weight-bold);
+		line-height: 1.2;
 		letter-spacing: 0;
-		padding-bottom: 8px;
+		text-wrap: balance;
+		padding-bottom: 10px;
 		margin-bottom: 6px;
 		border-bottom: 2px solid var(--primary);
 	}
-	.atelic-ui .lc-head a:hover {
+	.atelic-ui .lc-head a {
 		color: var(--primary-ink, var(--primary));
+	}
+	.atelic-ui .lc-head a:hover {
+		text-decoration: underline;
+	}
+	.atelic-ui .link-columns a:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
 	}
 	/* A row, LinkRow: the label and its figure on one line. It sets no space
 	   of its own; a column sets 7px above and below, and a ruled grid its own. */
@@ -2682,6 +2698,25 @@
 	}
 	.atelic-ui .link-columns .lc-link {
 		padding: 7px 0;
+	}
+	/* With rules: a hairline under every row, the rows 9px above and below. */
+	.atelic-ui .link-columns.has-rules .lc-link {
+		padding-block: 9px;
+		border-bottom: 1px solid var(--hairline);
+	}
+	/* The last link under a column's rows, its arrow at the right edge. */
+	.atelic-ui .lc-more {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 12px;
+		font-size: 15.5px;
+		font-weight: var(--weight-bold);
+		color: var(--primary-ink, var(--primary));
+	}
+	.atelic-ui .lc-more:hover {
+		text-decoration: underline;
 	}
 	.atelic-ui a.lc-link:hover {
 		color: var(--primary-ink, var(--primary));

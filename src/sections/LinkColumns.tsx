@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { newTabProps } from "../lib/newTabProps";
 import { useWithBase } from "../routing/BasePathProvider";
 
@@ -18,12 +18,12 @@ export interface LinkColumnLink {
 	count?: ReactNode;
 	/** Opens in a new tab, except on mailto, tel, and sms links. */
 	external?: boolean;
-}
-
-export interface LinkRowProps extends LinkColumnLink {
 	/** Sets a linked row bold in the primary's words, for the rows that lead somewhere among plain ones. */
 	strong?: boolean;
 }
+
+/** `LinkColumns`' row, on its own: every field a column's link takes. */
+export type LinkRowProps = LinkColumnLink;
 
 /**
  * One row: its label, and a figure set right aligned on the same line in
@@ -53,15 +53,33 @@ export function LinkRow({ label, href, count, external, strong = false }: LinkRo
 	);
 }
 
+/** The last link under a column's rows, e.g. to every place the column leaves out. */
+export interface LinkColumnMore {
+	label: string;
+	href: string;
+	/** Opens in a new tab, except on mailto, tel, and sms links. */
+	external?: boolean;
+}
+
 /** A column: a heading, itself a link when it has an `href`, over its links. */
 export interface LinkColumn {
 	heading: string;
 	href?: string;
 	links: LinkColumnLink[];
+	/** A last link under the rows, its arrow at the column's right edge. */
+	more?: LinkColumnMore;
 }
 
 export interface LinkColumnsProps {
 	columns: LinkColumn[];
+	/** A hairline under every row, the rows a little taller, for columns read as lists of places. */
+	rules?: boolean;
+	/**
+	 * The least a column narrows to, in pixels, in place of
+	 * `--link-columns-min` (170px): a larger one sets fewer across, and one
+	 * to a row on a phone.
+	 */
+	minColumnWidth?: number;
 	className?: string;
 }
 
@@ -70,19 +88,36 @@ export interface LinkColumnsProps {
  * its links, as many across as fit: a site's service areas by region, or a
  * hub page's children. A link can carry a figure on its own line, right
  * aligned, so a list of cities reads with their counts in one column. A
- * row with no `href` is words alone. The least a column narrows to is
- * `--link-columns-min` (170px), so a theme can fit two across a phone.
+ * row with no `href` is words alone, and a column may close on a last
+ * link (`more`) with its arrow at the right edge. `rules` draws a hairline
+ * under every row. The least a column narrows to is `--link-columns-min`
+ * (170px), so a theme can fit two across a phone, or `minColumnWidth` for
+ * one set of columns. A column's heading is a heading by role at level 3
+ * (Component Rules 21), so a site's bare heading rules leave it alone.
  */
-export function LinkColumns({ columns, className }: LinkColumnsProps) {
+export function LinkColumns({
+	columns,
+	rules = false,
+	minColumnWidth,
+	className,
+}: LinkColumnsProps) {
 	const withBase = useWithBase();
+	const style =
+		minColumnWidth != null
+			? ({ "--_link-columns-min": `${minColumnWidth}px` } as CSSProperties)
+			: undefined;
 	return (
-		<div className={["link-columns", className].filter(Boolean).join(" ")}>
+		<div
+			className={["link-columns", rules && "has-rules", className].filter(Boolean).join(" ")}
+			style={style}
+		>
 			{columns.map((column, place) => (
 				// biome-ignore lint/suspicious/noArrayIndexKey: two columns may share a heading, so the place keeps the key unique; columns never reorder
 				<div className="lc-col" key={`${place} ${column.heading}`}>
-					<h3 className="lc-head">
+					{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
+					<div className="lc-head" role="heading" aria-level={3}>
 						{column.href ? <a href={withBase(column.href)}>{column.heading}</a> : column.heading}
-					</h3>
+					</div>
 					<ul>
 						{column.links.map((link, at) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: a column may link one page twice, so the place keeps the key unique; links never reorder
@@ -91,6 +126,16 @@ export function LinkColumns({ columns, className }: LinkColumnsProps) {
 							</li>
 						))}
 					</ul>
+					{column.more && (
+						<a
+							className="lc-more"
+							href={withBase(column.more.href)}
+							{...newTabProps(column.more.href, column.more.external)}
+						>
+							{column.more.label}
+							<span aria-hidden="true">→</span>
+						</a>
+					)}
 				</div>
 			))}
 		</div>
