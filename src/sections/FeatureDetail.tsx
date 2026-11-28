@@ -112,7 +112,10 @@ export function FeatureDetail({
 	if (heading === "above") {
 		// The photo comes first in the reading order when flipped, so the stacked
 		// row reads as it looks.
-		const copy = <div className="feature-detail-points">{points}</div>;
+		// With no ticks and no link there is nothing to put beside the photo, so no
+		// empty column is rendered and the photo takes the row.
+		const hasPoints = Boolean((ticks && ticks.length > 0) || link);
+		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
 		return (
 			<article
 				className={["feature-detail", "heading-above", flip && "flip"].filter(Boolean).join(" ")}
