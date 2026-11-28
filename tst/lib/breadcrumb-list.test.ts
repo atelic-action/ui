@@ -124,4 +124,13 @@ describe("breadcrumbListJSONLD", () => {
 		const data = breadcrumbListJSONLD([{ label: "Home", href: "/" }], "https://example.com");
 		expect(JSON.parse(JSON.stringify(data))).toEqual(data);
 	});
+
+	it("refuses an origin that is not a full URL, by name", () => {
+		for (const origin of ["example.com", "localhost:3000", "/proto", ""]) {
+			expect(() => breadcrumbListJSONLD([{ label: "Home", href: "/" }], origin)).toThrow(
+				/^breadcrumbListJSONLD: the origin must be the site's full URL with its scheme/,
+			);
+		}
+		expect(() => breadcrumbListJSONLD([], "example.com")).toThrow(/breadcrumbListJSONLD/);
+	});
 });
