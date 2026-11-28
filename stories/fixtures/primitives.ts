@@ -446,3 +446,29 @@ export const journalCards = [
 		href: "/blog/ten-years",
 	},
 ];
+
+/** The bakehouse's menu by kind, for wide highlight cards: a picture, a badge, and the pages beneath as links. */
+export const menuCards = [
+	{
+		title: "Bread",
+		badge: "Daily",
+		body: "Baked at dawn in the deck ovens, sold until it is gone.",
+		image: { src: "/images/sections/loaves.svg", alt: "Loaves cooling on a rack" },
+		href: "/menu/bread",
+		links: [
+			{ label: "Country sourdough", href: "/menu/bread/sourdough" },
+			{ label: "Three day rye", href: "/menu/bread/rye" },
+			{ label: "Seeded loaf", href: "/menu/bread/seeded" },
+		],
+	},
+	{
+		title: "Cakes",
+		body: "Whole cakes to order, with two days of notice.",
+		image: { src: "/images/sections/cake.svg", alt: "The lemon cake on its stand" },
+		href: "/menu/cakes",
+		links: [
+			{ label: "Wedding cakes", href: "/menu/cakes/wedding" },
+			{ label: "Birthday cakes", href: "/menu/cakes/birthday" },
+		],
+	},
+];
