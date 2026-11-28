@@ -85,7 +85,10 @@ export function Marquee({
 	className,
 }: MarqueeProps) {
 	const [paused, setPaused] = useState(false);
-	const [still, setStill] = useState(false);
+	// Whether the reader asks for less motion: not yet known on the server
+	// and the first paint, then read from the media query in an effect.
+	const [motion, setMotion] = useState<"unknown" | "still" | "moving">("unknown");
+	const still = motion === "still";
 	// Set by a press that lets the row go, so a resting pointer or the focus
 	// the press left behind does not hold it; cleared when they leave.
 	const [released, setReleased] = useState(false);
@@ -94,9 +97,11 @@ export function Marquee({
 	const rowRef = useRef<HTMLUListElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
 	const statusId = useId();
-	// With no toggle the moving row is the control; standing still, there is
-	// nothing to stop, and the row is a plain scrolling region again.
-	const pressable = !pauseControl && !still;
+	// With no toggle the moving row is the control, once the reader is known
+	// to want motion; standing still, there is nothing to stop, and the row
+	// is a plain scrolling region again. Before that it is neither, while the
+	// sheet already moves it for everyone it should.
+	const pressable = !pauseControl && motion === "moving";
 	const toggle = () => setPaused((current) => !current);
 	// A press holds the row still until the next press, which lets it go.
 	const press = () => {
@@ -124,8 +129,11 @@ export function Marquee({
 
 	useEffect(() => {
 		const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-		if (!query) return;
-		const sync = () => setStill(query.matches);
+		if (!query) {
+			setMotion("moving");
+			return;
+		}
+		const sync = () => setMotion(query.matches ? "still" : "moving");
 		sync();
 		query.addEventListener?.("change", sync);
 		return () => query.removeEventListener?.("change", sync);
@@ -239,7 +247,17 @@ export function Marquee({
 				aria-describedby={pressable ? statusId : undefined}
 				onClick={pressable ? onClick : undefined}
 				onKeyDown={pressable ? onKeyDown : undefined}
-				onPointerLeave={pressable && released ? () => setReleased(false) : undefined}
+				// A mouse leaving lets a resting pointer hold the row again; a touch
+				// or a pen leaves on every lift, and a device that hovers keeps its
+				// :hover after a tap, so its release stays until focus leaves or the
+				// next press.
+				onPointerLeave={
+					pressable && released
+						? (event) => {
+								if (event.pointerType === "mouse") setReleased(false);
+							}
+						: undefined
+				}
 				onBlur={
 					pressable && released
 						? (event) => {

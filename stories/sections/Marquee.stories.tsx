@@ -455,3 +455,33 @@ export const NoPauseControlReducedMotion: Story = {
 		await expect(scroller).toHaveAttribute("tabindex", "0");
 	},
 };
+
+/**
+ * A touch press and lift on a device that hovers: the lift's pointer leave
+ * keeps the release, so the tap's sticky hover and the focus it leaves do not
+ * stop the row again; only a mouse leaving ends it.
+ */
+export const NoPauseControlTouch: Story = {
+	args: { pauseControl: false },
+	play: async ({ canvas, userEvent, step }) => {
+		const region = band(canvas);
+		const tap = async (row: HTMLElement) => {
+			const at = { bubbles: true, pointerType: "touch", isPrimary: true } as const;
+			row.dispatchEvent(new PointerEvent("pointerdown", at));
+			row.dispatchEvent(new PointerEvent("pointerup", at));
+			await userEvent.click(row);
+			// React hears a pointer leave from the pointer moving out to the page.
+			row.dispatchEvent(new PointerEvent("pointerout", { ...at, relatedTarget: document.body }));
+		};
+		await step("a tap stops the row", async () => {
+			await tap(pressRow(canvas, "Press to pause"));
+			await expect(running(region)).toHaveLength(0);
+		});
+		await step("a second tap lets it move, and the lift's leave keeps it moving", async () => {
+			await tap(pressRow(canvas, "Press to play"));
+			await new Promise((done) => requestAnimationFrame(() => done(null)));
+			await expect(running(region).length).toBeGreaterThan(0);
+			await expect(pressRow(canvas, "Press to pause")).toHaveFocus();
+		});
+	},
+};
