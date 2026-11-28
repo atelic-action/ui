@@ -238,6 +238,96 @@ describe("relay", () => {
 		expect(result.taken).toBe(false);
 	});
 
+	describe("a destination with `retry: false`", () => {
+		it.each([
+			["answers down", down(new Error("crm answered 503")), "crm answered 503"],
+			["throws", new Error("connect ECONNRESET"), "connect ECONNRESET"],
+		])("gets one try and no wait when it %s", async (_, answer, cause) => {
+			const crm = { ...scripted("crm", answer, delivered), retry: false };
+			let settled = false;
+			const running = relay(SUBMISSION, [crm]).then((result) => {
+				settled = true;
+				return result;
+			});
+			// No time passes, so a wait would still be holding the relay.
+			await vi.advanceTimersByTimeAsync(0);
+			expect(settled).toBe(true);
+			expect(vi.getTimerCount()).toBe(0);
+			const result = await running;
+
+			// Long past the wait: no second try follows.
+			await vi.advanceTimersByTimeAsync(8000);
+			expect(crm.send).toHaveBeenCalledTimes(1);
+			expect(result.taken).toBe(false);
+			expect(result.legs[0]).toMatchObject({
+				destination: "crm",
+				result: { status: "failed", reason: "down" },
+				attempts: 1,
+			});
+			const sent = await reports();
+			expect(sent).toHaveLength(1);
+			expect(sent[0]?.event.tags).toMatchObject({ destination: "crm", reason: "down" });
+			expect(sent[0]?.envelope).toContain("Form relay: crm was down on its one try");
+			expect(sent[0]?.envelope).toContain(cause);
+		});
+
+		it("gets one try and no wait when it times out at its own limit", async () => {
+			const crm = { ...silent("crm", 500), retry: false };
+			let settled = false;
+			const running = relay(SUBMISSION, [crm]).then((result) => {
+				settled = true;
+				return result;
+			});
+			await vi.advanceTimersByTimeAsync(499);
+			expect(crm.signals[0]?.aborted).toBe(false);
+			expect(settled).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(crm.signals[0]?.aborted).toBe(true);
+			expect(settled).toBe(true);
+			expect(vi.getTimerCount()).toBe(0);
+			const result = await running;
+
+			await vi.advanceTimersByTimeAsync(8000);
+			expect(crm.send).toHaveBeenCalledTimes(1);
+			expect(result.legs[0]?.attempts).toBe(1);
+			const sent = await reports();
+			expect(sent).toHaveLength(1);
+			expect(sent[0]?.envelope).toContain("Form relay: crm was down on its one try");
+			expect(sent[0]?.envelope).toContain("crm sent no answer within 500 ms");
+		});
+
+		it("leaves another down destination its second try", async () => {
+			const crm = { ...scripted("crm", down(new Error("crm answered 503"))), retry: false };
+			const email = scripted("email", down(new Error("email answered 503")), delivered);
+			const running = relay(SUBMISSION, [crm, email]);
+			await vi.advanceTimersByTimeAsync(1000);
+			const result = await running;
+
+			expect(crm.send).toHaveBeenCalledTimes(1);
+			expect(email.send).toHaveBeenCalledTimes(2);
+			expect(result.taken).toBe(true);
+			expect(result.legs.map((leg) => leg.attempts)).toEqual([1, 2]);
+			expect(result.legs[1]?.result).toEqual(delivered);
+		});
+	});
+
+	it.each([
+		["true", { retry: true }],
+		["left out", {}],
+	])("tries a down destination once more after the wait when `retry` is %s", async (_, setting) => {
+		const crm = { ...scripted("crm", down(new Error("crm answered 503"))), ...setting };
+		const running = relay(SUBMISSION, [crm]);
+		await vi.advanceTimersByTimeAsync(999);
+		expect(crm.send).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		const result = await running;
+
+		expect(crm.send).toHaveBeenCalledTimes(2);
+		expect(result.legs[0]?.attempts).toBe(2);
+		const sent = await reports();
+		expect(sent[0]?.envelope).toContain("Form relay: crm was down on both tries");
+	});
+
 	it("does nothing after it resolves: no timer is left running", async () => {
 		const email = scripted("email", delivered);
 		await relay(SUBMISSION, [email]);
