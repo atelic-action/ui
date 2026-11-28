@@ -36,10 +36,10 @@ describe("breadcrumbListJSONLD", () => {
 
 	it("keeps a full URL as given and names a step with no page without one", () => {
 		const steps = breadcrumbListJSONLD(
-			[{ label: "Partners", href: "https://example.org/partners" }, { label: "Bread" }],
+			[{ label: "Partners", href: "https://partners.example.com/" }, { label: "Bread" }],
 			"https://example.com",
 		).itemListElement;
-		expect(steps[0].item).toBe("https://example.org/partners");
+		expect(steps[0].item).toBe("https://partners.example.com/");
 		expect(steps[1]).toEqual({ "@type": "ListItem", position: 2, name: "Bread" });
 	});
 
