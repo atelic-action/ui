@@ -1686,6 +1686,41 @@
 	.atelic-ui .feature-detail-link:hover {
 		text-decoration: underline;
 	}
+	/* The heading above (9.13.0): the eyebrow, title, and lead across the
+	   whole measure, the title filling each line before it breaks, then the
+	   points and the photo side by side where each has 440px, stacked below
+	   that, as tall as each other, the points centered against the photo. */
+	.atelic-ui .feature-detail.heading-above {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+		align-items: stretch;
+	}
+	.atelic-ui .heading-above .feature-detail-title {
+		text-wrap: pretty;
+	}
+	.atelic-ui .feature-detail-body {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+		gap: 40px;
+		align-items: stretch;
+		margin-top: 28px;
+	}
+	.atelic-ui .feature-detail-body > * {
+		min-width: 0;
+	}
+	.atelic-ui .feature-detail-points {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 16px;
+	}
+	.atelic-ui .feature-detail-points .detail-ticks,
+	.atelic-ui .feature-detail-points .feature-detail-link {
+		margin-top: 0;
+	}
+	.atelic-ui .feature-detail-points .feature-detail-link {
+		font-size: 1rem;
+	}
 
 	/* ---- FeatureGrid (feature-grid.css) ---- */
 	/* Numbered feature/service card grid. */

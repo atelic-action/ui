@@ -182,3 +182,103 @@ export const LinkPhone: Story = {
 		await expectNoSidewaysScroll();
 	},
 };
+
+const aboveArgs = {
+	heading: "above" as const,
+	title:
+		"Every loaf on the rack was mixed the night before, by hand, in the room behind the counter",
+	lead: "The dough rests until three, the ovens are lit at four, and the first loaves come off the deck as the door opens, so the bread on the shelf is never more than a few hours old.",
+	link: { label: "See every loaf", href: "/menu/bread" },
+};
+
+/**
+ * The heading above: the eyebrow, title, and lead across the whole measure,
+ * then the ticks and the link beside the photo, side by side and as tall as
+ * each other, the points centered against the photo.
+ */
+export const HeadingAbove: Story = {
+	args: aboveArgs,
+	play: async ({ canvas, step }) => {
+		const title = titleBox(canvas);
+		const lead = canvas.getByText(/^The dough rests/).getBoundingClientRect();
+		const photo = photoBox(canvas);
+		const ticks = canvas.getByRole("list").getBoundingClientRect();
+		const link = linkBox(canvas);
+		const article = canvas.getByRole("article").getBoundingClientRect();
+		await step("the heading and the lead span the measure, above both columns", async () => {
+			await expect(title.right).toBeGreaterThan(photo.left);
+			await expect(lead.width).toBeGreaterThan(article.width * 0.85);
+			await expect(photo.top).toBeGreaterThanOrEqual(lead.bottom + 27);
+			await expect(ticks.top).toBeGreaterThanOrEqual(lead.bottom + 27);
+		});
+		await step("the points on the left beside the photo, 40px apart", async () => {
+			await expect(Math.round(photo.left - ticks.right)).toBeGreaterThanOrEqual(40);
+			await expect(photo.width / photo.height).toBeCloseTo(1.6, 1);
+		});
+		await step("the points are centered against the photo, the link 16px under them", async () => {
+			const top = ticks.top - photo.top;
+			const bottom = photo.bottom - link.bottom;
+			await expect(Math.abs(top - bottom)).toBeLessThan(3);
+			await expect(Math.round(link.top - ticks.bottom)).toBe(16);
+		});
+		await step("the title fills each line before it breaks", async () => {
+			await expect(getComputedStyle(canvas.getByRole("heading", { level: 2 })).textWrap).toContain(
+				"pretty",
+			);
+		});
+	},
+};
+
+/** Flipped, the photo comes first, on the left, and the points on the right. */
+export const HeadingAboveFlipped: Story = {
+	args: { ...aboveArgs, flip: true },
+	play: async ({ canvas }) => {
+		const photo = photoBox(canvas);
+		await expect(photo.right).toBeLessThan(canvas.getByRole("list").getBoundingClientRect().left);
+		await expect(photo.top).toBeGreaterThan(titleBox(canvas).bottom);
+	},
+};
+
+/** The index and the tags still show, with the heading, above the columns. */
+export const HeadingAboveWithTags: Story = {
+	args: { ...aboveArgs, num: "02", tags: ["Two day ferment", "Organic flour"] },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("02")).toBeVisible();
+		const tag = canvas.getByText("Organic flour").getBoundingClientRect();
+		await expect(tag.top).toBeGreaterThan(titleBox(canvas).bottom - 1);
+		await expect(tag.bottom).toBeLessThan(photoBox(canvas).top);
+	},
+};
+
+/** Before the photography exists: the brief in the wider frame. */
+export const HeadingAbovePlaceholder: Story = {
+	args: { ...aboveArgs, image: undefined, placeholder: "Photo: the bench at three in the morning" },
+	play: async ({ canvas }) => {
+		const brief = canvas
+			.getByText("Photo: the bench at three in the morning")
+			.getBoundingClientRect();
+		await expect(brief.width / brief.height).toBeCloseTo(1.6, 1);
+	},
+};
+
+/** Where two 440px columns do not fit, the points stack over the photo, and flipped the photo over the points. */
+export const HeadingAboveTablet: Story = {
+	args: { ...aboveArgs, flip: true },
+	globals: pin("tablet"),
+	play: async ({ canvas }) => {
+		await expect(photoBox(canvas).bottom).toBeLessThanOrEqual(
+			canvas.getByRole("list").getBoundingClientRect().top,
+		);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** On a phone everything stacks, the points over the photo, and nothing scrolls sideways. */
+export const HeadingAbovePhone: Story = {
+	args: aboveArgs,
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		await expect(linkBox(canvas).bottom).toBeLessThanOrEqual(photoBox(canvas).top);
+		await expectNoSidewaysScroll();
+	},
+};
