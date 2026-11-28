@@ -131,6 +131,57 @@
 		margin-right: 14px;
 	}
 
+	/* ---- Breadcrumbs (9.13.0) ----
+	   The trail under the header: a full width band on the surface with a
+	   hairline under it, the steps in one wrapping row. The slash between
+	   steps is drawn here, with empty alternative text, so a screen reader
+	   hears the steps alone; a browser that cannot read the alternative keeps
+	   the plain slash. */
+	.atelic-ui .breadcrumbs {
+		background: var(--surface);
+		border-bottom: 1px solid var(--hairline);
+		font-size: 14.5px;
+	}
+	.atelic-ui .breadcrumbs ol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 12px 0;
+		list-style: none;
+		color: var(--neutral-600);
+	}
+	.atelic-ui .breadcrumbs li {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.atelic-ui .breadcrumbs li + li::before {
+		content: "/";
+		margin-right: 6px;
+		color: var(--neutral-300);
+	}
+	@supports (content: "/" / "") {
+		.atelic-ui .breadcrumbs li + li::before {
+			content: "/" / "";
+		}
+	}
+	.atelic-ui .breadcrumbs a {
+		font-weight: var(--weight-bold);
+		color: var(--primary-ink, var(--primary));
+		text-decoration: none;
+	}
+	.atelic-ui .breadcrumbs a:hover {
+		text-decoration: underline;
+	}
+	.atelic-ui .breadcrumbs a:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+		border-radius: var(--radius-sm);
+	}
+	.atelic-ui .breadcrumbs [aria-current="page"] {
+		color: var(--ink);
+	}
+
 	/* ---- CTASection (cta-section.css) ---- */
 	.atelic-ui .final-cta h2 {
 		margin: 8px 0 16px;
@@ -1635,6 +1686,41 @@
 	.atelic-ui .feature-detail-link:hover {
 		text-decoration: underline;
 	}
+	/* The heading above (9.13.0): the eyebrow, title, and lead across the
+	   whole measure, the title filling each line before it breaks, then the
+	   points and the photo side by side where each has 440px, stacked below
+	   that, as tall as each other, the points centered against the photo. */
+	.atelic-ui .feature-detail.heading-above {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+		align-items: stretch;
+	}
+	.atelic-ui .heading-above .feature-detail-title {
+		text-wrap: pretty;
+	}
+	.atelic-ui .feature-detail-body {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+		gap: 40px;
+		align-items: stretch;
+		margin-top: 28px;
+	}
+	.atelic-ui .feature-detail-body > * {
+		min-width: 0;
+	}
+	.atelic-ui .feature-detail-points {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 16px;
+	}
+	.atelic-ui .feature-detail-points .detail-ticks,
+	.atelic-ui .feature-detail-points .feature-detail-link {
+		margin-top: 0;
+	}
+	.atelic-ui .feature-detail-points .feature-detail-link {
+		font-size: 1rem;
+	}
 
 	/* ---- FeatureGrid (feature-grid.css) ---- */
 	/* Numbered feature/service card grid. */
@@ -2393,8 +2479,27 @@
 		border-right: 1px solid var(--hairline-strong);
 	}
 	.atelic-ui .marquee[data-paused] .marquee-group,
-	.atelic-ui .marquee.pause-on-hover:is(:hover, :focus-within) .marquee-group {
+	.atelic-ui .marquee.pause-on-hover:not(.is-pressable):is(:hover, :focus-within) .marquee-group {
 		animation-play-state: paused;
+	}
+	/* With no toggle the row is its own control (9.13.0): a press holds it
+	   still until the next press. Short of a press, it stands still under a
+	   pointer only where the device really hovers, and under the keyboard's
+	   focus only, so the focus a pointer's press leaves on it holds nothing;
+	   a press that lets it go (data-released) outranks both until the
+	   pointer or the focus leaves. */
+	.atelic-ui .marquee.is-pressable {
+		cursor: pointer;
+	}
+	.atelic-ui
+		.marquee.is-pressable:not([data-released]):is(:focus-visible, :has(:focus-visible))
+		.marquee-group {
+		animation-play-state: paused;
+	}
+	@media (hover: hover) {
+		.atelic-ui .marquee.is-pressable.pause-on-hover:not([data-released]):hover .marquee-group {
+			animation-play-state: paused;
+		}
 	}
 	@keyframes marquee-scroll {
 		to {
@@ -2565,7 +2670,10 @@
 	   aligned on its line in tabular numerals. */
 	.atelic-ui .link-columns {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--link-columns-min)), 1fr));
+		grid-template-columns: repeat(
+				auto-fit,
+				minmax(min(100%, var(--_link-columns-min, var(--link-columns-min))), 1fr)
+			);
 		gap: 24px 28px;
 	}
 	.atelic-ui * + .link-columns {
@@ -2574,16 +2682,29 @@
 	.atelic-ui .lc-col {
 		min-width: 0;
 	}
+	/* The column's heading, a heading by role (Component Rules 21) in the
+	   heading face; a heading with a page is the link in the primary's
+	   words, underlined under the pointer. */
 	.atelic-ui .link-columns .lc-head {
-		font-size: 1.1rem;
+		font-family: var(--font-heading, var(--font-sans));
+		font-size: 1.1875rem;
 		font-weight: var(--weight-bold);
+		line-height: 1.2;
 		letter-spacing: 0;
-		padding-bottom: 8px;
+		text-wrap: balance;
+		padding-bottom: 10px;
 		margin-bottom: 6px;
 		border-bottom: 2px solid var(--primary);
 	}
-	.atelic-ui .lc-head a:hover {
+	.atelic-ui .lc-head a {
 		color: var(--primary-ink, var(--primary));
+	}
+	.atelic-ui .lc-head a:hover {
+		text-decoration: underline;
+	}
+	.atelic-ui :is(.lc-head a, a.lc-link, .lc-more):focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
 	}
 	/* A row, LinkRow: the label and its figure on one line. It sets no space
 	   of its own; a column sets 7px above and below, and a ruled grid its own. */
@@ -2596,6 +2717,25 @@
 	}
 	.atelic-ui .link-columns .lc-link {
 		padding: 7px 0;
+	}
+	/* With rules: a hairline under every row, the rows 9px above and below. */
+	.atelic-ui .link-columns.has-rules .lc-link {
+		padding-block: 9px;
+		border-bottom: 1px solid var(--hairline);
+	}
+	/* The last link under a column's rows, its arrow at the right edge. */
+	.atelic-ui .lc-more {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-top: 12px;
+		font-size: 15.5px;
+		font-weight: var(--weight-bold);
+		color: var(--primary-ink, var(--primary));
+	}
+	.atelic-ui .lc-more:hover {
+		text-decoration: underline;
 	}
 	.atelic-ui a.lc-link:hover {
 		color: var(--primary-ink, var(--primary));
@@ -2624,8 +2764,8 @@
 
 	/* ---- CalloutPanel (callout-panel.css) ---- */
 	/* Short callouts on the primary field, four across and two by two below.
-	   Each item spans two rows of a subgrid, so every title in a row starts
-	   on one line and every subtitle on the next. A theme that wants the
+	   Each item spans two rows of a subgrid, so every title in a row ends
+	   on one line and every subtitle starts on the next. A theme that wants the
 	   titles in a condensed face sets --font-condensed. */
 	.atelic-ui .callout-panel {
 		display: grid;
@@ -2646,7 +2786,10 @@
 		row-gap: 6px;
 		min-width: 0;
 	}
+	/* Each title sits on the bottom of its row (9.13.0), so a one line title
+	   beside a two line one touches the line beneath it too. */
 	.atelic-ui .callout-panel-title {
+		align-self: end;
 		text-transform: var(--callout-transform);
 		font-family: var(--font-condensed, var(--font-heading, var(--font-sans)));
 		font-size: clamp(1.35rem, 2.15vw, 1.9rem);
@@ -3419,6 +3562,76 @@
 		margin: 2px 0 0;
 		font-size: 0.8rem;
 		color: var(--neutral-500);
+	}
+
+	/* Below the width where the rating sits beside the card (9.13.0), the
+	   rating is one compact row over the card: the eyebrow across the top,
+	   the figure on the left, the stars and the caption beside it over the
+	   lead, and the stats under them all, so the card follows at once. Each
+	   part is placed by its own row, so a rating with no eyebrow, no lead,
+	   no stars, or no stats leaves no gap and no part out of place. */
+	@media (max-width: 939px) {
+		.atelic-ui .rvc-grid {
+			gap: 20px;
+		}
+		.atelic-ui .rvc-aggregate {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: 24px;
+			align-items: center;
+		}
+		.atelic-ui .rvc-aggregate > .eyebrow {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.atelic-ui .rvc-score {
+			grid-column: 1;
+			grid-row: 2 / span 2;
+			margin: 0;
+		}
+		.atelic-ui .rvc-score-num {
+			font-size: 3.6rem;
+		}
+		.atelic-ui .rvc-rating {
+			grid-column: 2;
+			grid-row: 2;
+			margin: 0;
+			align-self: end;
+		}
+		.atelic-ui .rvc-lead {
+			grid-column: 2;
+			grid-row: 3;
+			margin: 4px 0 0;
+			max-width: none;
+			align-self: start;
+			font-size: 0.98rem;
+			line-height: 1.5;
+		}
+		.atelic-ui .rvc-stats {
+			grid-column: 1 / -1;
+			grid-row: 4;
+		}
+		/* With only one of the rating and the lead, it is centered beside the figure. */
+		.atelic-ui .rvc-aggregate:not(:has(.rvc-lead)) .rvc-rating,
+		.atelic-ui .rvc-aggregate:not(:has(.rvc-rating)) .rvc-lead {
+			grid-row: 2 / span 2;
+			align-self: center;
+			margin: 0;
+		}
+	}
+	/* On a narrow phone the lead takes the whole width under the figure and
+	   the rating; a lead alone stays beside the figure, as above. */
+	@media (max-width: 479px) {
+		.atelic-ui .rvc-aggregate:has(.rvc-rating) .rvc-lead {
+			grid-column: 1 / -1;
+			margin-top: 10px;
+		}
+		.atelic-ui .rvc-score {
+			grid-row: 2;
+		}
+		.atelic-ui .rvc-rating {
+			align-self: center;
+		}
 	}
 
 	/* ---- Right column: the card ---- */

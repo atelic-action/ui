@@ -3,26 +3,57 @@ import { newTabProps } from "../lib/newTabProps";
 import { useWithBase } from "../routing/BasePathProvider";
 import { ImageFrame } from "./ImageFrame";
 
+/** One link inside a card, a row under its text: e.g. a page beneath the one the card names. */
+export interface HighlightCardLink {
+	label: string;
+	/** The row's page. Left out, the row is plain words with no arrow. */
+	href?: string;
+	/** Opens in a new tab, except on mailto, tel, and sms links, and says so to a screen reader. */
+	external?: boolean;
+}
+
+/** What `HighlightCard` takes: its words, its picture, its page, and its shape. */
 export interface HighlightCardProps {
 	/** The card's name, a heading by role at `headingLevel`. */
 	title: ReactNode;
 	/** A small line above the title, e.g. a topic. */
 	eyebrow?: ReactNode;
-	/** The first line of the body, in the page's ink. */
+	/** A small pill beside the title, e.g. "New" or "Most asked for"; it is not part of the heading's name. */
+	badge?: ReactNode;
+	/** The first line of the body, in the page's ink (the softer ink in the wide layout). */
 	body?: ReactNode;
 	/** A second, quieter line of the body. */
 	detail?: ReactNode;
 	/** A small line last, e.g. a date or a reading time. */
 	meta?: ReactNode;
-	/** A small square picture beside the text. */
+	/**
+	 * Links set as rows under the text, each with an arrow at its end. With
+	 * links the card is never one link (links may not nest): the title is
+	 * the link to `href` instead.
+	 */
+	links?: HighlightCardLink[];
+	/**
+	 * The card's shape. Defaults to `compact`: a small square picture beside
+	 * the text. `wide` gives the picture a column of its own, filled edge to
+	 * edge, beside a larger title, and sets the picture over the text on a
+	 * narrow screen. A wide card is never one link: its title is the link to
+	 * `href`, and its picture a second way to it for the pointer only, out of
+	 * the tab order and silent to a screen reader.
+	 */
+	layout?: "compact" | "wide";
+	/** The picture: a small square beside the text, or the wide layout's column. */
 	image?: { src: string; alt: string };
-	/** The shot brief drawn in the square while there is no `image`; with neither, the card has no picture. */
+	/** The shot brief drawn in the picture's place while there is no `image`; with neither, the card has no picture. */
 	placeholder?: string;
-	/** Makes the whole card the link. Without it the card is plain. */
+	/**
+	 * The card's page. A compact card with no `links` becomes the link as a
+	 * whole; a wide card, or one with `links`, links its title. Without it
+	 * the card is plain.
+	 */
 	href?: string;
 	/** Opens `href` in a new tab, except on mailto, tel, and sms links, and says so to a screen reader. */
 	external?: boolean;
-	/** The words a screen reader hears after a card that opens in a new tab. Defaults to "opens in a new tab". */
+	/** The words a screen reader hears after a link that opens in a new tab. Defaults to "opens in a new tab". */
 	newTabLabel?: string;
 	/** The title's heading level. Defaults to 3, under a section's own title. */
 	headingLevel?: 2 | 3 | 4 | 5 | 6;
@@ -32,17 +63,22 @@ export interface HighlightCardProps {
 /**
  * A card that lifts out one thing: an eyebrow, a title, a line or two of
  * body, and a meta line, with a small square picture beside them or none at
- * all. Given `href` the whole card is the link; without it, a plain card.
- * The picture goes through `ImageFrame` (base path aware, lazy, the shot
- * brief while there is none), and a brief is silent to a screen reader, so
- * it never joins a linked card's name.
+ * all, or, in the `wide` layout, a picture column of its own beside a
+ * larger title, a badge, and rows of links. Given `href` a compact card
+ * with no links is the link as a whole; otherwise its title is the link,
+ * since links may not nest. The picture goes through `ImageFrame` (base
+ * path aware, lazy, the shot brief while there is none), and a brief is
+ * silent to a screen reader, so it never joins a linked card's name.
  */
 export function HighlightCard({
 	title,
 	eyebrow,
+	badge,
 	body,
 	detail,
 	meta,
+	links,
+	layout = "compact",
 	image,
 	placeholder,
 	href,
@@ -52,38 +88,118 @@ export function HighlightCard({
 	className,
 }: HighlightCardProps) {
 	const withBase = useWithBase();
+	const wide = layout === "wide";
 	const picture = Boolean(image || placeholder);
-	const classes = ["highlight-card", picture && "has-picture", className].filter(Boolean).join(" ");
+	const hasLinks = Boolean(links && links.length > 0);
+	const wholeLink = Boolean(href) && !wide && !hasLinks;
+	const classes = ["highlight-card", picture && "has-picture", wide && "is-wide", className]
+		.filter(Boolean)
+		.join(" ");
+	const tab = newTabProps(href ?? "", external);
+	const told = (opens: boolean) =>
+		opens ? <span className="visually-hidden">, {newTabLabel}</span> : null;
+
+	const frame = (
+		<ImageFrame
+			src={image?.src}
+			alt={image?.alt}
+			placeholder={placeholder}
+			aspectRatio={wide ? undefined : "1/1"}
+		/>
+	);
+	// In a wide card with a page the picture is a second way to it, for the
+	// pointer only: out of the tab order and silent, so the title is the one
+	// link a keyboard and a screen reader meet.
+	let media: ReactNode = null;
+	if (picture && wide && href) {
+		// biome-ignore-start lint/a11y/useAnchorContent: the title is this link's named twin; this one is hidden from assistive technology on purpose
+		media = (
+			<a
+				className="highlight-card-media"
+				href={withBase(href)}
+				{...tab}
+				tabIndex={-1}
+				aria-hidden="true"
+			>
+				{frame}
+			</a>
+		);
+		// biome-ignore-end lint/a11y/useAnchorContent: the hidden twin ends here
+	} else if (picture) {
+		media = (
+			<div className="highlight-card-media" aria-hidden={image ? undefined : true}>
+				{frame}
+			</div>
+		);
+	}
+
+	const heading = (
+		// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
+		<div className="highlight-card-title" role="heading" aria-level={headingLevel}>
+			{href && !wholeLink ? (
+				<a className="highlight-card-title-link" href={withBase(href)} {...tab}>
+					{title}
+					{told(Boolean(tab.target))}
+				</a>
+			) : (
+				title
+			)}
+		</div>
+	);
+
 	const inner = (
 		<>
-			{picture && (
-				<div className="highlight-card-media" aria-hidden={image ? undefined : true}>
-					<ImageFrame
-						src={image?.src}
-						alt={image?.alt}
-						placeholder={placeholder}
-						aspectRatio="1/1"
-					/>
-				</div>
-			)}
+			{media}
 			<div className="highlight-card-text">
 				{eyebrow && <span className="highlight-card-eyebrow">{eyebrow}</span>}
-				{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-				<div className="highlight-card-title" role="heading" aria-level={headingLevel}>
-					{title}
-				</div>
+				{badge ? (
+					<div className="highlight-card-head">
+						{heading}
+						<span className="highlight-card-badge">{badge}</span>
+					</div>
+				) : (
+					heading
+				)}
 				{body && <span className="highlight-card-body">{body}</span>}
 				{detail && <span className="highlight-card-detail">{detail}</span>}
 				{meta && <span className="highlight-card-meta">{meta}</span>}
+				{hasLinks && (
+					<ul className="highlight-card-links">
+						{links?.map((link, at) => {
+							if (!link.href) {
+								return (
+									// biome-ignore lint/suspicious/noArrayIndexKey: two rows may share words; rows never reorder
+									<li key={at}>
+										<span className="highlight-card-link">{link.label}</span>
+									</li>
+								);
+							}
+							const opens = newTabProps(link.href, link.external);
+							return (
+								// biome-ignore lint/suspicious/noArrayIndexKey: two rows may share words; rows never reorder
+								<li key={at}>
+									<a className="highlight-card-link" href={withBase(link.href)} {...opens}>
+										<span>
+											{link.label}
+											{told(Boolean(opens.target))}
+										</span>
+										<span className="highlight-card-arrow" aria-hidden="true">
+											→
+										</span>
+									</a>
+								</li>
+							);
+						})}
+					</ul>
+				)}
 			</div>
 		</>
 	);
-	if (href) {
-		const tab = newTabProps(href, external);
+	if (wholeLink && href) {
 		return (
 			<a className={classes} href={withBase(href)} {...tab}>
 				{inner}
-				{tab.target && <span className="visually-hidden">, {newTabLabel}</span>}
+				{told(Boolean(tab.target))}
 			</a>
 		);
 	}

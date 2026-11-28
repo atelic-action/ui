@@ -15,6 +15,12 @@ export type {
 } from "../forms/scheduleConfig";
 export type { Source, SourceDetail, SourceOption } from "../forms/source";
 export {
+	type BreadcrumbItem,
+	type BreadcrumbListData,
+	type BreadcrumbListElement,
+	breadcrumbListJSONLD,
+} from "../lib/breadcrumbList";
+export {
 	type ContactFormField,
 	type ContactFormValues,
 	isPhoneNumber,
@@ -29,6 +35,7 @@ export {
 } from "../primitives/SourceSelector";
 export { BlogIndex, type BlogIndexItem, type BlogIndexProps } from "./BlogIndex";
 export { BlogPost, type BlogPostDoc, type BlogPostProps } from "./BlogPost";
+export { Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
 export {
 	CalloutPanel,
 	type CalloutPanelItem,
@@ -94,6 +101,7 @@ export { type LegalBlock, type LegalDoc, LegalPage, type LegalPageProps } from "
 export {
 	type LinkColumn,
 	type LinkColumnLink,
+	type LinkColumnMore,
 	LinkColumns,
 	type LinkColumnsProps,
 	LinkRow,

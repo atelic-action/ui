@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { SectionHeading } from "../../src/primitives";
+import { Button, SectionHeading } from "../../src/primitives";
 import { LinkColumns } from "../../src/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -226,5 +226,174 @@ export const RowWithNoPageYet: Story = {
 		await expect(canvas.queryByRole("link", { name: /Birch Row/ })).toBeNull();
 		await expect(canvas.getByText("Birch Row")).toBeVisible();
 		await expect(canvas.getByText("6")).toBeVisible();
+	},
+};
+
+const regions = [
+	{
+		heading: "Fairhaven",
+		href: "/areas/fairhaven",
+		links: [
+			{ label: "Alder Street", href: "/areas/alder-street", count: "14", strong: true },
+			{ label: "Old Mill", href: "/areas/old-mill", count: "9", strong: true },
+			{ label: "Birch Row", count: "6" },
+		],
+		more: { label: "Every Fairhaven street", href: "/areas/fairhaven#streets" },
+	},
+	{
+		heading: "Riverside",
+		href: "/areas/riverside",
+		links: [
+			{ label: "Lantern Square", href: "/areas/lantern-square", count: "102", strong: true },
+			{ label: "Ferry Landing", count: "11" },
+		],
+		more: { label: "Every Riverside street", href: "/areas/riverside#streets" },
+	},
+	{
+		heading: "Hollow Creek",
+		href: "/areas/hollow-creek",
+		links: [{ label: "The orchard roads", count: "3" }],
+		more: { label: "Every Hollow Creek road", href: "/areas/hollow-creek#roads" },
+	},
+	{
+		heading: "Stillwater",
+		href: "/areas/stillwater",
+		links: [{ label: "Quarry Hill", href: "/areas/quarry-hill", count: "26", strong: true }],
+		more: { label: "Every Stillwater street", href: "/areas/stillwater#streets" },
+	},
+];
+
+/**
+ * Regions as ruled lists of places: each heading the link to its region,
+ * its busiest places a hairline apart (the ones with a page bold in the
+ * primary's words), and a last link to the rest, its arrow at the right edge.
+ */
+export const RuledWithMore: Story = {
+	args: { columns: regions, rules: true, minColumnWidth: 200 },
+	play: async ({ canvas, step }) => {
+		const heads = canvas.getAllByRole("heading", { level: 3 });
+		await step("four columns across a desktop", async () => {
+			await expect(heads).toHaveLength(4);
+			await expect(new Set(heads.map((head) => Math.round(box(head).top))).size).toBe(1);
+		});
+		await step("each heading is the link to its region, in the primary's words", async () => {
+			const head = canvas.getByRole("link", { name: "Fairhaven" });
+			await expect(head).toHaveAttribute("href", "/areas/fairhaven");
+			await expect(getComputedStyle(head).color).toBe(
+				getComputedStyle(canvas.getByRole("link", { name: /^Alder Street/ })).color,
+			);
+		});
+		await step("every row has a hairline under it, a row with a page bold", async () => {
+			const alder = canvas.getByRole("link", { name: /^Alder Street/ });
+			await expect(getComputedStyle(alder).borderBottomStyle).toBe("solid");
+			await expect(getComputedStyle(alder).fontWeight).toBe("700");
+			const birch = canvas.getByText("Birch Row").parentElement as HTMLElement;
+			await expect(getComputedStyle(birch).borderBottomStyle).toBe("solid");
+		});
+		await step(
+			"the column closes on its last link, arrow at the right edge, 12px under the rows",
+			async () => {
+				const more = canvas.getByRole("link", { name: "Every Fairhaven street" });
+				await expect(more).toHaveAttribute("href", "/areas/fairhaven#streets");
+				const arrow = within(more).getByText("→");
+				await expect(arrow).toHaveAttribute("aria-hidden", "true");
+				const column = box(heads[0]);
+				await expect(Math.round(box(arrow).right)).toBe(Math.round(column.right));
+				const lastRow = canvas.getByText("Birch Row").parentElement as HTMLElement;
+				await expect(Math.round(box(more).top - box(lastRow).bottom)).toBe(12);
+			},
+		);
+	},
+};
+
+/** A wider least column sets one column to a row on a phone. */
+export const RuledPhone: Story = {
+	args: { columns: regions, rules: true, minColumnWidth: 200 },
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const heads = canvas.getAllByRole("heading", { level: 3 });
+		await expect(Math.round(box(heads[1]).left)).toBe(Math.round(box(heads[0]).left));
+		await expect(box(heads[1]).top).toBeGreaterThan(box(heads[0]).bottom);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The last link to another site opens a new tab; to a phone number never. */
+export const MoreExternal: Story = {
+	args: {
+		columns: [
+			{
+				...regions[0],
+				more: {
+					label: "Order through the cafe",
+					href: "https://example.com/order",
+					external: true,
+				},
+			},
+			{ ...regions[1], more: { label: "Call the shop", href: "tel:+15555550142", external: true } },
+		],
+	},
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByRole("link", { name: /^Order through the cafe\W+opens in a new tab$/ }),
+		).toHaveAttribute("target", "_blank");
+		// A phone link never opens a tab, so it says nothing of one.
+		const call = canvas.getByRole("link", { name: "Call the shop" });
+		await expect(call).not.toHaveAttribute("target");
+	},
+};
+
+/** The new tab words are the page's to set, as on a card. */
+export const MoreExternalNamed: Story = {
+	args: {
+		...MoreExternal.args,
+		columns: MoreExternal.args?.columns ?? [],
+		newTabLabel: "in a new window",
+	},
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByRole("link", { name: /^Order through the cafe\W+in a new window$/ }),
+		).toBeVisible();
+	},
+};
+
+/** A button a row carries as its figure keeps its own look: the columns style their own links by class (Component Rules 7). */
+export const ButtonInRow: Story = {
+	args: {
+		columns: [
+			{
+				heading: "Fairhaven",
+				links: [
+					{
+						label: "Alder Street",
+						count: (
+							<Button href="/order" variant="ghost">
+								Order
+							</Button>
+						),
+					},
+				],
+			},
+		],
+	},
+	render: (args) => (
+		<>
+			<LinkColumns {...args} />
+			<p style={{ marginTop: 24 }}>
+				<Button href="/order-outside" variant="ghost">
+					Order outside
+				</Button>
+			</p>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const look = (element: HTMLElement) => {
+			element.focus();
+			const style = getComputedStyle(element);
+			return [style.outlineStyle, style.outlineColor, style.outlineOffset].join(" ");
+		};
+		await expect(look(canvas.getByRole("link", { name: "Order" }))).toBe(
+			look(canvas.getByRole("link", { name: "Order outside" })),
+		);
 	},
 };

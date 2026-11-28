@@ -28,7 +28,11 @@ export {
 	type GridLayoutByWidth,
 	type GridLayoutProps,
 } from "./GridLayout";
-export { HighlightCard, type HighlightCardProps } from "./HighlightCard";
+export {
+	HighlightCard,
+	type HighlightCardLink,
+	type HighlightCardProps,
+} from "./HighlightCard";
 export { ImageFrame, type ImageFrameProps } from "./ImageFrame";
 export { Lead, type LeadProps } from "./Lead";
 export { PhoneLink, type PhoneLinkProps, phoneHref } from "./PhoneLink";

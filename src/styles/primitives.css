@@ -1083,7 +1083,7 @@
 		border-radius: var(--radius-md);
 		box-shadow: none;
 	}
-	.atelic-ui .highlight-card-media .ph {
+	.atelic-ui .highlight-card:not(.is-wide) .highlight-card-media .ph {
 		padding: 8px;
 		font-size: 0.62rem;
 	}
@@ -1121,6 +1121,128 @@
 		margin-top: 4px;
 		font-size: 0.82rem;
 		color: var(--neutral-600);
+	}
+	/* The title as the link, in a card that is not one link as a whole (a
+	   wide card, or one holding links): the primary's words, underlined
+	   under the pointer. */
+	.atelic-ui .highlight-card-title-link {
+		color: var(--primary-ink, var(--primary));
+		text-decoration: none;
+	}
+	.atelic-ui .highlight-card-title-link:hover {
+		text-decoration: underline;
+	}
+	/* The card's own links by class, never a bare link inside it: a title,
+	   a body, or a badge may hold a button (Component Rules 7). */
+	.atelic-ui
+	:is(.highlight-card-title-link, .highlight-card-link, .highlight-card-media):focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+	/* The title with its badge beside it, wrapping under it when the row is
+	   narrow. */
+	.atelic-ui .highlight-card-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.atelic-ui .highlight-card-badge {
+		padding: 3px 10px;
+		border-radius: var(--radius-pill);
+		background: var(--primary-tint);
+		color: var(--primary-ink, var(--primary));
+		font-size: 12.5px;
+		font-weight: var(--weight-bold);
+		line-height: 1.4;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
+	/* The links: rows under a hairline, each at least a finger tall with a
+	   hairline under it, its words left and its arrow right. */
+	.atelic-ui .highlight-card-links {
+		display: flex;
+		flex-direction: column;
+		margin: 2px 0 0;
+		padding: 0;
+		list-style: none;
+		border-top: 1px solid var(--hairline);
+	}
+	.atelic-ui .highlight-card-link {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 44px;
+		border-bottom: 1px solid var(--hairline);
+		font-size: 1rem;
+		font-weight: var(--weight-bold);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.atelic-ui a.highlight-card-link:hover {
+		color: var(--primary-ink, var(--primary));
+	}
+	.atelic-ui .highlight-card-arrow {
+		flex: none;
+		color: var(--primary-ink, var(--primary));
+	}
+
+	/* The wide layout: the picture a column of its own, up to 320px, filled
+	   edge to edge, beside the text; the picture over the text below 560px. */
+	.atelic-ui .highlight-card.is-wide {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+		padding: 0;
+		overflow: hidden;
+	}
+	.atelic-ui .highlight-card.is-wide.has-picture {
+		grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+		align-items: stretch;
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-media {
+		display: block;
+		position: relative;
+		min-height: 200px;
+		overflow: hidden;
+		background: var(--surface-inset);
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-media :is(.imgframe, .ph) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-media img {
+		display: block;
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-text,
+	.atelic-ui .highlight-card.is-wide.has-picture .highlight-card-text {
+		gap: 10px;
+		padding: 22px 24px;
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-title {
+		font-size: 23px;
+		line-height: 1.2;
+	}
+	.atelic-ui .highlight-card.is-wide .highlight-card-body {
+		font-size: 16.5px;
+		line-height: 1.5;
+		color: var(--ink-soft);
+	}
+	@media (max-width: 559px) {
+		.atelic-ui .highlight-card.is-wide.has-picture {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.atelic-ui .highlight-card.is-wide .highlight-card-media {
+			min-height: 0;
+			aspect-ratio: 16 / 9;
+		}
 	}
 
 	/* ---- ScrollFade ----

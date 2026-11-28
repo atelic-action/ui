@@ -9,11 +9,13 @@ import type { Surface } from "./siteConfig";
 
 export type { ReviewItem };
 
+/** One figure in the aggregate's stat row: its value over its label. */
 export interface ReviewStat {
 	value: string;
 	label: string;
 }
 
+/** What `ReviewCarousel` takes: the aggregate rating and the reviews it steps through. */
 export interface ReviewCarouselProps {
 	eyebrow?: string;
 	/** The aggregate figure as a string, so "5.0" keeps its zero. */
@@ -97,6 +99,13 @@ const MOST_REVIEWS = 10;
  * score, star row and caption, a short provenance paragraph, an optional
  * stat row) and a single large review card on the right, stepped through
  * with dot pagination and round prev/next arrows.
+ *
+ * Below 940 pixels wide the aggregate is one compact row over a full width
+ * card: the eyebrow across the top, the score on the left, the stars and the
+ * caption beside it over the lead, and the stats under them all, each part
+ * placed by its own row, so a rating with no eyebrow, lead, stars, or stats
+ * keeps its shape. On a narrow phone the lead under a rating takes the whole
+ * width, and a lead with no rating stays beside the score.
  *
  * Every quote ships in the static HTML (inactive slides are hidden by
  * CSS, never conditionally rendered), so crawlers and answer engines read

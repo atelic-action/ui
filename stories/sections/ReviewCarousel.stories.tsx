@@ -411,3 +411,145 @@ export const QuoteLines: Story = {
 		await expect(box.getBoundingClientRect().height).toBeLessThanOrEqual(lineHeight * 3 + 1);
 	},
 };
+
+/** The figure, the stars and caption, and the lead, by their boxes. */
+const aggregate = (canvas: Canvas) => {
+	const caption = canvas.getByText("from 200+ Google reviews");
+	// The aggregate's own stars: the ones on the caption's line, not a review's.
+	const line = caption.closest("p") as HTMLElement;
+	return {
+		score: canvas.getByText("4.9").getBoundingClientRect(),
+		stars: within(line).getByRole("img").getBoundingClientRect(),
+		caption: caption.getBoundingClientRect(),
+		card: carousel(canvas).getBoundingClientRect(),
+	};
+};
+
+/**
+ * Below 940px the rating is one compact row over a full width card: the
+ * eyebrow on top, the figure on the left, the stars, the caption, and the
+ * lead beside it, the stats under them, and the card at once below.
+ */
+export const CompactRatingTablet: Story = {
+	globals: pin("tablet"),
+	play: async ({ canvas, step }) => {
+		const { score, stars, card } = aggregate(canvas);
+		const lead = canvas.getByText(/^Every review here/).getBoundingClientRect();
+		const eyebrow = canvas.getByText("What the line says").getBoundingClientRect();
+		const stats = canvas.getByText("96%").getBoundingClientRect();
+		await step("the eyebrow sits over the figure", async () => {
+			await expect(eyebrow.bottom).toBeLessThanOrEqual(score.top + 1);
+		});
+		await step(
+			"the stars and the lead sit beside the figure, the stars above the lead",
+			async () => {
+				await expect(stars.left).toBeGreaterThan(score.right);
+				await expect(lead.left).toBeGreaterThan(score.right);
+				await expect(stars.bottom).toBeLessThanOrEqual(lead.top);
+				await expect(Math.round(lead.left)).toBe(Math.round(stars.left));
+			},
+		);
+		await step("the stats under them all, then the card across the whole width", async () => {
+			await expect(stats.top).toBeGreaterThan(Math.max(lead.bottom, score.bottom));
+			await expect(card.top).toBeGreaterThan(stats.bottom);
+			await expect(Math.round(card.left)).toBe(Math.round(eyebrow.left));
+		});
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** On a phone the lead takes the width under the figure, the stars and caption centered beside it. */
+export const CompactRatingPhone: Story = {
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const { score, stars, caption } = aggregate(canvas);
+		const lead = canvas.getByText(/^Every review here/).getBoundingClientRect();
+		await expect(stars.left).toBeGreaterThan(score.right);
+		await expect(lead.top).toBeGreaterThan(score.bottom);
+		await expect(Math.round(lead.left)).toBe(Math.round(score.left));
+		const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+		const rating = {
+			top: Math.min(stars.top, caption.top),
+			bottom: Math.max(stars.bottom, caption.bottom),
+		};
+		await expect(Math.abs(middle(score) - (rating.top + rating.bottom) / 2)).toBeLessThan(8);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** With no eyebrow, no lead, and no stats, the figure and the rating still share one row, the card straight under it. */
+export const CompactRatingPlain: Story = {
+	globals: pin("tablet"),
+	args: { eyebrow: undefined, lead: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		const { score, stars, card } = aggregate(canvas);
+		await expect(stars.left).toBeGreaterThan(score.right);
+		const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+		await expect(Math.abs(middle(score) - middle(stars))).toBeLessThan(12);
+		await expect(card.top).toBeGreaterThan(score.bottom);
+		await expect(card.top - score.bottom).toBeLessThan(40);
+	},
+};
+
+/** With a lead and no stars or caption, the lead sits beside the figure, centered on it. */
+export const CompactRatingLeadOnly: Story = {
+	globals: pin("tablet"),
+	args: { rating: undefined, caption: undefined, profileURL: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		const score = canvas.getByText("4.9").getBoundingClientRect();
+		const lead = canvas.getByText(/^Every review here/).getBoundingClientRect();
+		await expect(lead.left).toBeGreaterThan(score.right);
+		await expect(lead.top).toBeLessThan(score.bottom);
+		await expect(lead.bottom).toBeGreaterThan(score.top);
+	},
+};
+
+/** No two parts of the aggregate (eyebrow, figure, rating, lead, stats) cover each other. */
+async function expectAggregateApart(canvas: Canvas) {
+	// The aggregate holds the figure; its parts are the figure's siblings.
+	const parts = [
+		...((canvas.getByText("4.9").closest("p")?.parentElement?.children ?? []) as HTMLCollection),
+	]
+		.map((part) => part.getBoundingClientRect())
+		.filter((box) => box.width > 0 && box.height > 0);
+	await expect(parts.length).toBeGreaterThan(1);
+	for (const [at, a] of parts.entries()) {
+		for (const b of parts.slice(at + 1)) {
+			const apart =
+				a.right <= b.left + 0.5 ||
+				b.right <= a.left + 0.5 ||
+				a.bottom <= b.top + 0.5 ||
+				b.bottom <= a.top + 0.5;
+			await expect(apart).toBe(true);
+		}
+	}
+}
+
+/** On a phone, a lead with no stars or caption stays beside the figure and never over it. */
+export const CompactRatingLeadOnlyPhone: Story = {
+	globals: pin("phone"),
+	args: { rating: undefined, caption: undefined, profileURL: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		await expectAggregateApart(canvas);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** On a phone, stars and a caption with no lead sit beside the figure and never over it. */
+export const CompactRatingRatingOnlyPhone: Story = {
+	globals: pin("phone"),
+	args: { lead: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		const { score, stars } = aggregate(canvas);
+		await expect(stars.left).toBeGreaterThan(score.right);
+		await expectAggregateApart(canvas);
+	},
+};
+
+/** Every part present, on a phone: none covers another. */
+export const CompactRatingPhoneApart: Story = {
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		await expectAggregateApart(canvas);
+	},
+};

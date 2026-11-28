@@ -16,6 +16,22 @@ describe("Marquee", () => {
 		expect(html).not.toContain("--_marquee-duration");
 	});
 
+	it("draws no press control on the server, before it knows whether the reader wants motion", () => {
+		const html = renderToString(
+			<Marquee ariaLabel="Proof" pauseControl={false}>
+				<ProofFact value="Since 2014" label="On Alder Street" />
+			</Marquee>,
+		);
+		const row = html.match(/<div[^>]*class="marquee[ "][^>]*>/)?.[0] ?? "";
+		expect(row).not.toBe("");
+		expect(row).not.toContain('role="group"');
+		expect(row).not.toContain("tabindex");
+		expect(row).not.toContain("aria-label");
+		expect(row).not.toContain("is-pressable");
+		// The row still moves before hydration: the sheet drives the loop.
+		expect(html.match(/class="marquee-group"/g)).toHaveLength(2);
+	});
+
 	it("reads each item once, in one list, and names the band", () => {
 		render(
 			<Marquee ariaLabel="Proof">

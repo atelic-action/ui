@@ -14,6 +14,7 @@ export interface FeatureDetailLink {
 	external?: boolean;
 }
 
+/** What `FeatureDetail` takes: one feature's copy, its photo, and where its heading sits. */
 export interface FeatureDetailProps {
 	/** Anchor id for jump links, e.g. "dry-needling". */
 	id?: string;
@@ -27,16 +28,30 @@ export interface FeatureDetailProps {
 	image?: { src: string; alt: string };
 	/** Placeholder label rendered in the media frame until a real image exists. */
 	placeholder?: string;
-	/** Media on the left on wide screens (alternating rows). */
+	/** Media on the left on wide screens (alternating rows); with the heading above, the photo comes first in the reading order too. Defaults to false. */
 	flip?: boolean;
 	/**
 	 * A link set last in the copy column, with an arrow after its words, so
 	 * it sits under the copy whether the row is flipped or not.
 	 */
 	link?: FeatureDetailLink;
+	/**
+	 * Where the heading sits. Defaults to `beside`: the copy in one column
+	 * beside the photo. `above` sets the index, eyebrow, title, tags, and
+	 * lead across the whole measure, the title filling each line before it
+	 * breaks, then the ticks with the link under them in one column and a
+	 * wider photo in the other, side by side where both fit and stacked
+	 * where they do not, as tall as each other, the points centered against
+	 * the photo; `flip` puts the photo first.
+	 */
+	heading?: "beside" | "above";
 }
 
-/** Alternating copy-and-media feature row (the services page pattern). */
+/**
+ * Alternating copy and media feature row (the services page pattern), or,
+ * with `heading="above"`, a heading across the measure over the points
+ * beside the photo.
+ */
 export function FeatureDetail({
 	id,
 	num,
@@ -49,38 +64,78 @@ export function FeatureDetail({
 	placeholder,
 	flip = false,
 	link,
+	heading = "beside",
 }: FeatureDetailProps) {
 	const withBase = useWithBase();
+	const head = (
+		<>
+			{num && <span className="feature-num">{num}</span>}
+			{eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+			<h2 className="feature-detail-title">{title}</h2>
+			{tags && tags.length > 0 && (
+				<div className="chip-row tag-row">
+					{tags.map((tag) => (
+						<Chip key={tag} dot>
+							{tag}
+						</Chip>
+					))}
+				</div>
+			)}
+			{lead && <Lead>{lead}</Lead>}
+		</>
+	);
+	const points = (
+		<>
+			{ticks && ticks.length > 0 && <TickList items={ticks} className="detail-ticks" />}
+			{link && (
+				<a
+					className="feature-detail-link"
+					href={withBase(link.href)}
+					{...newTabProps(link.href, link.external)}
+				>
+					{link.label} <span aria-hidden="true">→</span>
+				</a>
+			)}
+		</>
+	);
+	const aspectRatio = heading === "above" ? "16/10" : "4/3";
+	const media = (
+		<div className="feature-detail-media">
+			<ImageFrame
+				src={image?.src}
+				alt={image?.alt}
+				placeholder={placeholder}
+				aspectRatio={aspectRatio}
+			/>
+		</div>
+	);
+	if (heading === "above") {
+		// The photo comes first in the reading order when flipped, so the stacked
+		// row reads as it looks.
+		// With no ticks and no link there is nothing to put beside the photo, so no
+		// empty column is rendered and the photo takes the row.
+		const hasPoints = Boolean((ticks && ticks.length > 0) || link);
+		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
+		return (
+			<article
+				className={["feature-detail", "heading-above", flip && "flip"].filter(Boolean).join(" ")}
+				id={id}
+			>
+				<div className="feature-detail-head">{head}</div>
+				<div className="feature-detail-body">
+					{flip ? media : copy}
+					{flip ? copy : media}
+				</div>
+			</article>
+		);
+	}
 	return (
 		<article className={["feature-detail", flip && "flip"].filter(Boolean).join(" ")} id={id}>
 			<div>
-				{num && <span className="feature-num">{num}</span>}
-				{eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
-				<h2>{title}</h2>
-				{tags && tags.length > 0 && (
-					<div className="chip-row tag-row">
-						{tags.map((tag) => (
-							<Chip key={tag} dot>
-								{tag}
-							</Chip>
-						))}
-					</div>
-				)}
-				{lead && <Lead>{lead}</Lead>}
-				{ticks && ticks.length > 0 && <TickList items={ticks} className="detail-ticks" />}
-				{link && (
-					<a
-						className="feature-detail-link"
-						href={withBase(link.href)}
-						{...newTabProps(link.href, link.external)}
-					>
-						{link.label} <span aria-hidden="true">→</span>
-					</a>
-				)}
+				{head}
+				{points}
 			</div>
-			<div className="feature-detail-media">
-				<ImageFrame src={image?.src} alt={image?.alt} placeholder={placeholder} aspectRatio="4/3" />
-			</div>
+			{media}
 		</article>
 	);
 }

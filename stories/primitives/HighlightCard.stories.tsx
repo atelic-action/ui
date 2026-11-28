@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
-import { GridLayout, HighlightCard } from "../../src/primitives";
-import { journalCards, longWord, recentOrders } from "../fixtures/primitives";
+import { expect, within } from "storybook/test";
+import { Button, GridLayout, HighlightCard, ImageFrame } from "../../src/primitives";
+import { journalCards, longWord, menuCards, recentOrders } from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
@@ -152,5 +152,283 @@ export const InGridPhone: Story = {
 			cards[0].getBoundingClientRect().bottom,
 		);
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** A card that holds links is never one link: the title is the link, and each row its own. */
+export const CompactWithLinks: Story = {
+	args: { links: menuCards[0].links },
+	play: async ({ canvas }) => {
+		const links = canvas.getAllByRole("link");
+		await expect(links.map((link) => link.getAttribute("href"))).toEqual([
+			"/orders/lemon-cake",
+			"/menu/bread/sourdough",
+			"/menu/bread/rye",
+			"/menu/bread/seeded",
+		]);
+		await expect(canvas.getByRole("link", { name: "Fairhaven" })).toBeVisible();
+		await expect(within(canvas.getByRole("heading", { level: 3 })).getByRole("link")).toBeVisible();
+		// No link holds another.
+		for (const link of links) await expect(link.querySelector("a")).toBeNull();
+	},
+};
+
+const wideRender = (args: Parameters<typeof HighlightCard>[0]) => <HighlightCard {...args} />;
+
+/**
+ * The wide layout: the picture fills a column of its own beside the text, the
+ * title with its badge, a body line, and the pages beneath as rows of links.
+ * The title is the link to the card's page, and the picture a second way to
+ * it for the pointer, out of the tab order and silent.
+ */
+export const Wide: Story = {
+	args: { ...menuCards[0], layout: "wide" },
+	render: wideRender,
+	play: async ({ canvas, step, userEvent }) => {
+		const title = canvas.getByRole("link", { name: "Bread" });
+		await step("the title is the link to the card's page", async () => {
+			await expect(title).toHaveAttribute("href", "/menu/bread");
+			await expect(canvas.getByRole("heading", { level: 3 })).toHaveTextContent("Bread");
+		});
+		await step("the picture fills its column, at most 320px, edge to edge", async () => {
+			const picture = canvas.getByRole("img", { hidden: true });
+			const box = picture.getBoundingClientRect();
+			await expect(Math.round(box.width)).toBe(320);
+			await expect(box.height).toBeGreaterThanOrEqual(200);
+			await expect(box.right).toBeLessThan(title.getBoundingClientRect().left);
+			await expect(getComputedStyle(picture).objectFit).toBe("cover");
+		});
+		await step("the picture's link is for the pointer only", async () => {
+			const pictureLink = canvas.getByRole("img", { hidden: true }).closest("a");
+			await expect(pictureLink).toHaveAttribute("href", "/menu/bread");
+			await expect(pictureLink).toHaveAttribute("tabindex", "-1");
+			await expect(pictureLink).toHaveAttribute("aria-hidden", "true");
+			await expect(canvas.getAllByRole("link", { name: "Bread" })).toHaveLength(1);
+		});
+		await step("the badge sits beside the title on its line", async () => {
+			const badge = canvas.getByText("Daily").getBoundingClientRect();
+			const words = title.getBoundingClientRect();
+			await expect(badge.left).toBeGreaterThan(words.right);
+			await expect(
+				Math.abs((badge.top + badge.bottom) / 2 - (words.top + words.bottom) / 2),
+			).toBeLessThan(4);
+		});
+		await step("each row is a link with its arrow at the right edge, a finger tall", async () => {
+			const row = canvas.getByRole("link", { name: "Three day rye" });
+			await expect(row).toHaveAttribute("href", "/menu/bread/rye");
+			const box = row.getBoundingClientRect();
+			await expect(box.height).toBeGreaterThanOrEqual(44);
+			const arrow = within(row).getByText("→");
+			await expect(arrow).toHaveAttribute("aria-hidden", "true");
+			await expect(Math.round(arrow.getBoundingClientRect().right)).toBe(Math.round(box.right));
+		});
+		await step("the keyboard meets the title, then each row, and never the picture", async () => {
+			const order: (string | null | undefined)[] = [];
+			for (let i = 0; i < 4; i++) {
+				await userEvent.tab();
+				order.push(document.activeElement?.textContent);
+			}
+			await expect(order).toEqual([
+				"Bread",
+				"Country sourdough→",
+				"Three day rye→",
+				"Seeded loaf→",
+			]);
+			await expect(getComputedStyle(document.activeElement as Element).outlineStyle).toBe("solid");
+		});
+	},
+};
+
+/** A wide card with no page: the title is words, and the picture is a plain picture a screen reader hears. */
+export const WidePlain: Story = {
+	args: { ...menuCards[1], layout: "wide", href: undefined },
+	render: wideRender,
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("link", { name: "Cakes" })).toBeNull();
+		await expect(canvas.getByRole("heading", { level: 3 })).toHaveTextContent("Cakes");
+		await expect(canvas.getByRole("img", { name: "The lemon cake on its stand" })).toBeVisible();
+		await expect(canvas.getAllByRole("link")).toHaveLength(2);
+	},
+};
+
+/** A row with no page is plain words with no arrow. */
+export const WideRowWithoutPage: Story = {
+	args: {
+		...menuCards[0],
+		layout: "wide",
+		links: [
+			{ label: "Country sourdough", href: "/menu/bread/sourdough" },
+			{ label: "Spelt, coming in spring" },
+		],
+	},
+	render: wideRender,
+	play: async ({ canvas }) => {
+		const words = canvas.getByText("Spelt, coming in spring");
+		await expect(words.closest("a")).toBeNull();
+		await expect(words.parentElement?.textContent).not.toContain("→");
+	},
+};
+
+/** Links to another site open a new tab, and say so; a phone link never does. */
+export const WideExternal: Story = {
+	args: {
+		...menuCards[0],
+		layout: "wide",
+		href: "https://example.com/bread",
+		external: true,
+		links: [
+			{ label: "Order through the cafe", href: "https://example.com/order", external: true },
+			{ label: "Call the shop", href: "tel:+15555550142", external: true },
+		],
+	},
+	render: wideRender,
+	play: async ({ canvas }) => {
+		const title = canvas.getByRole("link", { name: /^Bread\W+opens in a new tab$/ });
+		await expect(title).toHaveAttribute("target", "_blank");
+		await expect(
+			canvas.getByRole("link", { name: /^Order through the cafe\W+opens in a new tab$/ }),
+		).toHaveAttribute("target", "_blank");
+		await expect(canvas.getByRole("link", { name: "Call the shop" })).not.toHaveAttribute("target");
+	},
+};
+
+/** Before the photography exists: the shot brief fills the wide picture column. */
+export const WidePlaceholder: Story = {
+	args: {
+		...menuCards[0],
+		layout: "wide",
+		image: undefined,
+		placeholder: "Photo: the morning bake on the racks",
+	},
+	render: (args) => (
+		<>
+			<HighlightCard {...args} />
+			<div style={{ marginTop: 24, maxWidth: 320 }}>
+				<ImageFrame placeholder="Photo: a frame of its own" aspectRatio="4/3" />
+			</div>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const brief = canvas.getByText("Photo: the morning bake on the racks");
+		await expect(brief).toBeVisible();
+		// The brief sets as one in a frame of its own does, not as the compact square's.
+		const own = getComputedStyle(canvas.getByText("Photo: a frame of its own"));
+		await expect(getComputedStyle(brief).fontSize).toBe(own.fontSize);
+		await expect(getComputedStyle(brief).paddingTop).toBe(own.paddingTop);
+		await expect(Number.parseFloat(getComputedStyle(brief).fontSize)).toBeGreaterThanOrEqual(12);
+		const box = brief.getBoundingClientRect();
+		await expect(Math.round(box.width)).toBe(320);
+		await expect(box.right).toBeLessThan(
+			canvas.getByRole("link", { name: "Bread" }).getBoundingClientRect().left,
+		);
+	},
+};
+
+/** A wide card with no picture is its text alone. */
+export const WideNoPicture: Story = {
+	args: { ...menuCards[0], layout: "wide", image: undefined },
+	render: wideRender,
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("img", { hidden: true })).toBeNull();
+		await expect(canvas.getByRole("link", { name: "Bread" })).toBeVisible();
+	},
+};
+
+/** One wide card to a row, each the same size, as a page of services stacks them. */
+export const WideInGrid: Story = {
+	globals: pin("desktop"),
+	render: () => (
+		<GridLayout columns={1} narrowColumns={1} gap="20px" as="div">
+			{menuCards.map((card) => (
+				<HighlightCard key={card.title} {...card} layout="wide" />
+			))}
+		</GridLayout>
+	),
+	play: async ({ canvas }) => {
+		const [bread, cakes] = canvas.getAllByRole("heading", { level: 3 });
+		await expect(cakes.getBoundingClientRect().top).toBeGreaterThan(
+			bread.getBoundingClientRect().bottom,
+		);
+		await expect(Math.round(bread.getBoundingClientRect().left)).toBe(
+			Math.round(cakes.getBoundingClientRect().left),
+		);
+	},
+};
+
+/** Below 560px the picture sits on top at 16 by 9, over the text, and nothing scrolls sideways. */
+export const WidePhone: Story = {
+	globals: pin("phone"),
+	args: { ...menuCards[0], layout: "wide", title: longWord },
+	render: wideRender,
+	play: async ({ canvas }) => {
+		const picture = canvas.getByRole("img", { hidden: true }).getBoundingClientRect();
+		const title = canvas.getByRole("heading", { level: 3 }).getBoundingClientRect();
+		await expect(picture.bottom).toBeLessThanOrEqual(title.top);
+		await expect(picture.width / picture.height).toBeCloseTo(16 / 9, 1);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * A button inside a card keeps its own look: the card styles its own links
+ * by class, never every link inside it (Component Rules 7), so a button in
+ * the body or the badge focuses and colors as a button outside the card.
+ */
+export const ButtonInside: Story = {
+	args: {
+		...menuCards[0],
+		layout: "wide",
+		body: (
+			<Button href="/order" variant="primary">
+				Order ahead
+			</Button>
+		),
+		badge: (
+			<Button href="/daily" variant="ghost" size="md">
+				Daily
+			</Button>
+		),
+	},
+	render: (args) => (
+		<>
+			<HighlightCard {...args} />
+			<p style={{ marginTop: 24 }}>
+				<Button href="/order-outside" variant="primary">
+					Order outside
+				</Button>{" "}
+				<Button href="/daily-outside" variant="ghost" size="md">
+					Daily outside
+				</Button>{" "}
+				<Button href="/cakes-outside" variant="ghost">
+					Cakes outside
+				</Button>
+			</p>
+			<div style={{ marginTop: 24, maxWidth: 420 }}>
+				<HighlightCard
+					title={
+						<Button href="/cakes" variant="ghost">
+							Cakes
+						</Button>
+					}
+					body="A plain card whose title is a button."
+				/>
+			</div>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const look = (element: HTMLElement) => {
+			element.focus();
+			const style = getComputedStyle(element);
+			return [style.color, style.outlineStyle, style.outlineColor, style.outlineOffset].join(" ");
+		};
+		await expect(look(canvas.getByRole("link", { name: "Order ahead" }))).toBe(
+			look(canvas.getByRole("link", { name: "Order outside" })),
+		);
+		await expect(look(canvas.getByRole("link", { name: "Daily" }))).toBe(
+			look(canvas.getByRole("link", { name: "Daily outside" })),
+		);
+		await expect(look(canvas.getByRole("link", { name: "Cakes" }))).toBe(
+			look(canvas.getByRole("link", { name: "Cakes outside" })),
+		);
 	},
 };
