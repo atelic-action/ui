@@ -24,14 +24,6 @@ export interface MarqueeProps {
 	children: ReactNode;
 	/** The pace in pixels a second (default 60), never a duration, so a long row moves as fast as a short one. */
 	speed?: number;
-	/**
-	 * Holds the row still while a pointer rests on it or focus is inside it.
-	 * Defaults to true. When the row is its own control (`pauseControl`
-	 * off), the pointer holds it only on a device that really hovers, and
-	 * only the keyboard's focus holds it, so the focus a press leaves behind
-	 * holds nothing.
-	 */
-	pauseOnHover?: boolean;
 	/** A hairline between items. Defaults to true. */
 	dividers?: boolean;
 	/** What a screen reader calls the band. Defaults to "Highlights". */
@@ -70,19 +62,28 @@ export interface MarqueeProps {
  * One row of anything that scrolls without end, at a pace. The row is
  * repeated until the loop shows no gap, measured in an effect, and every
  * copy after the first is hidden from assistive technology and kept out of
- * the tab order, so each item is read once and focused once. A quiet toggle at the band's edge
- * stops the row (WCAG 2.2.2), or, with `pauseControl` off, the row itself:
- * it takes focus and stands still under the keyboard's focus, and a press
- * on it stops it until the next press (see `pauseControl`). Under `prefers-reduced-motion` nothing moves:
- * the copies are not drawn, the toggle goes, and the row can be scrolled
- * sideways, taking focus when it is wider than the band so a keyboard can.
+ * the tab order, so each item is read once and focused once.
+ *
+ * The row stops in four ways (WCAG 2.2.2):
+ *
+ * 1. The toggle at the band's edge, or, with `pauseControl` off, a press on
+ *    the row itself, which holds it still until the next press.
+ * 2. A pointer resting on it, on a device that really hovers.
+ * 3. The keyboard's focus on it or on anything inside it.
+ * 4. `prefers-reduced-motion`: nothing moves, the copies are not drawn, the
+ *    toggle goes, and the row can be scrolled sideways, taking focus when it
+ *    is wider than the band so a keyboard can.
+ *
+ * The last three are the accessibility floor and cannot be turned off. A
+ * press that lets the row go outranks a resting pointer and the focus the
+ * press left behind, until the pointer or the focus leaves.
+ *
  * The server draws two copies at a default length, which the first measure
  * corrects.
  */
 export function Marquee({
 	children,
 	speed = MARQUEE_SPEED,
-	pauseOnHover = true,
 	dividers = true,
 	ariaLabel = "Highlights",
 	pauseLabel = "Pause",
@@ -246,9 +247,7 @@ export function Marquee({
 			{/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the name is set only with role="group" */}
 			<div
 				ref={bandRef}
-				className={["marquee", pauseOnHover && "pause-on-hover", pressable && "is-pressable"]
-					.filter(Boolean)
-					.join(" ")}
+				className={["marquee", pressable && "is-pressable"].filter(Boolean).join(" ")}
 				data-paused={paused || undefined}
 				data-released={(pressable && released) || undefined}
 				tabIndex={pressable || (still && row.overflows) ? 0 : undefined}

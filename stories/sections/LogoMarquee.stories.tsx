@@ -3,6 +3,7 @@ import { expect, within } from "storybook/test";
 import { LogoMarquee } from "../../src/sections";
 import { marqueeItems } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
+import { underState } from "../support/hover";
 import { withReducedMotion } from "../support/motion";
 import { pin } from "../support/viewports";
 
@@ -176,4 +177,32 @@ export const PauseDefaultName: Story = {
 /** One credential: the loop still runs on a single chip. */
 export const OneItem: Story = {
 	args: { items: ["Since 2014"] },
+};
+
+/** The band's row: the group that slides, and the box it slides in. */
+const logoRow = (canvas: ReturnType<typeof within>) => {
+	const group = within(band(canvas)).getByRole("list");
+	return { group, scroller: group.parentElement?.parentElement as HTMLElement };
+};
+
+/**
+ * A logo row stops as every marquee does, by no setting: under a resting
+ * pointer where the device hovers, and under the keyboard's focus on it or
+ * inside it. The test browser's pointer never sets `:hover`, and a chip
+ * takes no focus, so the sheet's rules are matched against the row with
+ * each state taken as given.
+ */
+export const PointerAndFocusHold: Story = {
+	play: async ({ canvas, step }) => {
+		const { group, scroller } = logoRow(canvas);
+		await step("a resting pointer holds it, where the device hovers", async () => {
+			const media = underState(":hover", scroller, group, "animation-play-state", "paused");
+			await expect(media.length).toBeGreaterThan(0);
+			for (const conditions of media) await expect(conditions).toContain("(hover: hover)");
+		});
+		await step("the keyboard's focus holds it", async () => {
+			const media = underState(":focus-visible", scroller, group, "animation-play-state", "paused");
+			await expect(media.length).toBeGreaterThan(0);
+		});
+	},
 };

@@ -4,6 +4,7 @@ import { StarRow } from "../../src/primitives";
 import { Marquee, ProofFact } from "../../src/sections";
 import { longProofFacts, proofFacts } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
+import { underPointer } from "../support/hover";
 import { withReducedMotion } from "../support/motion";
 import { pin } from "../support/viewports";
 
@@ -25,8 +26,8 @@ const facts = [
  * for proof a visitor should register without stopping to read each item.
  * Each child is one item, set apart by a hairline; the row repeats until the
  * loop shows no gap, moves at a pace in pixels a second, stops under a quiet
- * toggle or a resting pointer, and stands still for a reader who asks for
- * less motion.
+ * toggle, a resting pointer, or the keyboard's focus, and stands still for a
+ * reader who asks for less motion.
  */
 const meta = {
 	title: "Sections/Marquee",
@@ -206,13 +207,18 @@ export const Links: Story = {
 	},
 };
 
-/** With `pauseOnHover` off, focus inside the row leaves it moving. */
-export const NoPauseOnHover: Story = {
-	args: { ariaLabel: "Ways in", children: links, pauseOnHover: false },
+/**
+ * A resting pointer holds the row still on a device that hovers, by no
+ * setting. The test browser's pointer never sets `:hover`, so the sheet's
+ * rule is matched against the row with the pointer taken as given.
+ */
+export const PointerHolds: Story = {
 	play: async ({ canvas }) => {
-		const region = band(canvas, "Ways in");
-		within(region).getByRole("link", { name: "Order ahead" }).focus();
-		await expect(running(region).length).toBeGreaterThan(0);
+		const group = rows(band(canvas))[0];
+		const scroller = group.parentElement?.parentElement as HTMLElement;
+		const media = underPointer(scroller, group, "animation-play-state", "paused");
+		await expect(media.length).toBeGreaterThan(0);
+		for (const conditions of media) await expect(conditions).toContain("(hover: hover)");
 	},
 };
 
@@ -271,22 +277,6 @@ const pressRow = (
 	band_ = "Why the line is long",
 ) => within(band(canvas, band_)).getByRole("group", { name });
 
-/** Every style rule in a list, inside its layers and media blocks, with the media condition each sits under. */
-function styleRules(
-	list: CSSRuleList,
-	media: string[] = [],
-): { rule: CSSStyleRule; media: string[] }[] {
-	return [...list].flatMap((rule) =>
-		rule instanceof CSSStyleRule
-			? [{ rule, media }]
-			: rule instanceof CSSMediaRule
-				? styleRules(rule.cssRules, [...media, rule.conditionText])
-				: "cssRules" in rule
-					? styleRules((rule as CSSGroupingRule).cssRules, media)
-					: [],
-	);
-}
-
 /**
  * With `pauseControl` off there is no toggle; the moving row itself
  * replaces it. The row is a named group that takes focus: it stands still
@@ -320,28 +310,15 @@ export const NoPauseControlPointer: Story = {
 	args: { pauseControl: false },
 	play: async ({ canvas }) => {
 		const row = pressRow(canvas);
-		const group = rows(band(canvas))[0];
-		const rules = [...document.styleSheets].flatMap((sheet) => styleRules(sheet.cssRules));
-		const reaching = rules.filter(({ rule }) => {
-			if (rule.style.getPropertyValue("animation-play-state") !== "paused") return false;
-			return rule.selectorText
-				.split(/,(?![^(]*\))/)
-				.filter((part) => /:hover(?![^(]*\))/.test(part) || /:is\([^)]*:hover/.test(part))
-				.some((part) => {
-					const rested = part.replace(/:is\([^)]*:hover[^)]*\)|:hover/, "");
-					return (
-						group.matches(rested) && row.matches(rested.trim().split(/\s+/).slice(0, -1).join(" "))
-					);
-				});
-		});
-		await expect(reaching.length).toBeGreaterThan(0);
-		for (const { media } of reaching) await expect(media).toContain("(hover: hover)");
+		const media = underPointer(row, rows(band(canvas))[0], "animation-play-state", "paused");
+		await expect(media.length).toBeGreaterThan(0);
+		for (const conditions of media) await expect(conditions).toContain("(hover: hover)");
 	},
 };
 
-/** The keyboard's focus on the row holds it still, even with `pauseOnHover` off, and leaving lets it move. */
+/** The keyboard's focus on the row holds it still, and leaving lets it move. */
 export const NoPauseControlFocus: Story = {
-	args: { pauseControl: false, pauseOnHover: false },
+	args: { pauseControl: false },
 	play: async ({ canvas, userEvent, step }) => {
 		const row = pressRow(canvas);
 		await step("tabbed to, the row stands still", async () => {

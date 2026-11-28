@@ -44,21 +44,21 @@ describe("Marquee", () => {
 		expect(screen.getAllByRole("listitem")).toHaveLength(2);
 	});
 
-	it("draws dividers and pauses on hover unless told not to", () => {
+	it("draws dividers unless told not to, and pauses by no setting", () => {
 		const { container, rerender } = render(
 			<Marquee>
 				<span>One</span>
 			</Marquee>,
 		);
 		expect(container.querySelector(".marquee-band")).toHaveClass("has-dividers");
-		expect(container.querySelector(".marquee")).toHaveClass("pause-on-hover");
 		rerender(
-			<Marquee dividers={false} pauseOnHover={false}>
+			<Marquee dividers={false}>
 				<span>One</span>
 			</Marquee>,
 		);
 		expect(container.querySelector(".marquee-band")).not.toHaveClass("has-dividers");
-		expect(container.querySelector(".marquee")).not.toHaveClass("pause-on-hover");
+		// Standing still under a pointer and focus is the floor, not a class to turn off.
+		expect(container.querySelector(".marquee")?.className).toBe("marquee");
 	});
 
 	it("stops and restarts from its toggle, named Pause by default", () => {

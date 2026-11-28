@@ -2478,28 +2478,24 @@
 	.atelic-ui .marquee-band.has-dividers .marquee-item {
 		border-right: 1px solid var(--hairline-strong);
 	}
+	/* When the row stands still, the one statement of it: held by the toggle
+	   or a press (data-paused); under the keyboard's focus on the row or on
+	   anything inside it; and under a resting pointer where the device really
+	   hovers. Focus a pointer leaves behind holds nothing, and a press that
+	   lets the row go (data-released) outranks the pointer and the focus
+	   until they leave. None of these is a setting. */
 	.atelic-ui .marquee[data-paused] .marquee-group,
-	.atelic-ui .marquee.pause-on-hover:not(.is-pressable):is(:hover, :focus-within) .marquee-group {
-		animation-play-state: paused;
-	}
-	/* With no toggle the row is its own control (9.13.0): a press holds it
-	   still until the next press. Short of a press, it stands still under a
-	   pointer only where the device really hovers, and under the keyboard's
-	   focus only, so the focus a pointer's press leaves on it holds nothing;
-	   a press that lets it go (data-released) outranks both until the
-	   pointer or the focus leaves. */
-	.atelic-ui .marquee.is-pressable {
-		cursor: pointer;
-	}
-	.atelic-ui
-		.marquee.is-pressable:not([data-released]):is(:focus-visible, :has(:focus-visible))
-		.marquee-group {
+	.atelic-ui .marquee:not([data-released]):is(:focus-visible, :has(:focus-visible)) .marquee-group {
 		animation-play-state: paused;
 	}
 	@media (hover: hover) {
-		.atelic-ui .marquee.is-pressable.pause-on-hover:not([data-released]):hover .marquee-group {
+		.atelic-ui .marquee:not([data-released]):hover .marquee-group {
 			animation-play-state: paused;
 		}
+	}
+	/* With no toggle the row is its own control: a press holds it still. */
+	.atelic-ui .marquee.is-pressable {
+		cursor: pointer;
 	}
 	@keyframes marquee-scroll {
 		to {
