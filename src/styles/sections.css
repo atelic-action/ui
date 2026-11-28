@@ -2751,8 +2751,8 @@
 
 	/* ---- CalloutPanel (callout-panel.css) ---- */
 	/* Short callouts on the primary field, four across and two by two below.
-	   Each item spans two rows of a subgrid, so every title in a row starts
-	   on one line and every subtitle on the next. A theme that wants the
+	   Each item spans two rows of a subgrid, so every title in a row ends
+	   on one line and every subtitle starts on the next. A theme that wants the
 	   titles in a condensed face sets --font-condensed. */
 	.atelic-ui .callout-panel {
 		display: grid;
@@ -2773,7 +2773,10 @@
 		row-gap: 6px;
 		min-width: 0;
 	}
+	/* Each title sits on the bottom of its row (9.13.0), so a one line title
+	   beside a two line one touches the line beneath it too. */
 	.atelic-ui .callout-panel-title {
+		align-self: end;
 		text-transform: var(--callout-transform);
 		font-family: var(--font-condensed, var(--font-heading, var(--font-sans)));
 		font-size: clamp(1.35rem, 2.15vw, 1.9rem);
