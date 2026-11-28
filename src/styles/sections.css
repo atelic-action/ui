@@ -3606,9 +3606,10 @@
 			margin: 0;
 		}
 	}
-	/* On a narrow phone the lead takes the whole width under the figure. */
+	/* On a narrow phone the lead takes the whole width under the figure and
+	   the rating; a lead alone stays beside the figure, as above. */
 	@media (max-width: 479px) {
-		.atelic-ui .rvc-lead {
+		.atelic-ui .rvc-aggregate:has(.rvc-rating) .rvc-lead {
 			grid-column: 1 / -1;
 			margin-top: 10px;
 		}

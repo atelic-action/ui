@@ -503,3 +503,53 @@ export const CompactRatingLeadOnly: Story = {
 		await expect(lead.bottom).toBeGreaterThan(score.top);
 	},
 };
+
+/** No two parts of the aggregate (eyebrow, figure, rating, lead, stats) cover each other. */
+async function expectAggregateApart(canvas: Canvas) {
+	// The aggregate holds the figure; its parts are the figure's siblings.
+	const parts = [
+		...((canvas.getByText("4.9").closest("p")?.parentElement?.children ?? []) as HTMLCollection),
+	]
+		.map((part) => part.getBoundingClientRect())
+		.filter((box) => box.width > 0 && box.height > 0);
+	await expect(parts.length).toBeGreaterThan(1);
+	for (const [at, a] of parts.entries()) {
+		for (const b of parts.slice(at + 1)) {
+			const apart =
+				a.right <= b.left + 0.5 ||
+				b.right <= a.left + 0.5 ||
+				a.bottom <= b.top + 0.5 ||
+				b.bottom <= a.top + 0.5;
+			await expect(apart).toBe(true);
+		}
+	}
+}
+
+/** On a phone, a lead with no stars or caption stays beside the figure and never over it. */
+export const CompactRatingLeadOnlyPhone: Story = {
+	globals: pin("phone"),
+	args: { rating: undefined, caption: undefined, profileURL: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		await expectAggregateApart(canvas);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** On a phone, stars and a caption with no lead sit beside the figure and never over it. */
+export const CompactRatingRatingOnlyPhone: Story = {
+	globals: pin("phone"),
+	args: { lead: undefined, stats: undefined },
+	play: async ({ canvas }) => {
+		const { score, stars } = aggregate(canvas);
+		await expect(stars.left).toBeGreaterThan(score.right);
+		await expectAggregateApart(canvas);
+	},
+};
+
+/** Every part present, on a phone: none covers another. */
+export const CompactRatingPhoneApart: Story = {
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		await expectAggregateApart(canvas);
+	},
+};
