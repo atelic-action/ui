@@ -2,10 +2,14 @@
 export interface BreadcrumbItem {
 	label: string;
 	/**
-	 * The step's page, a root absolute path or a full URL. `Breadcrumbs`
-	 * draws the last step as the current page and never links it, so a site
-	 * may give the last step its own path too, which the structured data
-	 * then names as that step's page.
+	 * The step's page: a root absolute path (`/menu`, with or without the
+	 * site's base, which is never doubled), a full URL, or a protocol
+	 * relative one (`//cdn.example.com/x`, which keeps its host). Anything
+	 * else (`menu`, `#reviews`) is read as a path from the site's root in
+	 * the structured data, while the link on the page stays as written, so
+	 * give one of the three forms. `Breadcrumbs` draws the last step as the
+	 * current page and never links it, so a site may give the last step its
+	 * own path too, which the structured data then names as that step's page.
 	 */
 	href?: string;
 }
@@ -25,20 +29,35 @@ export interface BreadcrumbListData {
 	itemListElement: BreadcrumbListElement[];
 }
 
-/** A step's page by its full address: a full URL as given, a path under the origin, the root with its slash. */
+/**
+ * A step's page by its full address, the one its link opens: a full URL as
+ * given, a protocol relative one on the origin's protocol, and a path under
+ * the origin, kept as it is when it already carries the origin's base, the
+ * root with its slash.
+ */
 function absolute(origin: string, href: string): string {
 	if (/^[a-z][a-z\d+.-]*:/i.test(href)) return href;
-	const base = origin.replace(/\/+$/, "");
+	const site = new URL(origin);
+	if (href.startsWith("//")) return `${site.protocol}${href}`;
+	const base = site.pathname.replace(/\/+$/, "");
 	const path = href.startsWith("/") ? href : `/${href}`;
-	return path === "/" ? `${base}/` : `${base}${path}`;
+	if (
+		base &&
+		(path === base || path.startsWith(`${base}/`) || /^[?#]/.test(path.slice(base.length)))
+	) {
+		return `${site.origin}${path}`;
+	}
+	return path === "/" ? `${site.origin}${base}/` : `${site.origin}${base}${path}`;
 }
 
 /**
  * The trail as schema.org `BreadcrumbList` data, from the same items a page
  * hands `Breadcrumbs`, each step's page by its full address under `origin`
  * (the site's URL, which for a site served under a base already ends with
- * it). A step with no `href` is named with no `item`, which the format
- * allows for the current page. Plain data, with no React and no DOM, so a
+ * it). A step before the last with no `href` has no page to name, so it is
+ * left out and the steps kept are numbered from 1; the last step, the
+ * current page, is always kept, with no `item` when it has no `href`, which
+ * the format allows for the last step alone. Plain data, with no React and no DOM, so a
  * route's head can build it and write it as `JSON.stringify(...)` in a
  * `application/ld+json` script.
  */
@@ -46,11 +65,13 @@ export function breadcrumbListJSONLD(items: BreadcrumbItem[], origin: string): B
 	return {
 		"@context": "https://schema.org",
 		"@type": "BreadcrumbList",
-		itemListElement: items.map((step, at) => ({
-			"@type": "ListItem",
-			position: at + 1,
-			name: step.label,
-			...(step.href ? { item: absolute(origin, step.href) } : {}),
-		})),
+		itemListElement: items
+			.filter((step, at) => step.href || at === items.length - 1)
+			.map((step, at) => ({
+				"@type": "ListItem",
+				position: at + 1,
+				name: step.label,
+				...(step.href ? { item: absolute(origin, step.href) } : {}),
+			})),
 	};
 }
