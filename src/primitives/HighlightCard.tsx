@@ -12,12 +12,13 @@ export interface HighlightCardLink {
 	external?: boolean;
 }
 
+/** What `HighlightCard` takes: its words, its picture, its page, and its shape. */
 export interface HighlightCardProps {
 	/** The card's name, a heading by role at `headingLevel`. */
 	title: ReactNode;
 	/** A small line above the title, e.g. a topic. */
 	eyebrow?: ReactNode;
-	/** A small pill beside the title, e.g. "New" or "Most asked for". */
+	/** A small pill beside the title, e.g. "New" or "Most asked for"; it is not part of the heading's name. */
 	badge?: ReactNode;
 	/** The first line of the body, in the page's ink (the softer ink in the wide layout). */
 	body?: ReactNode;
@@ -32,11 +33,12 @@ export interface HighlightCardProps {
 	 */
 	links?: HighlightCardLink[];
 	/**
-	 * The card's shape. `compact` (the default) sets a small square picture
-	 * beside the text; `wide` gives the picture a column of its own up to
-	 * 320px, filled edge to edge, beside a larger title, and stacks the
-	 * picture over the text below 560px. A wide card is never one link:
-	 * its title is the link to `href`, and its picture too.
+	 * The card's shape. Defaults to `compact`: a small square picture beside
+	 * the text. `wide` gives the picture a column of its own, filled edge to
+	 * edge, beside a larger title, and sets the picture over the text on a
+	 * narrow screen. A wide card is never one link: its title is the link to
+	 * `href`, and its picture a second way to it for the pointer only, out of
+	 * the tab order and silent to a screen reader.
 	 */
 	layout?: "compact" | "wide";
 	/** The picture: a small square beside the text, or the wide layout's column. */

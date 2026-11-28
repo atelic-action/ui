@@ -1,6 +1,7 @@
 import type { BreadcrumbItem } from "../lib/breadcrumbList";
 import { useWithBase } from "../routing/BasePathProvider";
 
+/** What `Breadcrumbs` takes: the trail, its name, and a class. */
 export interface BreadcrumbsProps {
 	/** The trail from the first step to the current page, which is the last. */
 	items: BreadcrumbItem[];

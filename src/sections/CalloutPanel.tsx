@@ -6,6 +6,7 @@ export interface CalloutPanelItem {
 	subtitle?: ReactNode;
 }
 
+/** What `CalloutPanel` takes: its callouts in order. */
 export interface CalloutPanelProps {
 	items: CalloutPanelItem[];
 	className?: string;

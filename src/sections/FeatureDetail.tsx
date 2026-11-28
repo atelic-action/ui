@@ -14,6 +14,7 @@ export interface FeatureDetailLink {
 	external?: boolean;
 }
 
+/** What `FeatureDetail` takes: one feature's copy, its photo, and where its heading sits. */
 export interface FeatureDetailProps {
 	/** Anchor id for jump links, e.g. "dry-needling". */
 	id?: string;
@@ -27,7 +28,7 @@ export interface FeatureDetailProps {
 	image?: { src: string; alt: string };
 	/** Placeholder label rendered in the media frame until a real image exists. */
 	placeholder?: string;
-	/** Media on the left on wide screens (alternating rows). */
+	/** Media on the left on wide screens (alternating rows); with the heading above, the photo comes first in the reading order too. Defaults to false. */
 	flip?: boolean;
 	/**
 	 * A link set last in the copy column, with an arrow after its words, so
@@ -35,11 +36,13 @@ export interface FeatureDetailProps {
 	 */
 	link?: FeatureDetailLink;
 	/**
-	 * Where the heading sits. `beside` (the default) sets the copy in one
-	 * column beside the photo. `above` sets the eyebrow, title, tags, and
-	 * lead across the whole measure, then the ticks and the link in one
-	 * column beside the photo in the other, side by side where each has
-	 * 440px and stacked below that; `flip` puts the photo first.
+	 * Where the heading sits. Defaults to `beside`: the copy in one column
+	 * beside the photo. `above` sets the index, eyebrow, title, tags, and
+	 * lead across the whole measure, the title filling each line before it
+	 * breaks, then the ticks with the link under them in one column and a
+	 * wider photo in the other, side by side where both fit and stacked
+	 * where they do not, as tall as each other, the points centered against
+	 * the photo; `flip` puts the photo first.
 	 */
 	heading?: "beside" | "above";
 }

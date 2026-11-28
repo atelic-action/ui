@@ -14,6 +14,7 @@ import {
 } from "react";
 import { MARQUEE_SPEED, marqueeCopies, marqueeDuration } from "../lib/marquee";
 
+/** What `Marquee` takes: the row, its pace, and how it is stopped. */
 export interface MarqueeProps {
 	/**
 	 * What scrolls: anything, each child one item of the row (a chip, a
@@ -23,7 +24,13 @@ export interface MarqueeProps {
 	children: ReactNode;
 	/** The pace in pixels a second (default 60), never a duration, so a long row moves as fast as a short one. */
 	speed?: number;
-	/** Holds the row still while a pointer rests on it or focus is inside it. Defaults to true. */
+	/**
+	 * Holds the row still while a pointer rests on it or focus is inside it.
+	 * Defaults to true. When the row is its own control (`pauseControl`
+	 * off), the pointer holds it only on a device that really hovers, and
+	 * only the keyboard's focus holds it, so the focus a press leaves behind
+	 * holds nothing.
+	 */
 	pauseOnHover?: boolean;
 	/** A hairline between items. Defaults to true. */
 	dividers?: boolean;
@@ -38,17 +45,20 @@ export interface MarqueeProps {
 	/**
 	 * Draws the toggle at the band's edge that stops and restarts the row.
 	 * Defaults to true. Turned off, the row itself is the control (WCAG
-	 * 2.2.2): it takes focus and stands still while it has it, and a press
-	 * on it (a click, a tap, or Enter or Space while it has focus) stops it
-	 * until the next press, named by `pressLabel`, and by `resumeLabel` and
-	 * described as `pausedLabel` while stopped.
+	 * 2.2.2): a named group that takes focus and stands still under the
+	 * keyboard's focus, and a press on it (a click, a tap, a screen reader's
+	 * click, or Enter or Space while it has focus) stops it until the next
+	 * press, which lets it move though the pointer or the focus stays on it.
+	 * A finger that only lands on the band to scroll presses nothing, and a
+	 * press on a link inside the row is the link's. The group is drawn only
+	 * once the page knows the reader wants motion, never on the server.
 	 */
 	pauseControl?: boolean;
-	/** What a screen reader calls the row when it is its own control. Defaults to "Press to pause". */
+	/** What a screen reader calls the row when it is its own control and moving. Defaults to "Press to pause". */
 	pressLabel?: string;
 	/** What a screen reader calls the row while a press holds it still. Defaults to "Press to play". */
 	resumeLabel?: string;
-	/** What a screen reader is told while a press holds the row still. Defaults to "Paused". */
+	/** The row's description while a press holds it still, said once in a polite live region. Defaults to "Paused". */
 	pausedLabel?: string;
 	/** Says the band is a dark ground, so headings and controls inside keep its words. */
 	ground?: "dark";
@@ -62,8 +72,8 @@ export interface MarqueeProps {
  * copy after the first is hidden from assistive technology and kept out of
  * the tab order, so each item is read once and focused once. A quiet toggle at the band's edge
  * stops the row (WCAG 2.2.2), or, with `pauseControl` off, the row itself:
- * it takes focus and stands still while it has it, and a press on it stops
- * it until the next press. Under `prefers-reduced-motion` nothing moves:
+ * it takes focus and stands still under the keyboard's focus, and a press
+ * on it stops it until the next press (see `pauseControl`). Under `prefers-reduced-motion` nothing moves:
  * the copies are not drawn, the toggle goes, and the row can be scrolled
  * sideways, taking focus when it is wider than the band so a keyboard can.
  * The server draws two copies at a default length, which the first measure

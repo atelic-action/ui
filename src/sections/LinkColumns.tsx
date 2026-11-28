@@ -18,7 +18,7 @@ export interface LinkColumnLink {
 	count?: ReactNode;
 	/** Opens in a new tab, except on mailto, tel, and sms links. */
 	external?: boolean;
-	/** Sets a linked row bold in the primary's words, for the rows that lead somewhere among plain ones. */
+	/** Sets a linked row bold in the primary's words, for the rows that lead somewhere among plain ones. Defaults to false. */
 	strong?: boolean;
 }
 
@@ -85,14 +85,15 @@ export interface LinkColumn {
 	more?: LinkColumnMore;
 }
 
+/** What `LinkColumns` takes: the columns and how they are set. */
 export interface LinkColumnsProps {
 	columns: LinkColumn[];
-	/** A hairline under every row, the rows a little taller, for columns read as lists of places. */
+	/** A hairline under every row, the rows a little taller, for columns read as lists of places. Defaults to false. */
 	rules?: boolean;
 	/**
-	 * The least a column narrows to, in pixels, in place of
-	 * `--link-columns-min` (170px): a larger one sets fewer across, and one
-	 * to a row on a phone.
+	 * The least a column narrows to, in pixels, for this set of columns in
+	 * place of `--link-columns-min`: a larger one sets fewer across, and one
+	 * to a row on a phone. Left out, the token holds.
 	 */
 	minColumnWidth?: number;
 	/** The words a screen reader hears after a column's `more` link that opens in a new tab. Defaults to "opens in a new tab". */
