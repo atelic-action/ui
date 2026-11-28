@@ -61,6 +61,21 @@ export interface LinkColumnMore {
 	external?: boolean;
 }
 
+/** A column's last link, telling a screen reader when it opens a new tab. */
+function MoreLink({ more, newTabLabel }: { more: LinkColumnMore; newTabLabel: string }) {
+	const withBase = useWithBase();
+	const tab = newTabProps(more.href, more.external);
+	return (
+		<a className="lc-more" href={withBase(more.href)} {...tab}>
+			<span>
+				{more.label}
+				{tab.target && <span className="visually-hidden">, {newTabLabel}</span>}
+			</span>
+			<span aria-hidden="true">→</span>
+		</a>
+	);
+}
+
 /** A column: a heading, itself a link when it has an `href`, over its links. */
 export interface LinkColumn {
 	heading: string;
@@ -80,6 +95,8 @@ export interface LinkColumnsProps {
 	 * to a row on a phone.
 	 */
 	minColumnWidth?: number;
+	/** The words a screen reader hears after a column's `more` link that opens in a new tab. Defaults to "opens in a new tab". */
+	newTabLabel?: string;
 	className?: string;
 }
 
@@ -96,6 +113,7 @@ export interface LinkColumnsProps {
  * (Component Rules 21), so a site's bare heading rules leave it alone.
  */
 export function LinkColumns({
+	newTabLabel = "opens in a new tab",
 	columns,
 	rules = false,
 	minColumnWidth,
@@ -126,16 +144,7 @@ export function LinkColumns({
 							</li>
 						))}
 					</ul>
-					{column.more && (
-						<a
-							className="lc-more"
-							href={withBase(column.more.href)}
-							{...newTabProps(column.more.href, column.more.external)}
-						>
-							{column.more.label}
-							<span aria-hidden="true">→</span>
-						</a>
-					)}
+					{column.more && <MoreLink more={column.more} newTabLabel={newTabLabel} />}
 				</div>
 			))}
 		</div>

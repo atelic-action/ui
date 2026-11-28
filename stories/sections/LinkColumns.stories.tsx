@@ -334,11 +334,26 @@ export const MoreExternal: Story = {
 		],
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("link", { name: "Order through the cafe" })).toHaveAttribute(
-			"target",
-			"_blank",
-		);
-		await expect(canvas.getByRole("link", { name: "Call the shop" })).not.toHaveAttribute("target");
+		await expect(
+			canvas.getByRole("link", { name: /^Order through the cafe\W+opens in a new tab$/ }),
+		).toHaveAttribute("target", "_blank");
+		// A phone link never opens a tab, so it says nothing of one.
+		const call = canvas.getByRole("link", { name: "Call the shop" });
+		await expect(call).not.toHaveAttribute("target");
+	},
+};
+
+/** The new tab words are the page's to set, as on a card. */
+export const MoreExternalNamed: Story = {
+	args: {
+		...MoreExternal.args,
+		columns: MoreExternal.args?.columns ?? [],
+		newTabLabel: "in a new window",
+	},
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByRole("link", { name: /^Order through the cafe\W+in a new window$/ }),
+		).toBeVisible();
 	},
 };
 
