@@ -2,9 +2,12 @@ import { Pause, Play } from "lucide-react";
 import {
 	Children,
 	type CSSProperties,
+	type KeyboardEvent,
+	type PointerEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -32,6 +35,19 @@ export interface MarqueeProps {
 	 * still, so one name serves both ways.
 	 */
 	pauseLabel?: string;
+	/**
+	 * Draws the toggle at the band's edge that stops and restarts the row.
+	 * Defaults to true. Turned off, the row itself is the control (WCAG
+	 * 2.2.2): it takes focus and stands still while it has it, and a press
+	 * on it (a click, a tap, or Enter or Space while it has focus) stops it
+	 * until the next press, named by `pressLabel` and described as
+	 * `pausedLabel` while stopped.
+	 */
+	pauseControl?: boolean;
+	/** What a screen reader calls the row when it is its own control. Defaults to "Press to pause". */
+	pressLabel?: string;
+	/** What a screen reader is told while a press holds the row still. Defaults to "Paused". */
+	pausedLabel?: string;
 	/** Says the band is a dark ground, so headings and controls inside keep its words. */
 	ground?: "dark";
 	id?: string;
@@ -43,7 +59,9 @@ export interface MarqueeProps {
  * repeated until the loop shows no gap, measured in an effect, and every
  * copy after the first is hidden from assistive technology and kept out of
  * the tab order, so each item is read once and focused once. A quiet toggle at the band's edge
- * stops the row (WCAG 2.2.2). Under `prefers-reduced-motion` nothing moves:
+ * stops the row (WCAG 2.2.2), or, with `pauseControl` off, the row itself:
+ * it takes focus and stands still while it has it, and a press on it stops
+ * it until the next press. Under `prefers-reduced-motion` nothing moves:
  * the copies are not drawn, the toggle goes, and the row can be scrolled
  * sideways, taking focus when it is wider than the band so a keyboard can.
  * The server draws two copies at a default length, which the first measure
@@ -56,6 +74,9 @@ export function Marquee({
 	dividers = true,
 	ariaLabel = "Highlights",
 	pauseLabel = "Pause",
+	pauseControl = true,
+	pressLabel = "Press to pause",
+	pausedLabel = "Paused",
 	ground,
 	id,
 	className,
@@ -66,6 +87,28 @@ export function Marquee({
 	const bandRef = useRef<HTMLDivElement>(null);
 	const rowRef = useRef<HTMLUListElement>(null);
 	const trackRef = useRef<HTMLDivElement>(null);
+	const statusId = useId();
+	// With no toggle the moving row is the control; standing still, there is
+	// nothing to stop, and the row is a plain scrolling region again.
+	const pressable = !pauseControl && !still;
+	const toggle = () => setPaused((current) => !current);
+	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+		if (event.button !== 0) return;
+		// A press on a link or a control inside the row is that control's.
+		const target = event.target as Element;
+		if (
+			target !== event.currentTarget &&
+			target.closest("a[href], button, input, select, textarea, summary")
+		)
+			return;
+		toggle();
+	};
+	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.target !== event.currentTarget) return;
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		toggle();
+	};
 
 	useEffect(() => {
 		const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -168,11 +211,21 @@ export function Marquee({
 			id={id}
 		>
 			{/* Focusable only when it stands still and is wider than the band, so a keyboard can scroll it. */}
+			{/* With no toggle the row is a named group that takes focus and answers a press; the role is set with the handlers, which the linter cannot see through the condition. */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: the handlers are set only with role="group", when the row is its own control */}
+			{/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the name is set only with role="group" */}
 			<div
 				ref={bandRef}
-				className={["marquee", pauseOnHover && "pause-on-hover"].filter(Boolean).join(" ")}
+				className={["marquee", pauseOnHover && "pause-on-hover", pressable && "is-pressable"]
+					.filter(Boolean)
+					.join(" ")}
 				data-paused={paused || undefined}
-				tabIndex={still && row.overflows ? 0 : undefined}
+				tabIndex={pressable || (still && row.overflows) ? 0 : undefined}
+				role={pressable ? "group" : undefined}
+				aria-label={pressable ? pressLabel : undefined}
+				aria-describedby={pressable ? statusId : undefined}
+				onPointerDown={pressable ? onPointerDown : undefined}
+				onKeyDown={pressable ? onKeyDown : undefined}
 			>
 				<div
 					ref={trackRef}
@@ -183,15 +236,22 @@ export function Marquee({
 					{Array.from({ length: row.copies }, (_, place) => copy(place))}
 				</div>
 			</div>
-			<button
-				type="button"
-				className="marquee-pause"
-				aria-label={pauseLabel}
-				aria-pressed={paused}
-				onClick={() => setPaused((current) => !current)}
-			>
-				{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
-			</button>
+			{pauseControl ? (
+				<button
+					type="button"
+					className="marquee-pause"
+					aria-label={pauseLabel}
+					aria-pressed={paused}
+					onClick={toggle}
+				>
+					{paused ? <Play size={14} aria-hidden="true" /> : <Pause size={14} aria-hidden="true" />}
+				</button>
+			) : (
+				// Announced once on each press, so a screen reader hears the row stop.
+				<span id={statusId} className="visually-hidden" aria-live="polite">
+					{pressable && paused ? pausedLabel : ""}
+				</span>
+			)}
 		</section>
 	);
 }

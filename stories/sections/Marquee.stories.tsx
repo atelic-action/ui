@@ -263,3 +263,152 @@ export const ReducedMotionFits: Story = {
 		await expect(scroller).not.toHaveAttribute("tabindex");
 	},
 };
+
+/** The group the row becomes with no toggle, named by `pressLabel`. */
+const pressRow = (canvas: ReturnType<typeof within>, name = "Press to pause") =>
+	within(band(canvas)).getByRole("group", { name });
+
+/** Every style rule in a list, inside its layers and media blocks. */
+function styleRules(list: CSSRuleList): CSSStyleRule[] {
+	return [...list].flatMap((rule) =>
+		rule instanceof CSSStyleRule
+			? [rule]
+			: "cssRules" in rule
+				? styleRules((rule as CSSGroupingRule).cssRules)
+				: [],
+	);
+}
+
+/**
+ * With `pauseControl` off there is no toggle; the moving row itself
+ * replaces it. The row is a named group that takes focus: it stands still
+ * while a pointer rests on it or it has the keyboard's focus, and a press on
+ * it (a click, a tap, or Enter or Space while focused) stops it until the
+ * next press, which a screen reader is told as the row's description. Under
+ * reduced motion nothing moves and none of this is drawn.
+ */
+export const NoPauseControl: Story = {
+	args: { pauseControl: false },
+	play: async ({ canvas, step }) => {
+		await step("no toggle is drawn, and the row is a named tab stop", async () => {
+			await expect(within(band(canvas)).queryByRole("button")).toBeNull();
+			const row = pressRow(canvas);
+			await expect(row).toHaveAttribute("tabindex", "0");
+			await expect(row).toHaveAccessibleDescription("");
+			await expect(running(band(canvas)).length).toBeGreaterThan(0);
+		});
+	},
+};
+
+/**
+ * Under a resting pointer the row stands still. The test browser's pointer
+ * never sets `:hover`, so the sheet's hover rule is read and matched against
+ * the row with the pointer's state taken as given.
+ */
+export const NoPauseControlPointer: Story = {
+	args: { pauseControl: false },
+	play: async ({ canvas }) => {
+		const row = pressRow(canvas);
+		const group = rows(band(canvas))[0];
+		const rules = [...document.styleSheets].flatMap((sheet) => styleRules(sheet.cssRules));
+		const hover = rules.filter(
+			(rule) =>
+				rule.selectorText.includes(":hover") &&
+				rule.style.getPropertyValue("animation-play-state") === "paused",
+		);
+		await expect(hover.length).toBeGreaterThan(0);
+		const pausedUnderPointer = hover.some((rule) =>
+			rule.selectorText
+				.split(/,(?![^(]*\))/)
+				.filter((part) => part.includes(":hover"))
+				.some((part) => {
+					const rested = part.replace(/:is\([^)]*:hover[^)]*\)|:hover/, "");
+					return group.matches(rested) && row.matches(rested.split(" ").slice(0, -1).join(" "));
+				}),
+		);
+		await expect(pausedUnderPointer).toBe(true);
+	},
+};
+
+/** The keyboard's focus on the row holds it still, even with `pauseOnHover` off, and leaving lets it move. */
+export const NoPauseControlFocus: Story = {
+	args: { pauseControl: false, pauseOnHover: false },
+	play: async ({ canvas, userEvent, step }) => {
+		const row = pressRow(canvas);
+		await step("tabbed to, the row stands still", async () => {
+			await userEvent.tab();
+			await expect(row).toHaveFocus();
+			await expect(running(band(canvas))).toHaveLength(0);
+		});
+		await step("tabbed away, it moves again", async () => {
+			await userEvent.tab();
+			await expect(row).not.toHaveFocus();
+			await expect(running(band(canvas)).length).toBeGreaterThan(0);
+		});
+	},
+};
+
+/** A press stops the row until the next press, by pointer or by Enter and Space, and a screen reader is told. */
+export const NoPauseControlPress: Story = {
+	args: { pauseControl: false, pausedLabel: "Stopped", pressLabel: "Tap to stop the facts" },
+	play: async ({ canvas, userEvent, step }) => {
+		const row = pressRow(canvas, "Tap to stop the facts");
+		const region = band(canvas);
+		await step(
+			"a click stops it, and it stays stopped once the pointer and focus leave",
+			async () => {
+				await userEvent.pointer({ keys: "[MouseLeft]", target: row });
+				row.blur();
+				await expect(running(region)).toHaveLength(0);
+				await expect(row).toHaveAccessibleDescription("Stopped");
+			},
+		);
+		await step("a second click lets it move", async () => {
+			await userEvent.pointer({ keys: "[MouseLeft]", target: row });
+			row.blur();
+			await expect(running(region).length).toBeGreaterThan(0);
+			await expect(row).toHaveAccessibleDescription("");
+		});
+		await step("Enter stops it from the keyboard, and Space lets it go", async () => {
+			await userEvent.tab();
+			await expect(row).toHaveFocus();
+			await userEvent.keyboard("{Enter}");
+			await expect(row).toHaveAccessibleDescription("Stopped");
+			row.blur();
+			await expect(running(region)).toHaveLength(0);
+			row.focus();
+			await userEvent.keyboard(" ");
+			row.blur();
+			await expect(row).toHaveAccessibleDescription("");
+			await expect(running(region).length).toBeGreaterThan(0);
+		});
+	},
+};
+
+/** A press on a link inside the row is the link's, and leaves the row as it was. */
+export const NoPauseControlLinks: Story = {
+	args: { pauseControl: false, ariaLabel: "Ways in", children: links },
+	play: async ({ canvas, userEvent }) => {
+		const row = within(band(canvas, "Ways in")).getByRole("group", { name: "Press to pause" });
+		await userEvent.pointer({
+			keys: "[MouseLeft]",
+			target: within(row).getByRole("link", { name: "Order ahead" }),
+		});
+		await expect(row).toHaveAccessibleDescription("");
+	},
+};
+
+/** Under reduced motion nothing moves: no toggle, no press, and the row is a plain scrolling region. */
+export const NoPauseControlReducedMotion: Story = {
+	args: { pauseControl: false },
+	globals: pin("phone"),
+	beforeEach: withReducedMotion,
+	play: async ({ canvas }) => {
+		const region = band(canvas);
+		await expect(region.getAnimations({ subtree: true })).toHaveLength(0);
+		await expect(within(region).queryByRole("button")).toBeNull();
+		await expect(within(region).queryByRole("group")).toBeNull();
+		const scroller = rows(region)[0].parentElement?.parentElement as HTMLElement;
+		await expect(scroller).toHaveAttribute("tabindex", "0");
+	},
+};
