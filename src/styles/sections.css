@@ -131,6 +131,57 @@
 		margin-right: 14px;
 	}
 
+	/* ---- Breadcrumbs (9.13.0) ----
+	   The trail under the header: a full width band on the surface with a
+	   hairline under it, the steps in one wrapping row. The slash between
+	   steps is drawn here, with empty alternative text, so a screen reader
+	   hears the steps alone; a browser that cannot read the alternative keeps
+	   the plain slash. */
+	.atelic-ui .breadcrumbs {
+		background: var(--surface);
+		border-bottom: 1px solid var(--hairline);
+		font-size: 14.5px;
+	}
+	.atelic-ui .breadcrumbs ol {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin: 0;
+		padding: 12px 0;
+		list-style: none;
+		color: var(--neutral-600);
+	}
+	.atelic-ui .breadcrumbs li {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.atelic-ui .breadcrumbs li + li::before {
+		content: "/";
+		margin-right: 6px;
+		color: var(--neutral-300);
+	}
+	@supports (content: "/" / "") {
+		.atelic-ui .breadcrumbs li + li::before {
+			content: "/" / "";
+		}
+	}
+	.atelic-ui .breadcrumbs a {
+		font-weight: var(--weight-bold);
+		color: var(--primary-ink, var(--primary));
+		text-decoration: none;
+	}
+	.atelic-ui .breadcrumbs a:hover {
+		text-decoration: underline;
+	}
+	.atelic-ui .breadcrumbs a:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+		border-radius: var(--radius-sm);
+	}
+	.atelic-ui .breadcrumbs [aria-current="page"] {
+		color: var(--ink);
+	}
+
 	/* ---- CTASection (cta-section.css) ---- */
 	.atelic-ui .final-cta h2 {
 		margin: 8px 0 16px;
