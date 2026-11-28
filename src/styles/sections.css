@@ -2702,7 +2702,7 @@
 	.atelic-ui .lc-head a:hover {
 		text-decoration: underline;
 	}
-	.atelic-ui .link-columns a:focus-visible {
+	.atelic-ui :is(.lc-head a, a.lc-link, .lc-more):focus-visible {
 		outline: 2px solid var(--primary);
 		outline-offset: 2px;
 	}

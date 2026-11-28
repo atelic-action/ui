@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { SectionHeading } from "../../src/primitives";
+import { Button, SectionHeading } from "../../src/primitives";
 import { LinkColumns } from "../../src/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -339,5 +339,46 @@ export const MoreExternal: Story = {
 			"_blank",
 		);
 		await expect(canvas.getByRole("link", { name: "Call the shop" })).not.toHaveAttribute("target");
+	},
+};
+
+/** A button a row carries as its figure keeps its own look: the columns style their own links by class (Component Rules 7). */
+export const ButtonInRow: Story = {
+	args: {
+		columns: [
+			{
+				heading: "Fairhaven",
+				links: [
+					{
+						label: "Alder Street",
+						count: (
+							<Button href="/order" variant="ghost">
+								Order
+							</Button>
+						),
+					},
+				],
+			},
+		],
+	},
+	render: (args) => (
+		<>
+			<LinkColumns {...args} />
+			<p style={{ marginTop: 24 }}>
+				<Button href="/order-outside" variant="ghost">
+					Order outside
+				</Button>
+			</p>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const look = (element: HTMLElement) => {
+			element.focus();
+			const style = getComputedStyle(element);
+			return [style.outlineStyle, style.outlineColor, style.outlineOffset].join(" ");
+		};
+		await expect(look(canvas.getByRole("link", { name: "Order" }))).toBe(
+			look(canvas.getByRole("link", { name: "Order outside" })),
+		);
 	},
 };
