@@ -3,7 +3,7 @@ import {
 	Children,
 	type CSSProperties,
 	type KeyboardEvent,
-	type PointerEvent,
+	type MouseEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -40,12 +40,14 @@ export interface MarqueeProps {
 	 * Defaults to true. Turned off, the row itself is the control (WCAG
 	 * 2.2.2): it takes focus and stands still while it has it, and a press
 	 * on it (a click, a tap, or Enter or Space while it has focus) stops it
-	 * until the next press, named by `pressLabel` and described as
-	 * `pausedLabel` while stopped.
+	 * until the next press, named by `pressLabel`, and by `resumeLabel` and
+	 * described as `pausedLabel` while stopped.
 	 */
 	pauseControl?: boolean;
 	/** What a screen reader calls the row when it is its own control. Defaults to "Press to pause". */
 	pressLabel?: string;
+	/** What a screen reader calls the row while a press holds it still. Defaults to "Press to play". */
+	resumeLabel?: string;
 	/** What a screen reader is told while a press holds the row still. Defaults to "Paused". */
 	pausedLabel?: string;
 	/** Says the band is a dark ground, so headings and controls inside keep its words. */
@@ -76,6 +78,7 @@ export function Marquee({
 	pauseLabel = "Pause",
 	pauseControl = true,
 	pressLabel = "Press to pause",
+	resumeLabel = "Press to play",
 	pausedLabel = "Paused",
 	ground,
 	id,
@@ -83,6 +86,9 @@ export function Marquee({
 }: MarqueeProps) {
 	const [paused, setPaused] = useState(false);
 	const [still, setStill] = useState(false);
+	// Set by a press that lets the row go, so a resting pointer or the focus
+	// the press left behind does not hold it; cleared when they leave.
+	const [released, setReleased] = useState(false);
 	const [row, setRow] = useState({ width: 0, copies: 2, overflows: false });
 	const bandRef = useRef<HTMLDivElement>(null);
 	const rowRef = useRef<HTMLUListElement>(null);
@@ -92,8 +98,14 @@ export function Marquee({
 	// nothing to stop, and the row is a plain scrolling region again.
 	const pressable = !pauseControl && !still;
 	const toggle = () => setPaused((current) => !current);
-	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-		if (event.button !== 0) return;
+	// A press holds the row still until the next press, which lets it go.
+	const press = () => {
+		setReleased(paused);
+		setPaused(!paused);
+	};
+	// A click, a tap, or a screen reader's click: never a pointer that only
+	// lands on the band to scroll the page.
+	const onClick = (event: MouseEvent<HTMLDivElement>) => {
 		// A press on a link or a control inside the row is that control's.
 		const target = event.target as Element;
 		if (
@@ -101,13 +113,13 @@ export function Marquee({
 			target.closest("a[href], button, input, select, textarea, summary")
 		)
 			return;
-		toggle();
+		press();
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
 		if (event.key !== "Enter" && event.key !== " ") return;
 		event.preventDefault();
-		toggle();
+		press();
 	};
 
 	useEffect(() => {
@@ -220,12 +232,22 @@ export function Marquee({
 					.filter(Boolean)
 					.join(" ")}
 				data-paused={paused || undefined}
+				data-released={(pressable && released) || undefined}
 				tabIndex={pressable || (still && row.overflows) ? 0 : undefined}
 				role={pressable ? "group" : undefined}
-				aria-label={pressable ? pressLabel : undefined}
+				aria-label={pressable ? (paused ? resumeLabel : pressLabel) : undefined}
 				aria-describedby={pressable ? statusId : undefined}
-				onPointerDown={pressable ? onPointerDown : undefined}
+				onClick={pressable ? onClick : undefined}
 				onKeyDown={pressable ? onKeyDown : undefined}
+				onPointerLeave={pressable && released ? () => setReleased(false) : undefined}
+				onBlur={
+					pressable && released
+						? (event) => {
+								if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+									setReleased(false);
+							}
+						: undefined
+				}
 			>
 				<div
 					ref={trackRef}
