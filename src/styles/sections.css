@@ -3625,6 +3625,11 @@
 		.atelic-ui .rvc-score {
 			grid-row: 2;
 		}
+		/* A lead alone keeps both rows beside the score, so the score spans
+		   them too and the two are centered on each other. */
+		.atelic-ui .rvc-aggregate:not(:has(.rvc-rating)) .rvc-score {
+			grid-row: 2 / span 2;
+		}
 		.atelic-ui .rvc-rating {
 			align-self: center;
 		}

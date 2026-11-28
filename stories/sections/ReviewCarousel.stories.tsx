@@ -553,3 +553,44 @@ export const CompactRatingPhoneApart: Story = {
 		await expectAggregateApart(canvas);
 	},
 };
+
+/** The score and a lead alone beside it, each centered on the other, the lead never over the score. */
+async function expectLeadBesideScore(canvas: Canvas) {
+	const score = canvas.getByText("4.9").getBoundingClientRect();
+	const lead = canvas.getByText(/^Every review here/).getBoundingClientRect();
+	const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+	await expect(lead.left).toBeGreaterThan(score.right);
+	await expect(Math.abs(middle(score) - middle(lead))).toBeLessThan(4);
+	await expectAggregateApart(canvas);
+	await expectNoSidewaysScroll();
+}
+
+const leadOnly = {
+	eyebrow: undefined,
+	rating: undefined,
+	caption: undefined,
+	profileURL: undefined,
+	stats: undefined,
+};
+
+/** On a phone, a lead with no stars, no caption, and no eyebrow sits beside the score, centered on it. */
+export const CompactLeadAlonePhone: Story = {
+	globals: pin("phone"),
+	args: leadOnly,
+	play: async ({ canvas }) => {
+		await expectLeadBesideScore(canvas);
+	},
+};
+
+/** The same with an eyebrow over them: the eyebrow on the score's left edge, the lead still centered beside it. */
+export const CompactLeadAloneEyebrowPhone: Story = {
+	globals: pin("phone"),
+	args: { ...leadOnly, eyebrow: "What the line says" },
+	play: async ({ canvas }) => {
+		await expectLeadBesideScore(canvas);
+		const eyebrow = canvas.getByText("What the line says").getBoundingClientRect();
+		const score = canvas.getByText("4.9").getBoundingClientRect();
+		await expect(eyebrow.bottom).toBeLessThanOrEqual(score.top + 1);
+		await expect(Math.abs(eyebrow.left - score.left)).toBeLessThan(2);
+	},
+};
