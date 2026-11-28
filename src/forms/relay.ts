@@ -7,13 +7,13 @@
  * Everything happens inside the one request. Every destination is tried at
  * once and none waits on another. A try that is not answered within the
  * destination's limit is given up and counts as the destination being down.
- * A destination that is down is tried once more after a short wait; one that
- * refuses the submission is never tried again. A destination that fails is
- * reported, after the caller's answer has gone, by the package's error
- * reporter, except when no destination took the submission: then the
- * caller is about to answer the visitor a failure they are already waiting
- * for, so the reports are sent before `relay` resolves. Nothing is stored,
- * and no delivery is tried after `relay` resolves.
+ * A destination that is down is tried once more after a short wait, unless
+ * its own `retry` is false; one that refuses the submission is never tried
+ * again. A destination that fails is reported, after the caller's answer has
+ * gone, by the package's error reporter, except when no destination took the
+ * submission: then the caller is about to answer the visitor a failure they
+ * are already waiting for, so the reports are sent before `relay` resolves.
+ * Nothing is stored, and no delivery is tried after `relay` resolves.
  *
  * Built with the gate (`@atelic-action/ui/forms/relay`): plain TypeScript, no
  * React, relative imports carrying `.js`.
@@ -71,8 +71,9 @@ export interface Duplicate {
 /**
  * The destination did not take the submission. `down` is a destination that
  * could not answer (no connection, no answer in time, its own server error),
- * which is worth one more try. `refused` is a destination that answered no,
- * which the same submission would be answered again.
+ * which is worth one more try unless the destination's `retry` is false.
+ * `refused` is a destination that answered no, which the same submission
+ * would be answered again.
  */
 export interface Failed {
 	status: "failed";
@@ -100,8 +101,18 @@ export interface Destination<Fields = Record<string, unknown>> {
 	/** How long one try may take, in milliseconds. Defaults to 3000. */
 	timeoutMs?: number;
 	/**
+	 * Whether the relay tries this destination once more when it is down.
+	 * Defaults to true. Set it to false when the client `send` calls already
+	 * retries, since the relay's second try would multiply the client's own.
+	 * It changes no other destination, and `send` must still be safe to call
+	 * twice.
+	 */
+	retry?: boolean;
+	/**
 	 * Hands the submission over and says what happened. It must be safe to
-	 * call twice with the same submission. A throw counts as `down`.
+	 * call twice with the same submission, even when `retry` is false: a
+	 * visitor who presses the button again after a failure can send the same
+	 * submission again, under the same id. A throw counts as `down`.
 	 */
 	send(submission: Submission<Fields>, context: SendContext): Promise<DestinationResult>;
 }
@@ -235,8 +246,9 @@ async function runLeg<Fields>(
 	if (first.status !== "failed" || first.reason === "refused") {
 		return { destination: destination.name, result: first, attempts: 1 };
 	}
-	// Down: one more try after the wait, unless the deadline leaves no room.
-	if (!(await waitWithin(retryWaitMs, deadline))) {
+	// Down: one more try after the wait, unless the destination turned it off
+	// or the deadline leaves no room.
+	if (destination.retry === false || !(await waitWithin(retryWaitMs, deadline))) {
 		return { destination: destination.name, result: first, attempts: 1 };
 	}
 	const second = await attemptOnce(destination, submission, 2, deadline, deadlineMs);
