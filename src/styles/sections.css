@@ -3548,6 +3548,75 @@
 		color: var(--neutral-500);
 	}
 
+	/* Below the width where the rating sits beside the card (9.13.0), the
+	   rating is one compact row over the card: the eyebrow across the top,
+	   the figure on the left, the stars and the caption beside it over the
+	   lead, and the stats under them all, so the card follows at once. Each
+	   part is placed by its own row, so a rating with no eyebrow, no lead,
+	   no stars, or no stats leaves no gap and no part out of place. */
+	@media (max-width: 939px) {
+		.atelic-ui .rvc-grid {
+			gap: 20px;
+		}
+		.atelic-ui .rvc-aggregate {
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr);
+			column-gap: 24px;
+			align-items: center;
+		}
+		.atelic-ui .rvc-aggregate > .eyebrow {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.atelic-ui .rvc-score {
+			grid-column: 1;
+			grid-row: 2 / span 2;
+			margin: 0;
+		}
+		.atelic-ui .rvc-score-num {
+			font-size: 3.6rem;
+		}
+		.atelic-ui .rvc-rating {
+			grid-column: 2;
+			grid-row: 2;
+			margin: 0;
+			align-self: end;
+		}
+		.atelic-ui .rvc-lead {
+			grid-column: 2;
+			grid-row: 3;
+			margin: 4px 0 0;
+			max-width: none;
+			align-self: start;
+			font-size: 0.98rem;
+			line-height: 1.5;
+		}
+		.atelic-ui .rvc-stats {
+			grid-column: 1 / -1;
+			grid-row: 4;
+		}
+		/* With only one of the rating and the lead, it is centered beside the figure. */
+		.atelic-ui .rvc-aggregate:not(:has(.rvc-lead)) .rvc-rating,
+		.atelic-ui .rvc-aggregate:not(:has(.rvc-rating)) .rvc-lead {
+			grid-row: 2 / span 2;
+			align-self: center;
+			margin: 0;
+		}
+	}
+	/* On a narrow phone the lead takes the whole width under the figure. */
+	@media (max-width: 479px) {
+		.atelic-ui .rvc-lead {
+			grid-column: 1 / -1;
+			margin-top: 10px;
+		}
+		.atelic-ui .rvc-score {
+			grid-row: 2;
+		}
+		.atelic-ui .rvc-rating {
+			align-self: center;
+		}
+	}
+
 	/* ---- Right column: the card ---- */
 	.atelic-ui .rvc-viewport {
 		min-width: 0;
