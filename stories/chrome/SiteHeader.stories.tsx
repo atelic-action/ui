@@ -9,6 +9,7 @@ import {
 	cta,
 	flatLinks,
 	groupedLinks,
+	linkedGroups,
 	phones,
 	sectionedLinks,
 } from "../fixtures/bakery";
@@ -1124,5 +1125,273 @@ export const BurgerLabelDefault: Story = {
 			lines.getBoundingClientRect().left,
 		);
 		await expect(getComputedStyle(burger).boxShadow).toBe("none");
+	},
+};
+
+/** A linked group's two parts: the label, a link to the group's page, and the chevron, the panel's button. */
+const linked = (canvas: ReturnType<typeof within>, name = "Menu") => {
+	const nav = within(primaryNav(canvas));
+	return {
+		label: nav.getByRole("link", { name }),
+		chevron: nav.getByRole("button", { name: `Show ${name} menu` }),
+	};
+};
+
+/** Whether a click reached the document with its default left alone, so the browser would follow it. */
+function followed(link: HTMLElement) {
+	let went = false;
+	const hear = (event: Event) => {
+		if (event.target instanceof Node && link.contains(event.target)) went = !event.defaultPrevented;
+	};
+	document.addEventListener("click", hear);
+	return {
+		went: () => went,
+		stop: () => document.removeEventListener("click", hear),
+	};
+}
+
+/**
+ * A group whose label is a link (`labelLinks`): the label is a link to the
+ * group's own page, and the chevron beside it the panel's own button, named
+ * "Show Menu menu", closed. The two read as one entry: one pill, the
+ * chevron straight after the label, a finger's width and height.
+ */
+export const LinkedGroup: Story = {
+	args: { links: linkedGroups, currentPath: "/visit" },
+	play: async ({ canvas, step }) => {
+		const { label, chevron } = linked(canvas);
+		await step(
+			"the label links to the group's page, the chevron is its closed button",
+			async () => {
+				await expect(label).toHaveAttribute("href", "/menu");
+				await expect(chevron).toHaveAttribute("aria-expanded", "false");
+				await expect(chevron).toHaveAttribute("aria-controls");
+				await expect(canvas.queryByRole("button", { name: "Menu" })).toBeNull();
+			},
+		);
+		await step(
+			"one entry: the chevron right after the label on its line, a finger's size",
+			async () => {
+				const words = label.getBoundingClientRect();
+				const button = chevron.getBoundingClientRect();
+				await expect(Math.abs(button.left - words.right)).toBeLessThanOrEqual(1);
+				await expect(
+					Math.abs((button.top + button.bottom) / 2 - (words.top + words.bottom) / 2),
+				).toBeLessThan(2);
+				await expect(button.width).toBeGreaterThanOrEqual(44);
+				await expect(button.height).toBeGreaterThanOrEqual(44);
+			},
+		);
+		await step("the entries around it keep their places", async () => {
+			const visit = within(primaryNav(canvas)).getByRole("link", { name: "Visit" });
+			await expect(Math.round(visit.getBoundingClientRect().top)).toBe(
+				Math.round(label.getBoundingClientRect().top),
+			);
+		});
+	},
+};
+
+/** A mouse over the label or the chevron opens the panel unpinned; leaving the bar closes it. */
+export const LinkedGroupHover: Story = {
+	args: { links: linkedGroups },
+	play: async ({ canvas, userEvent }) => {
+		const { label, chevron } = linked(canvas);
+		await userEvent.hover(label);
+		await expect(chevron).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.getByRole("link", { name: /Country sourdough/ })).toBeVisible();
+		await userEvent.unhover(canvas.getByRole("banner"));
+		await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		await userEvent.hover(chevron);
+		await expect(chevron).toHaveAttribute("aria-expanded", "true");
+	},
+};
+
+/** A click on the label follows it and closes the panel; a click on the chevron pins the panel, a second closes it. */
+export const LinkedGroupClick: Story = {
+	args: { links: linkedGroups },
+	play: async ({ canvas, userEvent, step }) => {
+		const { label, chevron } = linked(canvas);
+		await step("a click on the label is followed, and leaves no panel open", async () => {
+			const heard = followed(label);
+			await userEvent.click(label);
+			heard.stop();
+			await expect(heard.went()).toBe(true);
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+		await step("a click on the chevron pins the panel, which a leaving pointer keeps", async () => {
+			await userEvent.click(chevron);
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			await userEvent.unhover(canvas.getByRole("banner"));
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+		});
+		await step("a second click on the chevron closes it", async () => {
+			await userEvent.click(chevron);
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+	},
+};
+
+/**
+ * The keyboard meets the label, then the chevron, neither opening the panel
+ * on focus; Enter on the label follows it; Enter, Space, and the down arrow
+ * open it from the chevron, the down arrow stepping in; Escape closes it and
+ * hands focus back to the chevron.
+ */
+export const LinkedGroupKeyboard: Story = {
+	args: { links: linkedGroups },
+	play: async ({ canvas, userEvent, step }) => {
+		const { label, chevron } = linked(canvas);
+		await step("Tab reaches the label, then the chevron, and focus opens nothing", async () => {
+			await userEvent.tab(); // the lockup
+			await userEvent.tab();
+			await expect(label).toHaveFocus();
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+			await userEvent.tab();
+			await expect(chevron).toHaveFocus();
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+		await step("Enter on the label follows it", async () => {
+			label.focus();
+			const heard = followed(label);
+			await userEvent.keyboard("{Enter}");
+			heard.stop();
+			await expect(heard.went()).toBe(true);
+		});
+		await step("Enter on the chevron opens the panel, and again closes it", async () => {
+			chevron.focus();
+			await userEvent.keyboard("{Enter}");
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			await userEvent.keyboard("{Enter}");
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+		await step("Space opens it, and Escape closes it with focus on the chevron", async () => {
+			await userEvent.keyboard(" ");
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			await userEvent.keyboard("{Escape}");
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+			await expect(chevron).toHaveFocus();
+		});
+		await step("the down arrow opens it and steps into the panel", async () => {
+			await userEvent.keyboard("{ArrowDown}");
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			await waitFor(() =>
+				expect(canvas.getByRole("link", { name: /The whole menu/ })).toHaveFocus(),
+			);
+			await userEvent.keyboard("{Escape}");
+		});
+		await step("left and right walk the bar through the label and the chevron", async () => {
+			label.focus();
+			await userEvent.keyboard("{ArrowRight}");
+			await expect(chevron).toHaveFocus();
+			await userEvent.keyboard("{ArrowRight}");
+			await expect(
+				within(primaryNav(canvas)).getByRole("link", { name: "Wholesale" }),
+			).toHaveFocus();
+		});
+		await step("focus leaving the group closes an open panel", async () => {
+			await userEvent.click(chevron);
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			label.focus();
+			await userEvent.tab({ shift: true });
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+	},
+};
+
+/** On the group's own page the label is the current page; on a page inside it, the label is marked as the group holding it. */
+export const LinkedGroupCurrent: Story = {
+	args: { links: linkedGroups, currentPath: "/menu" },
+	play: async ({ canvas }) => {
+		const { label } = linked(canvas);
+		const other = within(primaryNav(canvas)).getByRole("link", { name: "Wholesale" });
+		await expect(label).toHaveAttribute("aria-current", "page");
+		await expect(other).not.toHaveAttribute("aria-current");
+		await expect(getComputedStyle(label).color).not.toBe(getComputedStyle(other).color);
+		await expect(getComputedStyle(label).textDecorationLine).toBe("underline");
+	},
+};
+
+/** A page inside the group marks the label as the group holding it, with no aria-current. */
+export const LinkedGroupCurrentInside: Story = {
+	args: { links: linkedGroups, currentPath: "/menu/buns" },
+	play: async ({ canvas }) => {
+		const { label } = linked(canvas);
+		const other = within(primaryNav(canvas)).getByRole("link", { name: "Wholesale" });
+		await expect(label).not.toHaveAttribute("aria-current");
+		await expect(getComputedStyle(label).color).not.toBe(getComputedStyle(other).color);
+	},
+};
+
+/**
+ * A touch at desktop width: a tap on the label follows it and opens nothing,
+ * a tap on the chevron opens the panel, and a second closes it.
+ */
+export const LinkedGroupTouch: Story = {
+	args: { links: linkedGroups },
+	play: async ({ canvas, userEvent, step }) => {
+		const { label, chevron } = linked(canvas);
+		await step("a tap on the label is followed and opens nothing", async () => {
+			const heard = followed(label);
+			await userEvent.pointer({ keys: "[TouchA]", target: label });
+			heard.stop();
+			await expect(heard.went()).toBe(true);
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+		await step("a tap on the chevron opens the panel, and a second closes it", async () => {
+			await userEvent.pointer({ keys: "[TouchA]", target: chevron });
+			await expect(chevron).toHaveAttribute("aria-expanded", "true");
+			await expect(canvas.getByRole("link", { name: /Country sourdough/ })).toBeVisible();
+			await userEvent.pointer({ keys: "[TouchA]", target: chevron });
+			await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		});
+	},
+};
+
+/** Over a dark hero the linked label is the bar's own words, as every entry is. */
+export const LinkedGroupOverDarkHero: Story = {
+	args: { links: linkedGroups, variant: "transparent", currentPath: "/menu" },
+	parameters: { page: { hero: true } },
+	play: async ({ canvas }) => {
+		const { label } = linked(canvas);
+		const visit = within(primaryNav(canvas)).getByRole("link", { name: "Visit" });
+		await expect(getComputedStyle(label).color).toBe(getComputedStyle(visit).color);
+		await expect(getComputedStyle(label).textDecorationLine).toBe("underline");
+	},
+};
+
+const fiveLinkedGroups: NavLink[] = fiveGroups.map((group) => ({ ...group, labelLinks: true }));
+
+/**
+ * Five linked groups, a number, and the call to action at 1280: the bar
+ * still sets every entry on one line, the call to action inside the page,
+ * and nothing scrolls sideways.
+ */
+export const LinkedFiveGroupsCrowdedBar: Story = {
+	args: {
+		links: fiveLinkedGroups,
+		phones: [phones[0] as (typeof phones)[0]],
+		primaryCTA: cta,
+		variant: "solid",
+	},
+	play: async ({ canvas }) => {
+		const nav = within(primaryNav(canvas));
+		const labels = ["Bread", "Pastry", "Cakes", "Wholesale", "Catering"].map((name) =>
+			nav.getByRole("link", { name }),
+		);
+		const middles = labels.map((label) => {
+			const box = label.getBoundingClientRect();
+			return Math.round((box.top + box.bottom) / 2);
+		});
+		await expect(new Set(middles).size).toBe(1);
+		for (const label of labels) await expect(label.getClientRects()).toHaveLength(1);
+		const action = canvas.getByRole("link", { name: cta.label });
+		await expect(action).toBeVisible();
+		await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+			document.documentElement.clientWidth,
+		);
+		await expect(
+			Math.round((action.getBoundingClientRect().top + action.getBoundingClientRect().bottom) / 2),
+		).toBeCloseTo(middles[0] ?? 0, -1);
+		await expectNoSidewaysScroll();
 	},
 };

@@ -42,6 +42,13 @@ export interface NavItem {
 	feature?: NavFeature;
 	/** The words of a link to `to` set first inside the group, e.g. "All services". */
 	allLabel?: string;
+	/**
+	 * Makes a group's label a link to its own page (`to`), with the chevron
+	 * beside it the control that opens the panel, on a desktop and in the
+	 * phone menu alike. Off by default: the label is the control, and the
+	 * group's page is reached from inside the panel.
+	 */
+	labelLinks?: boolean;
 }
 
 /**
@@ -364,6 +371,12 @@ export interface SiteConfig {
 	header?: {
 		/** Up to two numbers in the bar, each a tel link; the first is the phone's call button. */
 		phones?: HeaderPhone[];
+		/**
+		 * The name of the chevron that opens a group whose label is a link
+		 * (`labelLinks`), with `{label}` standing for the group's label.
+		 * Defaults to "Show {label} menu".
+		 */
+		groupToggleLabel?: string;
 	};
 	/**
 	 * The floating Get in Touch launcher. Present, `SiteShell` mounts the

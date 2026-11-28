@@ -146,6 +146,61 @@ describe("SiteShell", () => {
 		);
 	});
 
+	it("carries a group's labelLinks and the site's chevron name to the bar and the menu", () => {
+		const site: SiteConfig = {
+			...testSite,
+			nav: [
+				{
+					label: "Bread",
+					to: "/bread",
+					labelLinks: true,
+					columns: [{ heading: "Services", links: [{ label: "Rye", href: "/bread/rye" }] }],
+				},
+				{
+					label: "Cakes",
+					to: "/cakes",
+					columns: [{ heading: "Services", links: [{ label: "Wedding", href: "/cakes/wedding" }] }],
+				},
+			],
+			header: { groupToggleLabel: "Open the {label} list" },
+		};
+		renderShell({ basePath: "/proto" }, site);
+		const bar = within(screen.getByRole("navigation", { name: "Primary" }));
+		expect(bar.getByRole("link", { name: "Bread" })).toHaveAttribute("href", "/proto/bread");
+		expect(bar.getByRole("button", { name: "Open the Bread list" })).toHaveAttribute(
+			"aria-expanded",
+			"false",
+		);
+		// A group left alone keeps its label as the control.
+		expect(bar.getByRole("button", { name: "Cakes" })).toBeInTheDocument();
+		expect(bar.queryByRole("link", { name: "Cakes" })).toBeNull();
+		const menu = within(screen.getByRole("dialog", { hidden: true }));
+		expect(menu.getByRole("link", { name: "Bread", hidden: true })).toHaveAttribute(
+			"href",
+			"/proto/bread",
+		);
+		expect(
+			menu.getByRole("button", { name: "Open the Bread list", hidden: true }),
+		).toBeInTheDocument();
+	});
+
+	it("names a linked group's chevron Show {label} menu by default", () => {
+		const site: SiteConfig = {
+			...testSite,
+			nav: [
+				{
+					label: "Bread",
+					to: "/bread",
+					labelLinks: true,
+					columns: [{ heading: "Services", links: [{ label: "Rye", href: "/bread/rye" }] }],
+				},
+			],
+		};
+		renderShell({}, site);
+		const bar = within(screen.getByRole("navigation", { name: "Primary" }));
+		expect(bar.getByRole("button", { name: "Show Bread menu" })).toBeInTheDocument();
+	});
+
 	it("renders the sticky CTA bar unless stickyCTA is off", () => {
 		const shown = renderShell();
 		expect(shown.container.querySelector(".sticky-cta")).not.toBeNull();
