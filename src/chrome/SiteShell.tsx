@@ -5,7 +5,7 @@ import type { PageStop } from "../hooks/useScrollSpy";
 import { formatHoursRange } from "../lib/hours";
 import { BasePathProvider } from "../routing/BasePathProvider";
 import { joinBase, normalizeBasePath, stripBase } from "../routing/basePath";
-import type { Density, NavItem, SiteConfig } from "../sections/siteConfig";
+import type { CTA, Density, NavItem, SiteConfig } from "../sections/siteConfig";
 import type { FooterColumn, NavLink, NavPanelSection } from "../types";
 import { ClosingBar } from "./ClosingBar";
 import { ContactDock } from "./ContactDock";
@@ -50,6 +50,25 @@ export interface SiteShellProps {
 	footer?: boolean;
 	/** Presentation mode: the page's stops replace the nav links and the CTA. */
 	pageNav?: PageStop[];
+	/**
+	 * This page's own logo in the header, in the shape `site.logo` has, with
+	 * its marks for a light ground and a dark one. It replaces the header's
+	 * mark in every state the header draws (over a light band, over a dark
+	 * hero, scrolled) and in the open phone menu, which wears the header's
+	 * lockup; the lockup still links home under the site's name. The footer
+	 * keeps `site.logo`. Left out, the header wears `site.logo`.
+	 */
+	pageLogo?: SiteConfig["logo"];
+	/**
+	 * This page's own call to action, in the shape `site.cta` has. It
+	 * replaces the site's in the header, in the open phone menu (the
+	 * header's own action, which `hideNavCTA` leaves there), and in the
+	 * phone's sticky bar, its `stickyLabel`, `stickyFromTop`, and
+	 * `menuLabel` read from it in place of the site's. Nothing else in the
+	 * shell draws the site's action: the footer has none, and the contact
+	 * dock draws its own items. Left out, every place wears `site.cta`.
+	 */
+	pageCTA?: CTA;
 	/** Match the header to a dark page surface. */
 	navOnDark?: boolean;
 	/** Hide the header's primary CTA (e.g. a reveal, where the ask is the letter). The menu keeps it. */
@@ -94,6 +113,8 @@ export function SiteShell({
 	stickyCTA = true,
 	footer = true,
 	pageNav,
+	pageLogo,
+	pageCTA,
 	navOnDark = false,
 	hideNavCTA = false,
 	credit = true,
@@ -118,16 +139,19 @@ export function SiteShell({
 		return picture && { ...picture, src: withBase(picture.src) };
 	}
 	const pathname = withBase(stripBase(base, currentPath));
-	const brand = {
+	const lockup = (logo: SiteConfig["logo"]) => ({
 		name: site.name,
 		href: withBase("/"),
 		logo: {
-			...site.logo,
-			src: maybeBase(site.logo.src),
-			onLight: maybeBase(site.logo.onLight),
-			onDark: maybeBase(site.logo.onDark),
+			...logo,
+			src: maybeBase(logo.src),
+			onLight: maybeBase(logo.onLight),
+			onDark: maybeBase(logo.onDark),
 		},
-	};
+	});
+	// The footer's lockup is the site's; the header's is the page's when it has one.
+	const brand = lockup(site.logo);
+	const headerBrand = pageLogo ? lockup(pageLogo) : brand;
 	// The contact dock rides above the shell's own footer, or the closing bar
 	// standing in for it, held by ref rather than found by a selector.
 	const footerRef = useRef<HTMLElement>(null);
@@ -147,9 +171,11 @@ export function SiteShell({
 	// A link to the page being read scrolls to the top rather than loading the
 	// page again, so a visitor's work in progress on it survives (the hook says why).
 	useSamePageLinks(rootRef);
-	const cta = { ...site.cta, href: withBase(site.cta.href) };
+	// The header's and the sticky bar's action: the page's when it has one.
+	const action = pageCTA ?? site.cta;
+	const cta = { ...action, href: withBase(action.href) };
 	// The phone's sticky bar may carry its own words (`cta.stickyLabel`).
-	const stickyLink = { ...cta, label: site.cta.stickyLabel ?? cta.label };
+	const stickyLink = { ...cta, label: action.stickyLabel ?? cta.label };
 	// Every link and picture a panel section holds, based.
 	const section = (part: NavPanelSection): NavPanelSection => {
 		if (isLinkColumn(part)) {
@@ -239,7 +265,7 @@ export function SiteShell({
 			>
 				<SkipLink />
 				<SiteHeader
-					brand={brand}
+					brand={headerBrand}
 					links={headerLinks}
 					primaryCTA={cta}
 					variant={variant}
@@ -261,7 +287,7 @@ export function SiteShell({
 					<StickyCTABar
 						primaryCTA={stickyLink}
 						phone={site.phone}
-						fromTop={site.cta.stickyFromTop ?? !heroNav}
+						fromTop={action.stickyFromTop ?? !heroNav}
 						onSpaceChange={setBarSpace}
 					/>
 				)}

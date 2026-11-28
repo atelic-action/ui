@@ -3,7 +3,7 @@ import { expect, spyOn, waitFor, within } from "storybook/test";
 import { SiteShell } from "../../src/chrome";
 import type { Density } from "../../src/sections";
 import { Hero, LinkColumns, ProofStrip, ScheduleRequestForm } from "../../src/sections";
-import { groupedNav, phones, site } from "../fixtures/bakery";
+import { groupedNav, marks, phones, site } from "../fixtures/bakery";
 import { exampleProvider } from "../fixtures/primitives";
 import { schedule, scheduleToday } from "../fixtures/sections";
 import { knownIssues } from "../support/known-issues";
@@ -926,5 +926,133 @@ export const ScheduleFormPage: Story = {
 			await canvas.findByRole("heading", { name: "We have your request, Robin." }),
 		).toBeVisible();
 		await expect(launcher).toBeVisible();
+	},
+};
+
+/** The site's own marks, one cut per ground, and a page's that differ from them. */
+const markedSite = {
+	...site,
+	nav: groupedNav,
+	logo: {
+		alt: "Kestrel Hollow Bakehouse",
+		onLight: marks.wideOnLight,
+		onDark: marks.wideOnDark,
+		wordmark: false as const,
+	},
+};
+const pageLogo = {
+	alt: "Kestrel Hollow Wholesale",
+	onLight: marks.glyphOnLight,
+	onDark: marks.glyphOnDark,
+	wordmark: false as const,
+};
+const pageCTA = {
+	label: "Open a wholesale account",
+	href: "/wholesale/apply",
+	stickyLabel: "Open an account",
+};
+
+// A mark carries empty alt text, since the lockup's link names it, so it has
+// no role to find it by; it is reached from the landmark that holds it.
+const marksIn = (landmark: HTMLElement) => [...landmark.querySelectorAll("img")];
+/** The marks a reader sees in a landmark, among the cuts the lockup draws. */
+const shownMarks = (landmark: HTMLElement) =>
+	marksIn(landmark)
+		.filter((img) => img.getBoundingClientRect().width > 0)
+		.map((img) => img.getAttribute("src"));
+
+/**
+ * A page wears its own logo in the header over a light band (`pageLogo`):
+ * the page's mark for a light ground, the lockup still linking home under
+ * the site's name; the footer keeps the site's mark.
+ */
+export const PageLogoOnLight: Story = {
+	args: { ...visitPage, site: markedSite, pageLogo },
+	play: async ({ canvas }) => {
+		const header = canvas.getByRole("banner");
+		await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]));
+		await expect(within(header).getByRole("link", { name: `${site.name} home` })).toHaveAttribute(
+			"href",
+			"/",
+		);
+		const footer = marksIn(canvas.getByRole("contentinfo")).map((img) => img.getAttribute("src"));
+		await expect(footer).toContain(marks.wideOnDark);
+		await expect(footer).not.toContain(marks.glyphOnDark);
+	},
+};
+
+/** Over a dark hero the header wears the page's mark for a dark ground, and on scrolling, its light one. */
+export const PageLogoOverHero: Story = {
+	args: { site: markedSite, pageLogo, heroNav: true },
+	play: async ({ canvas, step }) => {
+		const header = canvas.getByRole("banner");
+		await step("over the hero, the page's dark ground mark", async () => {
+			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnDark]));
+		});
+		await step("scrolled onto the solid bar, the page's light ground mark", async () => {
+			window.scrollTo({ top: 600, behavior: "instant" });
+			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]));
+			window.scrollTo({ top: 0, behavior: "instant" });
+		});
+	},
+};
+
+/** A page's own call to action in the header on a desktop (`pageCTA`), where the site's would sit. */
+export const PageCTADesktop: Story = {
+	args: { ...visitPage, site: markedSite, pageCTA },
+	play: async ({ canvas }) => {
+		const header = within(canvas.getByRole("banner"));
+		await expect(header.getByRole("link", { name: /Open a wholesale account/ })).toHaveAttribute(
+			"href",
+			"/wholesale/apply",
+		);
+		await expect(header.queryByRole("link", { name: site.cta.label })).toBeNull();
+	},
+};
+
+/**
+ * On a phone the page's action is in the sticky bar, in its own sticky
+ * words, and in the open menu, which wears the header's action and, on the
+ * light sheet that draws a lockup, the header's lockup with the page's mark.
+ */
+export const PageCTAPhone: Story = {
+	args: { ...visitPage, site: { ...markedSite, menu: { surface: "light" } }, pageLogo, pageCTA },
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent, step }) => {
+		await step("the sticky bar shows the page's action in its own words", async () => {
+			const bar = canvas.getByRole("link", { name: "Call us" }).parentElement as HTMLElement;
+			await waitFor(() => expect(box(bar).bottom).toBeLessThanOrEqual(window.innerHeight));
+			await expect(within(bar).getByRole("link", { name: /Open an account/ })).toHaveAttribute(
+				"href",
+				"/wholesale/apply",
+			);
+			await expect(within(bar).queryByRole("link", { name: site.cta.label })).toBeNull();
+		});
+		await step("the open menu shows the page's action and the page's mark", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Open menu" }));
+			const dialog = canvas.getByRole("dialog", { name: "Menu" });
+			const menu = within(dialog);
+			await expect(menu.getByRole("link", { name: /Open a wholesale account/ })).toBeVisible();
+			await waitFor(() => expect(shownMarks(dialog).includes(marks.glyphOnLight)).toBe(true));
+			await expect(shownMarks(dialog).some((src) => src?.includes("kestrel-mark"))).toBe(false);
+			await userEvent.click(menu.getByRole("button", { name: "Close menu" }));
+		});
+	},
+};
+
+/**
+ * With a page's logo and action, the footer still wears the site's mark and
+ * carries none of the page's action, as the footer carries no action at all.
+ */
+export const PageOwnsHeaderFooterKeepsSite: Story = {
+	args: { ...visitPage, site: markedSite, pageLogo, pageCTA },
+	play: async ({ canvas }) => {
+		const landmark = canvas.getByRole("contentinfo");
+		const footer = marksIn(landmark).map((img) => img.getAttribute("src"));
+		await expect(footer).toContain(marks.wideOnDark);
+		await expect(footer.some((src) => src?.includes("glyph"))).toBe(false);
+		await expect(
+			within(landmark).queryByRole("link", { name: /Open a wholesale account|Open an account/ }),
+		).toBeNull();
 	},
 };
