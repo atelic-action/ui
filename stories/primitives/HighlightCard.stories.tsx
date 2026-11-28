@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { GridLayout, HighlightCard } from "../../src/primitives";
+import { Button, GridLayout, HighlightCard } from "../../src/primitives";
 import { journalCards, longWord, menuCards, recentOrders } from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -354,5 +354,69 @@ export const WidePhone: Story = {
 		await expect(picture.bottom).toBeLessThanOrEqual(title.top);
 		await expect(picture.width / picture.height).toBeCloseTo(16 / 9, 1);
 		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * A button inside a card keeps its own look: the card styles its own links
+ * by class, never every link inside it (Component Rules 7), so a button in
+ * the body or the badge focuses and colors as a button outside the card.
+ */
+export const ButtonInside: Story = {
+	args: {
+		...menuCards[0],
+		layout: "wide",
+		body: (
+			<Button href="/order" variant="primary">
+				Order ahead
+			</Button>
+		),
+		badge: (
+			<Button href="/daily" variant="ghost" size="md">
+				Daily
+			</Button>
+		),
+	},
+	render: (args) => (
+		<>
+			<HighlightCard {...args} />
+			<p style={{ marginTop: 24 }}>
+				<Button href="/order-outside" variant="primary">
+					Order outside
+				</Button>{" "}
+				<Button href="/daily-outside" variant="ghost" size="md">
+					Daily outside
+				</Button>{" "}
+				<Button href="/cakes-outside" variant="ghost">
+					Cakes outside
+				</Button>
+			</p>
+			<div style={{ marginTop: 24, maxWidth: 420 }}>
+				<HighlightCard
+					title={
+						<Button href="/cakes" variant="ghost">
+							Cakes
+						</Button>
+					}
+					body="A plain card whose title is a button."
+				/>
+			</div>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const look = (element: HTMLElement) => {
+			element.focus();
+			const style = getComputedStyle(element);
+			return [style.color, style.outlineStyle, style.outlineColor, style.outlineOffset].join(" ");
+		};
+		await expect(look(canvas.getByRole("link", { name: "Order ahead" }))).toBe(
+			look(canvas.getByRole("link", { name: "Order outside" })),
+		);
+		await expect(look(canvas.getByRole("link", { name: "Daily" }))).toBe(
+			look(canvas.getByRole("link", { name: "Daily outside" })),
+		);
+		await expect(look(canvas.getByRole("link", { name: "Cakes" }))).toBe(
+			look(canvas.getByRole("link", { name: "Cakes outside" })),
+		);
 	},
 };

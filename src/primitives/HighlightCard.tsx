@@ -110,20 +110,19 @@ export function HighlightCard({
 	// link a keyboard and a screen reader meet.
 	let media: ReactNode = null;
 	if (picture && wide && href) {
+		// biome-ignore-start lint/a11y/useAnchorContent: the title is this link's named twin; this one is hidden from assistive technology on purpose
 		media = (
-			<>
-				{/* biome-ignore lint/a11y/useAnchorContent: the title is this link's named twin; this one is hidden from assistive technology on purpose */}
-				<a
-					className="highlight-card-media"
-					href={withBase(href)}
-					{...tab}
-					tabIndex={-1}
-					aria-hidden="true"
-				>
-					{frame}
-				</a>
-			</>
+			<a
+				className="highlight-card-media"
+				href={withBase(href)}
+				{...tab}
+				tabIndex={-1}
+				aria-hidden="true"
+			>
+				{frame}
+			</a>
 		);
+		// biome-ignore-end lint/a11y/useAnchorContent: the hidden twin ends here
 	} else if (picture) {
 		media = (
 			<div className="highlight-card-media" aria-hidden={image ? undefined : true}>
@@ -136,7 +135,7 @@ export function HighlightCard({
 		// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
 		<div className="highlight-card-title" role="heading" aria-level={headingLevel}>
 			{href && !wholeLink ? (
-				<a href={withBase(href)} {...tab}>
+				<a className="highlight-card-title-link" href={withBase(href)} {...tab}>
 					{title}
 					{told(Boolean(tab.target))}
 				</a>

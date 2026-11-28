@@ -424,7 +424,9 @@ export const NoPauseControlClickOnly: Story = {
 		await new Promise((done) => requestAnimationFrame(() => done(null)));
 		await expect(row).toHaveAccessibleName("Press to pause");
 		row.click();
-		await waitFor(() => expect(pressRow(canvas, "Press to play")).toHaveAccessibleDescription("Paused"));
+		await waitFor(() =>
+			expect(pressRow(canvas, "Press to play")).toHaveAccessibleDescription("Paused"),
+		);
 	},
 };
 

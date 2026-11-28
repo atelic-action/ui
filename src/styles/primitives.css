@@ -1125,14 +1125,17 @@
 	/* The title as the link, in a card that is not one link as a whole (a
 	   wide card, or one holding links): the primary's words, underlined
 	   under the pointer. */
-	.atelic-ui .highlight-card-title a {
+	.atelic-ui .highlight-card-title-link {
 		color: var(--primary-ink, var(--primary));
 		text-decoration: none;
 	}
-	.atelic-ui .highlight-card-title a:hover {
+	.atelic-ui .highlight-card-title-link:hover {
 		text-decoration: underline;
 	}
-	.atelic-ui .highlight-card a:focus-visible {
+	/* The card's own links by class, never a bare link inside it: a title,
+	   a body, or a badge may hold a button (Component Rules 7). */
+	.atelic-ui
+	:is(.highlight-card-title-link, .highlight-card-link, .highlight-card-media):focus-visible {
 		outline: 2px solid var(--primary);
 		outline-offset: 2px;
 	}
