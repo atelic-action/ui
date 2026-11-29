@@ -56,7 +56,8 @@ const preview: Preview = {
 	},
 	globalTypes: {
 		density: {
-			description: "The section spacing on the .atelic-ui root (Density, in src/sections/siteConfig.ts)",
+			description:
+				"The section spacing on the .atelic-ui root (Density, in src/sections/siteConfig.ts)",
 			toolbar: {
 				title: "Density",
 				icon: "component",
