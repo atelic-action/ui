@@ -10,6 +10,12 @@ export interface SearchInputProps extends Omit<React.ComponentProps<"input">, "t
 	onClear?: () => void;
 }
 
+/**
+ * A search box with a clear button while it holds anything. Escape clears it
+ * too. Cleared by keyboard, focus stays in the box rather than on the clear
+ * button, which goes away with the text. The placeholder defaults to
+ * "Search...".
+ */
 const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
 	(
 		{ className, value, onValueChange, onClear, onKeyDown, placeholder = "Search...", ...props },

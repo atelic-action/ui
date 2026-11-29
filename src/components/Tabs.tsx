@@ -14,9 +14,9 @@ export interface TabsItem {
 
 export interface TabsProps {
 	tabs: TabsItem[];
-	/** The tab open on first render when uncontrolled; the first when left out. */
+	/** The tab open on first render when uncontrolled; the first when left out or naming no tab. */
 	defaultId?: string;
-	/** Held by the caller: the open tab. Pass `onSelect` with it. */
+	/** Held by the caller: the open tab. Pass `onSelect` with it. One naming no tab opens the first. */
 	selectedId?: string;
 	/** Called with a tab's id whenever the reader or a hash picks it. */
 	onSelect?: (id: string) => void;
@@ -57,8 +57,11 @@ function tabHolding(root: HTMLElement | null, tabs: TabsItem[], el: Element) {
  * it, and the tab follows. A hash names a tab by its id, or any element in
  * a panel by that element's id: on load, on a hash change, and on a click of
  * a link to the hash already in the address bar, the panel holding it opens
- * and the page scrolls to the element. On paper there are no tabs: the list
- * is hidden and every panel prints under its label as a heading.
+ * and the page scrolls to the element, or to the tab row for a hash naming a
+ * tab. So a link in one panel lands on a finding in another. On paper there
+ * are no tabs: the list is hidden and every panel prints under its label as a
+ * heading. Radix Tabs is a dependency of the package, so a site installs
+ * nothing for it.
  */
 export function Tabs({
 	tabs,

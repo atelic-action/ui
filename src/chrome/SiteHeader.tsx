@@ -64,7 +64,10 @@ export interface SiteHeaderProps {
 	 * Up to two numbers the bar shows on a desktop, each a tel link, with the
 	 * first as a call button beside the burger on a phone. A third is dropped.
 	 * A number's `label` sits over it in the bar's pill; the menu lists each
-	 * with its `menuLabel`, else its `label`, else "Call".
+	 * with its `menuLabel`, else its `label`, else "Call". The second number
+	 * shows in the bar from 1360px, and the menu lists both. The phone's round
+	 * call button is named by the first number's `label` and the number, or
+	 * "Call" and the number when it has no label.
 	 */
 	phones?: HeaderPhone[];
 	/**
@@ -121,6 +124,13 @@ function phoneName(phone: HeaderPhone): string {
  * steps into a panel, and up and down walk the panel's links. A closed panel
  * stays in the HTML, `inert`, so its links are crawlable and out of the tab
  * order.
+ *
+ * The bar's entries show from 900px, below which the burger stands in; a bar
+ * holding a group or a number keeps the burger up to 1180px, since it needs
+ * the room. On the solid bar the current entry, a flat link on the page being
+ * read or a group holding it, reads `--primary-ink`; over a hero the
+ * transparent bar keeps it in `--on-dark` with its siblings and marks it with
+ * an underline, so it reads on a dark photograph whatever the theme's primary.
  *
  * A group with `labelLinks` follows the disclosure navigation pattern with
  * top level links: its label is a link to the group's own page, marked

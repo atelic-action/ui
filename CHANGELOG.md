@@ -349,6 +349,10 @@ Nothing breaks: every addition is an optional prop, config key, token, or entry.
 
 These came from the README's rows and paragraphs, which named the release beside the piece before this file held them.
 
+### 7.0.0
+
+`footerBlurb` and `footer.contactHeading` are gone from the config, and `Footer` no longer takes `blurb`, `socialLinks`, `links`, `extraLinks`, `contactHeading`, `hours`, or `legalLinks`. Delete `footerBlurb` from the site config; the rest carries over through `SiteShell`'s mapping from the config. The hours stay in the config for the structured data and the page sections that print them, and since 8.1.0 the footer draws them again (see [8.1.0](#810)).
+
 ### 6.0.0
 
 The closing bar is two sides, `left` and `right`, that each take anything: left out, they are `Copyright` with the business's name and `Credit`, the practice's made with line; `null` empties a side.
@@ -372,3 +376,7 @@ The closing bar is two sides, `left` and `right`, that each take anything: left 
 ### 0.19.0
 
 The marketing template's sections and primitives move into this package, and `Button` puts the base path from `BasePathProvider` on a root path `href`.
+
+### 0.18.0
+
+`Collapsible`, the fold's old name, is folded into `Disclosure`: uncontrolled, `Disclosure` is the document's native fold.

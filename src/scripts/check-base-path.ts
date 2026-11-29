@@ -135,7 +135,7 @@ export async function main(cwd: string = process.cwd()): Promise<void> {
 		for (const problem of report.problems) console.error(`[base-path] ${problem}`);
 		const count = report.problems.length;
 		console.error(
-			`[base-path] ${count} problem${count === 1 ? "" : "s"}; see the @atelic-action/ui README, Sections, Serving Under a Base Path`,
+			`[base-path] ${count} problem${count === 1 ? "" : "s"}; see the @atelic-action/ui README, The Base Path, and src/routing/BasePathProvider.tsx`,
 		);
 		process.exit(1);
 	}

@@ -191,14 +191,21 @@ export function TitleLine({ name, right }: TitleLineProps) {
 }
 
 export type ItemProps = {
+	/** The title, on the left of the title line. */
 	name: string;
+	/** The one value that matters, on the right of the title line in the accent's ink. */
 	right: string;
 	/** Facts joined by a middle dot. Null and empty parts drop, an empty list still renders the row. */
 	subparts: (string | null)[];
+	/** A sentence or two under the facts. */
 	body?: string;
+	/** The fold's summary line, after a "+". */
 	foldLabel?: string;
+	/** What the fold opens to; without it there is no fold. */
 	foldBody?: string;
+	/** The link's words, followed by an arrow. */
 	linkText?: string;
+	/** Where the link goes; without it there is no link. */
 	url?: string;
 	/** Drops the bottom hairline so the card closes clean. */
 	last: boolean;
@@ -274,7 +281,11 @@ export function Item({
 
 export type NoteProps = { eyebrowText: string; text: string; accented: boolean; last: boolean };
 
-/** A short note inside a card under a small eyebrow; accented puts the eyebrow in the accent's ink. */
+/**
+ * A short note inside a card under a small eyebrow; accented puts the eyebrow
+ * in the accent's ink and the text in ink rather than dim, and `last` gives
+ * the note the padding that closes a card.
+ */
 export function Note({ eyebrowText, text, accented, last }: NoteProps) {
 	const { palette, fonts } = useEmailTheme();
 	return (

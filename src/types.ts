@@ -24,9 +24,19 @@ export interface BrandLogo {
 	src?: string;
 	/** Alt text where the mark stands alone: the footer's, when `wordmark` is false. */
 	alt?: string;
+	/**
+	 * The glyph tile's character. A tile wins over `src`, `onLight`, and
+	 * `onDark` on every surface; its letter is drawn by the stylesheet, so it
+	 * is never text in the home link.
+	 */
 	tile?: string;
 	/** The live name beside the mark; `false` leaves it out. Defaults to the brand's name. */
 	wordmark?: string | false;
+	/**
+	 * Draws the trailing fade bar after the wordmark. It reads `--brand-accent`
+	 * when the theme sets it (a client branded host pins the sender's color
+	 * there) and `--primary` otherwise. Off by default.
+	 */
 	run?: boolean;
 	/** The mark drawn on a light bar, as given. */
 	onLight?: string;
@@ -52,7 +62,13 @@ export interface Brand {
 	/** Where the lockup points. Defaults to "/". */
 	href?: string;
 	logo?: BrandLogo;
-	/** Set on a sent artifact's header only; a marketing site's lockup has no recipient. */
+	/**
+	 * Set on a sent artifact's header only; a marketing site's lockup has no
+	 * recipient. The lockup then reads "atelic × <their mark>": the sender's
+	 * mark, wordmark, and run first, a quiet times sign, then the recipient's
+	 * mark at the sender's mark height (`--brand-mark-height`). The chrome
+	 * draws no second wordmark.
+	 */
 	recipient?: BrandRecipient;
 }
 
@@ -76,7 +92,7 @@ export interface NavLink {
 	feature?: NavFeature;
 	/**
 	 * The words of a link to the group's own page (`href`), set first in the
-	 * group, e.g. "All services". Off unless given.
+	 * group at a column link's weight, e.g. "All services". Off unless given.
 	 */
 	allLabel?: string;
 	/**
@@ -189,14 +205,27 @@ export interface NavCardsSection {
 	cards: NavCard[];
 }
 
-/** One section of a nav group's panel. */
+/**
+ * One section of a nav group's panel, one of four kinds named by `kind`: a
+ * link column (`kind` left out, or `"links"`), a picture, icon rows, or
+ * cards. A section naming a kind this version does not know is left out of
+ * the panel, the phone menu, and `SiteShell`'s base path mapping alike, never
+ * drawn as another kind, and a group left with no section is a plain link.
+ */
 export type NavPanelSection =
 	| NavGroupColumn
 	| NavPictureSection
 	| NavIconRowsSection
 	| NavCardsSection;
 
-/** The card a nav group can carry at the right of its panel on a desktop. */
+/**
+ * The card a nav group can carry at the right of its panel on a desktop,
+ * 340px wide and as tall as the panel, on `--primary-deep` (`--menu-card-bg`):
+ * the picture taking the height the words leave, the eyebrow, the headline,
+ * the line, the ticked points, and the action as a `Button` with the arrow,
+ * which turns light on the card (`.on-primary`). The phone menu does not
+ * draw it.
+ */
 export interface NavFeature {
 	/** A small label over the headline. */
 	eyebrow?: string;
@@ -233,7 +262,10 @@ export interface HeaderPhone extends Phone {
  */
 export type SiteMenuSurface = "dark" | "light";
 
-/** How the burger that opens the phone menu is drawn. */
+/**
+ * How the burger that opens the phone menu is drawn. While the menu is open
+ * only the three lines fold to an X; the words stay.
+ */
 export interface MenuBurgerStyle {
 	/** Sets the three lines before the words (`menuLabel`) rather than after them. Off by default. */
 	labelAfter?: boolean;
@@ -276,7 +308,11 @@ export type FooterIcon =
 	| "yelp"
 	| "youtube";
 
-/** A social link; the footer's Social column prints it with its icon. */
+/**
+ * A social link; the footer's Social column prints it with its icon in front
+ * of its words, and `SiteShell` marks every one external, so a web link opens in a new tab
+ * and a `mailto:` or `tel:` link opens in place.
+ */
 export interface SocialLink {
 	/** The link's words, e.g. "GitHub". */
 	label: string;

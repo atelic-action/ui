@@ -8,15 +8,15 @@ export interface StarRatingProps {
 	value: number | null;
 	/** Called with the new rating, or null to clear it. Leave it out for a read only row. */
 	onChange?: (value: number | null) => void;
-	/** How many stars the scale runs to. */
+	/** How many stars the scale runs to. Defaults to 5. */
 	max?: number;
-	/** The side of one star, in pixels. */
+	/** The side of one star, in pixels. Defaults to 24. */
 	size?: number;
 	/** The color of a filled star: any CSS color. Defaults to the text color around it. */
 	fillColor?: string;
 	/** The color of a star's outline: any CSS color. Defaults to a faint tint of the text color. */
 	outlineColor?: string;
-	/** What a screen reader calls the row. */
+	/** What a screen reader calls the row. Defaults to "Rating". */
 	label?: string;
 	className?: string;
 }

@@ -87,7 +87,16 @@ export function marketingBasePath(
 
 /**
  * A marketing site's whole Vite configuration, as one call (the module's
- * opening comment shows the call). With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`,
+ * opening comment shows the call): Vite's `base` and the router's
+ * `basepath` from `marketingBasePath`, TanStack Start prerendering with the
+ * crawler, the 404 page (copied to `404.html` by the site's build), and the
+ * pages the site names, a sitemap on `sitemapHost` and none for a based
+ * cut, React, the `@` alias to the site's `src`, and `ssr.noExternal`.
+ * `extend` is merged over the result. It leaves `build.cssCodeSplit` at
+ * Vite's default (1.0.0); a site that gives a component its own stylesheet
+ * again passes `extend: { build: { cssCodeSplit: false } }`.
+ *
+ * With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`,
  * and `SENTRY_PROJECT` set and a commit known, it uploads hidden source maps
  * filed under the commit (`sentryUpload`); without them the build makes no
  * source maps.

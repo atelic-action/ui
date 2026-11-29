@@ -14,8 +14,12 @@
  * reads the request and holds it to the business's calendar again (a forged
  * or stale request for a weekend, a holiday, a closed day, a day too soon or
  * too far, or a time off the grid or too late to finish by closing is
- * refused by name, with the step it belongs to), checks it can deliver, asks
- * the guard when the site names one, and hands the submission to the relay:
+ * refused by name, with the step it belongs to, as are a kind not on the
+ * list, a way the kind or the material does not offer, a missing name,
+ * phone, or email, a malformed email, a number nobody can dial, a field
+ * over its character limit, a required Source answer left out, and a visit
+ * with no street), checks it can deliver, asks the guard when the site
+ * names one, and hands the submission to the relay:
  * the office's email through Resend, carrying everything the customer
  * entered with the requested day and time leading, then the site's other
  * destinations, all at once. With a confirmation turned on, a request the
@@ -27,7 +31,10 @@
  * 400 with a `code` naming the step (`what`, `when`, `who`) when the request
  * is refused, 403 when the guard refused it, 500 when it cannot deliver at
  * all, and 502 when no destination took it, so a request nobody at the
- * business was told about is never answered as sent.
+ * business was told about is never answered as sent. A 502 carries
+ * `renew: true` when every destination refused the request's id, which
+ * tells the form to make a new id before the next try, and a canary is
+ * answered 200 `{ ok, id, to }`.
  *
  * Env (set on the Vercel project): RESEND_API_KEY; SCHEDULE_TO, the office's
  * inbox for requests, or several split by commas, falling back to
@@ -168,7 +175,7 @@ export interface ScheduleFields {
 	day: string;
 	/** The time asked for, `09:00`, 24 hour, on the business's clock. */
 	time: string;
-	/** How long the visit or call takes, in minutes. */
+	/** How long the visit or call takes, in minutes, from the config and never from the form. */
 	minutes: number;
 	/** The business's IANA timezone the day and the time are on. */
 	timeZone: string;
@@ -527,8 +534,12 @@ export interface ScheduleRequestOptions {
 	/** The spam check every request but a canary passes before it is delivered. */
 	guard?: Guard;
 	/**
-	 * The customer's confirmation, the request email, sent only when the
-	 * guard passed the request and a destination took it. Requires `guard`.
+	 * The customer's confirmation, the request email, under the same rule as
+	 * the contact receipt: sent only when the guard passed the request and a
+	 * destination took it, never for a canary, from a `no-reply` address, in
+	 * one try of 3 seconds at most. By default it repeats nothing the
+	 * customer typed; its `copy` adds the greeting by first name and the
+	 * address or the number to call. Requires `guard`.
 	 */
 	confirmation?: ScheduleConfirmationOptions;
 	/** How long one try of the office's email may take. Defaults to 3000. */
@@ -558,6 +569,12 @@ export function scheduleRecipients(): string[] {
  * The handler a site's `api/schedule.ts` exports as `POST`. Throws at once,
  * when the function loads, for a config with a problem
  * (`scheduleConfigProblems`) and for a confirmation with no guard.
+ *
+ * The canary is the contact endpoint's: a body whose `canary` matches
+ * CONTACT_CANARY_TOKEN goes to CONTACT_CANARY_TO alone, skipping the
+ * calendar and the required fields. A site states
+ * `"api/schedule.ts": { "maxDuration": 15 }` in its `vercel.json`, since
+ * 14.5 seconds is the worst case, as for the contact form.
  */
 export function createScheduleRequest(
 	options: ScheduleRequestOptions,

@@ -280,6 +280,16 @@ function CardsSection({
  * feature card at the right. It renders whether open or not, `inert` while
  * closed, so the links ship in the static HTML and leave the tab order until
  * it opens. The header owns the open state; this draws it.
+ *
+ * Every panel opens to the same height, 440px, the feature card's, so moving
+ * along the bar never makes it jump. The sections share one row and wrap to
+ * a second when their least widths outrun it, so none is squeezed past
+ * reading or pushed out of the card. A section's least width is the larger
+ * of its floor (a link column's list 120px, the icon rows 320px, the cards
+ * 240px, the picture 220px) and its longest word, and words in a panel break
+ * only as a last resort. The panel's one current item, the first link in
+ * reading order to the page being read (the picture, a card, a column
+ * heading, and the group's own link included), carries `aria-current="page"`.
  */
 export function NavMegaPanel({ id, group, open, currentPath, onNavigate }: NavMegaPanelProps) {
 	const { feature, allLabel, href } = group;

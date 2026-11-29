@@ -325,7 +325,10 @@ export function buildEnvelope(
  * Reports an error to Sentry from a function or the middleware. Resolves
  * true when Sentry took it and false otherwise (no DSN, a bad DSN, a failed
  * or slow send), and never throws, so a report can never become a second
- * failure. With no DSN it sends nothing.
+ * failure. With no DSN it sends nothing. The report is a Sentry envelope
+ * posted to the ingest the DSN names, carrying the stack's frames, the
+ * runtime as a tag, the release, and the environment, and the send waits
+ * two seconds at most unless `timeoutMs` sets another limit.
  */
 export async function reportServerError(
 	error: unknown,

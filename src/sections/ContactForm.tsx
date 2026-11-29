@@ -176,8 +176,14 @@ export interface ContactFormProps {
 	 * with `services`, `topic` is the chosen services joined by commas. Each
 	 * opt in field adds its own keys only when it is drawn: `firstName` and
 	 * `lastName`; `phone`; `address`, { street, city, state, zip }; `services`,
-	 * an array of the chosen values; `consent`, a boolean. When omitted, the
-	 * form falls back to a mailto handoff via toEmail.
+	 * an array of the chosen values; `consent`, a boolean; `source`, the
+	 * Source Selector's answer; and `turnstile`, the guard's token. Every send
+	 * also carries `submissionID`, one UUID per fill, kept while the words
+	 * sent stay the same and made anew once any field changes, a send goes
+	 * through, or the endpoint says every destination refused it, so a
+	 * resubmit after a timeout reaches the office once
+	 * (`lib/submissionId`). When omitted, the form falls back to a mailto
+	 * handoff via toEmail.
 	 */
 	endpoint?: string;
 	/** Destination inbox for the mailto fallback (required without endpoint). */
@@ -186,7 +192,13 @@ export interface ContactFormProps {
 	topics?: string[];
 	/** Message shown after a successful submit (or after the mail draft opens). */
 	successMessage: string;
-	/** Message shown when the endpoint submission fails. */
+	/**
+	 * Message shown when the endpoint submission fails: no answer, or any failed
+	 * answer not named below (a 502, a 500).
+	 * A 400 shows the endpoint's own words for what to fix in its place,
+	 * since trying again would not help, and a send stopped as a bot's (a
+	 * 403 from the guard, or any 429) shows `blockedMessage`.
+	 */
 	errorMessage?: string;
 	/**
 	 * Called once each time a send fails (the endpoint answered a failure, or
@@ -247,19 +259,33 @@ export interface ContactFormProps {
 	/**
 	 * How the visitor heard about the business: the `SourceSelector`, after
 	 * the services or the topic and before the message, its answer posted as
-	 * `source` (empty when none was chosen). The site's one `Source`, the
-	 * same object its function hands `sourceField` (9.2.0).
+	 * `source` (empty when none was chosen). A required `Source` refuses a
+	 * send with no answer, under `errorText.source`. The site's one `Source`,
+	 * the same object its function hands `sourceField` (9.2.0).
 	 */
 	source?: Source;
 	/**
 	 * The spam check, Cloudflare Turnstile, by the widget's site key (9.2.0).
-	 * The script loads on the form's first focus, the invisible challenge runs
-	 * at submit, and its token is posted as `turnstile`. A check that cannot
-	 * run (the script fails to load, the challenge errors, no token in ten
-	 * seconds) is reported, and the message is sent all the same, with no
-	 * token, so a visitor is never stopped by a check that could not load.
-	 * It runs only when the form posts to an `endpoint`; with the mail
-	 * handoff alone it does nothing.
+	 * The script loads once, on the form's first focus, never with the page;
+	 * the widget renders into a container the form owns, and its type,
+	 * invisible, is set where the widget is made in Cloudflare. The challenge
+	 * runs at submit, waiting for a script still loading, its token is posted
+	 * as `turnstile`, and the widget is reset after every submit, since a
+	 * token is good once. When the thanks replaces the form and a new form
+	 * comes back on "send another", the old widget is removed and a new one
+	 * rendered. A check that cannot run (the script fails to load, the
+	 * challenge errors, the browser cannot run it, no token in ten seconds)
+	 * is reported once through `reportError`, under the `handled` kind, and
+	 * the message is sent all the same with an empty token, which the
+	 * endpoint delivers unchecked, so a visitor is never stopped by a check
+	 * that could not load and sees the ordinary thanks. An error the widget
+	 * raised before the submit (a site key or a domain Cloudflare refuses)
+	 * fails the next submit at once rather than after the ten seconds. A
+	 * widget that failed a submit, for any reason but a browser that cannot
+	 * run the challenge at all, is dropped, so the next focus or submit
+	 * renders a fresh one, and a token that arrives late from a dropped
+	 * widget is ignored. It runs only when the form posts to an `endpoint`;
+	 * with the mail handoff alone it does nothing.
 	 */
 	guard?: { siteKey: string };
 	/**

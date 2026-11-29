@@ -24,7 +24,10 @@ function fill(segment: StackedBarSegment): CSSProperties | undefined {
 	return segment.color ? ({ "--tone-fill": segment.color } as CSSProperties) : undefined;
 }
 
-/** One bar split into the parts of a whole, with a key naming each part and its figure. */
+/**
+ * One bar split into the parts of a whole, with a key naming each part and
+ * its figure. A part of zero is named in the key and not drawn in the bar.
+ */
 export function StackedBar({ segments, showKey = true, className }: StackedBarProps) {
 	const total = segments.reduce((sum, segment) => sum + segment.value, 0) || 1;
 	const figure = (segment: StackedBarSegment) =>

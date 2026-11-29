@@ -324,7 +324,7 @@ export const BasePath: Story = {
 /**
  * The density reaches every section through the root's spacing token: at
  * 1280 pixels a band pads by 4.6vw by default, 3.2vw compact, and 9vw
- * comfortable (README, Density).
+ * comfortable (`Density`, in `src/sections/siteConfig.ts`).
  */
 const sectionPadding = (canvas: ReturnType<typeof within>) => {
 	const band = canvas.getByRole("heading", { name: "Bread" }).closest("section") as HTMLElement;
