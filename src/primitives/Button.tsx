@@ -20,7 +20,11 @@ export interface ButtonProps {
 	href?: string;
 	/** Open href in a new tab with rel="noopener". */
 	newTab?: boolean;
-	/** Renders a real button element (e.g. form submit) when set. */
+	/**
+	 * The type of the real button drawn when there is no `href`: `submit` for a
+	 * form's submit. Defaults to `button`. With an `href` the control is a link
+	 * and this is not read.
+	 */
 	type?: "submit" | "button";
 	/** Called on a click, whether the button is a link or a real button. */
 	onClick?: () => void;

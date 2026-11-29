@@ -6,7 +6,7 @@ import { mergeConfig } from "vite";
  * Storybook for the package, on the repo's own source: every story imports
  * from `src/` by relative path, never from the package name, so it always
  * shows the code in the repo. Built, it is what ui.atelic.me serves. Nothing here or in `stories/` publishes (the
- * package's `files` names `src`, `dist`, and `bin` alone).
+ * package's `files` names `src`, `dist`, `bin`, and the changelog).
  */
 const config: StorybookConfig = {
 	stories: ["../stories/**/*.stories.@(ts|tsx)"],
