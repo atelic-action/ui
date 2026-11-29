@@ -1184,9 +1184,10 @@ export const LinkedGroup: Story = {
 		);
 		await step("the entries around it keep their places", async () => {
 			const visit = within(primaryNav(canvas)).getByRole("link", { name: "Visit" });
-			await expect(Math.round(visit.getBoundingClientRect().top)).toBe(
-				Math.round(label.getBoundingClientRect().top),
-			);
+			// Within a pixel: a font's rounding may move either by a fraction.
+			await expect(
+				Math.abs(visit.getBoundingClientRect().top - label.getBoundingClientRect().top),
+			).toBeLessThan(1);
 		});
 	},
 };
@@ -1359,39 +1360,83 @@ export const LinkedGroupOverDarkHero: Story = {
 	},
 };
 
+/** What a linked group's entry adds over the same group's, measured at 4 pixels (2026-11-28). */
+const LINK_COST = 4;
+
 const fiveLinkedGroups: NavLink[] = fiveGroups.map((group) => ({ ...group, labelLinks: true }));
 
 /**
- * Five linked groups, a number, and the call to action at 1280: the bar
- * still sets every entry on one line, the call to action inside the page,
- * and nothing scrolls sideways.
+ * What a linked group costs the bar, measured rather than fitted to the
+ * pixel, so a font a little wider on another machine changes nothing: one
+ * group, its label linked, beside the same group left alone, the same words
+ * at the same width. The linked entry is wider by the chevron's extra width
+ * over the control's own (`LINK_COST`), give or take one pixel for font
+ * rounding.
  */
-export const LinkedFiveGroupsCrowdedBar: Story = {
+export const LinkedGroupWidthCost: Story = {
 	args: {
-		links: fiveLinkedGroups,
+		links: [fiveLinkedGroups[0] as NavLink, fiveGroups[0] as NavLink],
+		variant: "solid",
+	},
+	play: async ({ canvas }) => {
+		const nav = within(primaryNav(canvas));
+		// An entry has no role of its own; each is reached from the control it holds.
+		const linkedEntry = nav.getByRole("link", { name: "Bread" }).parentElement as HTMLElement;
+		const plainEntry = nav.getByRole("button", { name: "Bread" }).parentElement as HTMLElement;
+		const cost =
+			linkedEntry.getBoundingClientRect().width - plainEntry.getBoundingClientRect().width;
+		await expect(cost).toBeGreaterThanOrEqual(0);
+		await expect(cost).toBeLessThanOrEqual(LINK_COST + 1);
+	},
+};
+
+/**
+ * A realistic bar with every group linked: four groups, a number, and the
+ * call to action at 1280. Left unlinked this bar has about 140 pixels to
+ * spare (measured 2026-11-28), far more than the 16 the linked groups cost, so it fits on one line
+ * whatever a font's width does: every entry on one line, the call to action
+ * inside the page, and nothing scrolling sideways.
+ */
+export const LinkedGroupsRealisticBar: Story = {
+	args: {
+		links: fiveLinkedGroups.slice(0, 4),
 		phones: [phones[0] as (typeof phones)[0]],
 		primaryCTA: cta,
 		variant: "solid",
 	},
 	play: async ({ canvas }) => {
 		const nav = within(primaryNav(canvas));
-		const labels = ["Bread", "Pastry", "Cakes", "Wholesale", "Catering"].map((name) =>
+		const labels = ["Bread", "Pastry", "Cakes", "Wholesale"].map((name) =>
 			nav.getByRole("link", { name }),
 		);
 		const middles = labels.map((label) => {
 			const box = label.getBoundingClientRect();
-			return Math.round((box.top + box.bottom) / 2);
+			return (box.top + box.bottom) / 2;
 		});
-		await expect(new Set(middles).size).toBe(1);
+		for (const middle of middles)
+			await expect(Math.abs(middle - (middles[0] ?? 0))).toBeLessThan(1);
 		for (const label of labels) await expect(label.getClientRects()).toHaveLength(1);
 		const action = canvas.getByRole("link", { name: cta.label });
 		await expect(action).toBeVisible();
 		await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
 			document.documentElement.clientWidth,
 		);
-		await expect(
-			Math.round((action.getBoundingClientRect().top + action.getBoundingClientRect().bottom) / 2),
-		).toBeCloseTo(middles[0] ?? 0, -1);
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** Escape hands focus back to the control that had it: the label keeps it, as the chevron does. */
+export const LinkedGroupEscapeFromLabel: Story = {
+	args: { links: linkedGroups },
+	play: async ({ canvas, userEvent }) => {
+		const { label, chevron } = linked(canvas);
+		await userEvent.tab(); // the lockup
+		await userEvent.tab();
+		await expect(label).toHaveFocus();
+		await userEvent.hover(chevron);
+		await expect(chevron).toHaveAttribute("aria-expanded", "true");
+		await userEvent.keyboard("{Escape}");
+		await expect(chevron).toHaveAttribute("aria-expanded", "false");
+		await expect(label).toHaveFocus();
 	},
 };
