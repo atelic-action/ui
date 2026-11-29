@@ -1433,6 +1433,27 @@ The stories live in `stories/`, outside `src/`, one file per component in a fold
 
 What each release changed for a site, newest first, is in [CHANGELOG.md](CHANGELOG.md); the current contract is on the components.
 
+## Working Beside a Site
+
+Vite never reloads a package under `node_modules`, copied or linked. After each batch of package edits, or a package update under a running server, stop the site's dev server, delete its `node_modules/.vite`, and start it with `bun run dev --force`. Until then the page keeps its first version, or fails with "does not provide an export named". The site's own `src/` still reloads. Check the served file with `curl` before trusting a picture.
+
+Use `http://localhost:<port>`, never `127.0.0.1`. Vite can listen on IPv6 alone, and then `127.0.0.1` answers nothing. Run `lsof -nP -iTCP:<port> -sTCP:LISTEN` before restarting a server that looks down.
+
+## Proving an Unpublished Version
+
+Prove a release on a site by copying it in, never by a link:
+
+1. **Let the writer finish.** Copy a worktree only after everyone writing to it has committed and stopped, and tell anyone reviewing beside the proof not to commit into it. Before and after the copy, check that `git status --porcelain` is empty and HEAD is the commit being proven. A half written file can pass every gate and change only the layout.
+2. **Install the site from its lockfile first,** while its `package.json` still names a published version. A frozen install fails once it names one npm does not have.
+3. **Build the package** (`bun run build`), so `dist/` is current.
+4. **Copy it in.** Move the site's `node_modules/@atelic-action/ui` aside whole, make a new folder in its place, and copy in the worktree's `src`, `dist`, `bin`, and `package.json` with `cp -R`. Add any new dependency of the release with `bun add --no-save`.
+5. **Run the site's gates,** browser tests included, and compare captures at 1280 and 390.
+6. **Restore.** Delete the copy, move the original back, and run a frozen install. Raise the site's range only after the version is on npm.
+
+A symlinked `src` fails for reasons of its own. Vite follows the link to files outside `node_modules/@atelic-action/ui`, so the site may not compile their JSX, and the browser tests can fail with "React is not defined" while the build passes. `bun add` with a `file:` folder also makes a link, and it brings a second React, so unit tests fail on hooks. Repeat any failure seen under a link with a copy before believing it. Never delete anything through a link, since that deletes the worktree's own files.
+
+Bun caches a packed tarball by its name and version. Give each repack a new file name, install it with `--no-cache`, and find a string only the new build has in the installed copy before trusting a result. Before moving from a tarball to the same version on npm, delete the site's `node_modules/@atelic-action/ui`, or the tarball's files stay. A version published in the last few minutes may resolve only with `--no-cache`.
+
 ## Releasing
 
 1. Bump `version` in `package.json`, add the release's entry to [CHANGELOG.md](CHANGELOG.md) under its version, and merge both to `main`: patch for a fix, minor for a new component or prop, major for a breaking prop or class rename.
