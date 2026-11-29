@@ -117,6 +117,11 @@ export function dockPlacement({
  * in the HTML while closed, `inert`. Escape and a click outside close it.
  * On a phone the launcher is its icon alone and the panel is a sheet across
  * the bottom of the screen.
+ *
+ * It sits at the same inset from the right and the bottom, lifts over the
+ * phone's sticky bar while that bar shows (`lift`), and rides up above the
+ * footer as the footer scrolls into view (`avoid`). `SiteShell` mounts it
+ * from `site.contactDock`.
  */
 export function ContactDock({
 	label,

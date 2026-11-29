@@ -34,7 +34,8 @@ const labels = {
 /**
  * One finding: an icon in its tone beside the title, and the explainer
  * under it. Plain, it sits in a list of findings; boxed, it is a callout
- * for something a reader must not miss.
+ * for something a reader must not miss. Not `CalloutPanel`, which pulls the
+ * business's headline claims onto the primary field.
  */
 export function Callout({
 	tone = "warn",

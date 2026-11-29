@@ -104,7 +104,8 @@ export interface StepFormProps {
  * from 900px and, below that, two short lines in a bar pinned to the foot of
  * the screen that open the whole summary as a sheet, a modal dialog; and the
  * business's phone, a call button in that bar and the number in its place
- * before anything is chosen. Moving to a step puts focus on its heading and
+ * before anything is chosen. The bar holds the step's button too, and from
+ * the second step on a back arrow. Moving to a step puts focus on its heading and
  * the form's top in view. The step's button and Enter in any field both call
  * `onNext`, so the form checks the step before it moves on.
  */

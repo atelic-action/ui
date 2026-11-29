@@ -140,7 +140,8 @@ export interface FAQListProps extends FAQRowLabels {
 /**
  * A list of questions that fold open, with no numbers: each row the
  * question, a link button that copies the question's address, and the
- * chevron. The answers stay in the page while closed. Arriving at, or
+ * chevron. The answers stay in the page while closed, `inert`, so their
+ * links leave the tab order. Arriving at, or
  * following a link to, `#<id>` opens that question and scrolls it into view.
  * The rows are `FAQBrowser`'s own, so the help page and a short list of
  * questions on any page read alike.

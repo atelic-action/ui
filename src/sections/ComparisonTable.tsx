@@ -79,6 +79,13 @@ function Cell({ state, highlight }: { state: ComparisonState; highlight: boolean
 	);
 }
 
+/**
+ * A graded before and after, row by row: each row's label, then the before
+ * and the after side by side, the after marked where its grade moved. On a
+ * phone it keeps its two columns and scrolls sideways inside its own box
+ * rather than reflowing (Component Rules 6). A row's label can link to what
+ * explains it (`stageHref`).
+ */
 export function ComparisonTable({
 	rows,
 	columns,

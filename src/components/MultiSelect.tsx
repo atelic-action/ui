@@ -67,7 +67,8 @@ const defaultCount = (count: number) => `${count} chosen`;
  * `.atelic-ui` root and its rules reach it. The chosen values are submitted
  * as hidden inputs beside the button, which stay in the form while the list
  * is closed, and a form's reset puts back `defaultValue`. The button lists
- * the chosen labels, up to `listed`, then counts them.
+ * the chosen labels, up to `listed`, then counts them. Its styles are in
+ * `components.css`, so an app that loads that sheet draws it too.
  */
 export function MultiSelect({
 	label,

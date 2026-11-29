@@ -85,6 +85,13 @@ export function marketingBasePath(
 	return basePath;
 }
 
+/**
+ * A marketing site's whole Vite configuration, as one call (the module's
+ * opening comment shows the call). With `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`,
+ * and `SENTRY_PROJECT` set and a commit known, it uploads hidden source maps
+ * filed under the commit (`sentryUpload`); without them the build makes no
+ * source maps.
+ */
 export function marketingConfig({
 	site,
 	pages = [],
