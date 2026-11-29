@@ -310,7 +310,8 @@ export type FooterIcon =
 
 /**
  * A social link; the footer's Social column prints it with its icon in front
- * of its words, and `SiteShell` opens every one in a new tab.
+ * of its words, and `SiteShell` marks every one external, so a web link opens in a new tab
+ * and a `mailto:` or `tel:` link opens in place.
  */
 export interface SocialLink {
 	/** The link's words, e.g. "GitHub". */

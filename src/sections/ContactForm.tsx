@@ -193,7 +193,8 @@ export interface ContactFormProps {
 	/** Message shown after a successful submit (or after the mail draft opens). */
 	successMessage: string;
 	/**
-	 * Message shown when the endpoint submission fails (a 502, or no answer).
+	 * Message shown when the endpoint submission fails: no answer, or any failed
+	 * answer not named below (a 502, a 500).
 	 * A 400 shows the endpoint's own words for what to fix in its place,
 	 * since trying again would not help, and a send stopped as a bot's (a
 	 * 403 from the guard, or any 429) shows `blockedMessage`.
