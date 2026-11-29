@@ -2,6 +2,20 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.3.0
+
+A Review Card Can Show Every Quote Whole, and the README Points at the Code.
+
+### New
+
+1. `ReviewCarousel` takes `quoteLines={false}`, which sets no cap on a quote: every quote shows whole and nothing in the card scrolls, so a page with one long review shows all of it at any text size, the card as tall as its longest quote. Any number still caps the quote as before, 6 when left out.
+
+### For a Reader of the Package
+
+1. The README's Component Index gives each export its names, its entry, one sentence on what it is for, and its docs page. Every prop, default, and behavior it used to restate is on the component's own doc comments and its page in the Storybook.
+2. The release notes that sat in the README as Moving to sections are this file, which holds every release from 8.0.0 on and what the README dated before it.
+3. Nothing else changes for a site.
+
 ## 10.2.0
 
 A Nav Group's Label Can Link to Its Own Page.
