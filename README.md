@@ -1562,7 +1562,7 @@ What each release changed for a site, newest first, is in [CHANGELOG.md](CHANGEL
 
 ## Releasing
 
-1. Bump `version` in `package.json` and merge it to `main`: patch for a fix, minor for a new component or prop, major for a breaking prop or class rename.
+1. Bump `version` in `package.json`, add the release's entry to [CHANGELOG.md](CHANGELOG.md) under its version, and merge both to `main`: patch for a fix, minor for a new component or prop, major for a breaking prop or class rename.
 2. Tag the merged commit `vX.Y.Z` with the same version and push the tag:
 
    ```bash
