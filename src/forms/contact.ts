@@ -503,7 +503,8 @@ export const GUARD_REFUSAL =
  * when no destination took it, with `renew: true` in the body when every
  * destination refused the submission's id, which tells the form to make a
  * new id before the next try. A canary is answered 200 `{ ok, id, to }`,
- * naming the inbox it went to. The honeypot's quiet success is the answer a
+ * where `to` names the inbox a real inquiry reaches (CONTACT_TO), not the
+ * canary's own, so a canary can assert the configuration. The honeypot's quiet success is the answer a
  * real send with the same token would usually get (`receipt` true only when
  * the endpoint has a receipt turned on and the body carried a token, false
  * otherwise), so a bot learns nothing from it. A form that sends a token to

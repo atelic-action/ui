@@ -15,9 +15,9 @@
  * are already waiting for, so the reports are sent before `relay` resolves.
  * Nothing is stored, and no delivery is tried after `relay` resolves. On
  * the defaults (a try's 3 seconds, the 1 second wait, a second try's 3) the
- * longest a visitor waits on the relay is 7 seconds, and the deadline holds
- * it to 8 whatever the limits add up to, so a lengthened setting cannot
- * outlast the platform.
+ * longest a visitor waits on the relay is 7 seconds, and the deadline (`deadlineMs`,
+ * 8 seconds unless the caller sets another) holds it there whatever the
+ * limits add up to, so a lengthened try cannot outlast the platform.
  *
  * A report is tagged with the caller's tags (the endpoints' `route`), the
  * `destination`, and the `reason` (`refused`, `down`, or `unconfirmed` for a
@@ -117,8 +117,8 @@ export interface Destination<Fields = Record<string, unknown>> {
 	 * Whether the relay tries this destination once more when it is down.
 	 * Defaults to true (10.1.0). False gives it one try, with no wait after
 	 * it, while the other destinations still get their second. Set it to
-	 * false when the client `send` calls already retries, since the relay's second try would multiply the client's own.
-	 * It changes no other destination, and `send` must still be safe to call
+	 * false when the client `send` calls already retries on its own, since
+	 * the relay's second try would multiply the client's. It changes no other destination, and `send` must still be safe to call
 	 * twice.
 	 */
 	retry?: boolean;

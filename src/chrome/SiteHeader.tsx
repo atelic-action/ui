@@ -127,10 +127,11 @@ function phoneName(phone: HeaderPhone): string {
  *
  * The bar's entries show from 900px, below which the burger stands in; a bar
  * holding a group or a number keeps the burger up to 1180px, since it needs
- * the room. On the solid bar the current entry, a flat link on the page being
- * read or a group holding it, reads `--primary-ink`; over a hero the
- * transparent bar keeps it in `--on-dark` with its siblings and marks it with
- * an underline, so it reads on a dark photograph whatever the theme's primary.
+ * the room. The current entry, a flat link on the page being read or a group
+ * holding it, is underlined on every bar. On the solid bar it also reads
+ * `--primary-ink`, or `--primary-bright` on the dark bar; over a hero the
+ * transparent bar keeps it in `--on-dark` with its siblings, so it reads on a
+ * dark photograph whatever the theme's primary.
  *
  * A group with `labelLinks` follows the disclosure navigation pattern with
  * top level links: its label is a link to the group's own page, marked

@@ -286,8 +286,8 @@ function CardsSection({
  * a second when their least widths outrun it, so none is squeezed past
  * reading or pushed out of the card. A section's least width is the larger
  * of its floor (a link column's list 120px, the icon rows 320px, the cards
- * 240px, the picture 220px) and its longest word, and words in a panel break
- * only as a last resort. The panel's one current item, the first link in
+ * 240px) and its longest word; the picture keeps its 220px floor alone.
+ * Words in a panel break only as a last resort. The panel's one current item, the first link in
  * reading order to the page being read (the picture, a card, a column
  * heading, and the group's own link included), carries `aria-current="page"`.
  */
