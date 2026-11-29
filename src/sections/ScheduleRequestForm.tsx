@@ -297,6 +297,17 @@ function sendLead() {
 	trackEvent("generate_lead", { form_name: "schedule" });
 }
 
+/**
+ * The step each of the endpoint's refusal codes belongs to. A Map, so a code
+ * such as "constructor" finds nothing where a plain object would hand back
+ * an inherited member.
+ */
+const STEP_OF_CODE = new Map<string, number>([
+	["what", 0],
+	["when", 1],
+	["who", 2],
+]);
+
 const ORDER: ScheduleRequestField[] = [
 	"kind",
 	"mode",
@@ -339,8 +350,8 @@ type Errors = Partial<Record<ScheduleRequestField, true>>;
  * received says it is a request and not a booked appointment, reads it
  * back, says the office confirms within the promise, gives the phone, and
  * says a copy is on its way only when the endpoint sent one. Every send
- * carries `submissionID`, kept across a resubmit of the same words, as
- * `ContactForm` does.
+ * carries `submissionID`, kept across a resubmit of the same words, under
+ * the same terms as `ContactForm`'s.
  */
 export function ScheduleRequestForm({
 	config,
@@ -575,11 +586,11 @@ export function ScheduleRequestForm({
 					response.status === 400 &&
 					typeof answer?.error === "string" &&
 					answer.error &&
-					{ what: 0, when: 1, who: 2 }[String(answer.code)] !== undefined
+					STEP_OF_CODE.has(String(answer.code))
 				) {
 					// The endpoint held the request to the calendar and said why: the
 					// visitor goes back to the step it belongs to.
-					const back = { what: 0, when: 1, who: 2 }[String(answer.code)];
+					const back = STEP_OF_CODE.get(String(answer.code));
 					if (back !== undefined && back !== step) setStep(back);
 					setNotice(answer.error);
 				} else {

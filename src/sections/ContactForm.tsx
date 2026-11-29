@@ -178,7 +178,8 @@ export interface ContactFormProps {
 	 * `lastName`; `phone`; `address`, { street, city, state, zip }; `services`,
 	 * an array of the chosen values; `consent`, a boolean; `source`, the
 	 * Source Selector's answer; and `turnstile`, the guard's token. Every send
-	 * also carries `submissionID`, one UUID per fill, kept while the words
+	 * also carries `submissionID` (left out only where the browser has no
+	 * `crypto.randomUUID`, as on plain http), one UUID per fill, kept while the words
 	 * sent stay the same and made anew once any field changes, a send goes
 	 * through, or the endpoint says every destination refused it, so a
 	 * resubmit after a timeout reaches the office once
