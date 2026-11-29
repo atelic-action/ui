@@ -106,9 +106,29 @@ export interface SiteMenuProps {
  * as it is followed, and the chevron beside it, named by
  * `groupToggleLabel`, opens and closes the accordion.
  *
- * Two sheets share every behavior and differ in look alone (`surface`): the
- * dark one, and the light one with the lockup across the top and the call to
- * action and the numbers in a foot.
+ * A group draws the desktop panel's data: each section's heading, a link's
+ * children indented under it with the same elbow, the badges kept, icon rows
+ * and cards as plain links of their labels and titles, and a picture as a
+ * plain link of its caption. On the dark sheet a plain entry wears a number,
+ * and the numbers count plain entries alone, so a group between them leaves
+ * no gap.
+ *
+ * Two sheets share every behavior and differ in look alone (`surface`).
+ * `dark`: the dark surface, large light entries with their numbers, the call
+ * to action mid sheet, and the contact block at the foot. `light`: the
+ * page's ground and ink, a top row with the header's lockup drawn for the
+ * light ground and a round outlined close button, where focus starts; the
+ * entries as rows under hairlines (`--menu-rule`, default `--hairline`), a
+ * group's label bold with a chevron at the right, turning the primary's
+ * words while it is open, its sections' headings small quiet capitals; and
+ * a foot on `--surface-alt` under a hairline, pushed to the bottom of the
+ * screen while the list is short, holding the call to action across its
+ * width (with the arrow when `arrow` is set) and an outlined card per number,
+ * the number's words in small capitals over it, the whole card a `tel:`
+ * link. The light sheet sets no numbers on its entries. Its top row is the
+ * bar's height and is inset as the bar's content is (`--header-max`,
+ * `--header-gutter`), so opening it moves neither the lockup nor the close
+ * button under the reader's thumb.
  */
 export function SiteMenu({
 	open,

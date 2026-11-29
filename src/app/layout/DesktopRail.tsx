@@ -64,7 +64,8 @@ function RailLink({
  * The desktop navigation rail (lg and up): brand, the sections, the active
  * section's sub pages nested beneath it, and the user block at the foot.
  * Collapsed, it is icons with tooltips and the sub pages fold away; the
- * section landing page carries them as cards, so nothing is lost.
+ * section landing page carries them as cards, so nothing is lost. A
+ * collapsed link is named by its label.
  */
 export function DesktopRail({ pathname, collapsed, onToggle, user, onLogout }: DesktopRailProps) {
 	const appConfig = useAppConfig();

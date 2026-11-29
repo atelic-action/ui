@@ -51,7 +51,7 @@ export interface DataTableProps {
 	rows: DataTableRow[];
 	/** The sort the table opens in. */
 	defaultSort?: { column: number; direction: SortDirection };
-	/** The label on the phone's sort control. */
+	/** The label on the phone's sort control. Defaults to "Sort by". */
 	sortLabel?: string;
 	/** Every other row on a tinted ground, so a wide table reads across. On by default. */
 	striped?: boolean;
@@ -94,6 +94,12 @@ function compare(a: number | string, b: number | string): number {
  * phone, where each row stacks and every fact wears its column's label so
  * nothing scrolls sideways. It renders sorted by `defaultSort` on the server
  * and sorts in place once the page is live.
+ *
+ * A formatted number in a string (`"$12,047"`, `"0.24%"`) sorts as a number.
+ * A column's hint sits after its label, or before it when the column is
+ * right aligned; on a phone the heading row is hidden, so the hint is too.
+ * An empty cell's rule is the `.data-table-empty` class, which a document may
+ * wear for its own neutral mark, so every empty cell reads the same.
  */
 export function DataTable({
 	columns,

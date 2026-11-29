@@ -16,7 +16,7 @@ export interface ChecklistProps {
 	className?: string;
 }
 
-/** A short list of checks, each passed or failed, in two columns when there is room. */
+/** A short list of checks, each passed or failed, in two columns when there is room and one on a phone. */
 export function Checklist({
 	items,
 	passLabel = "Passes",

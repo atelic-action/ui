@@ -53,10 +53,23 @@ export interface NavItem {
 
 /**
  * How much room the sections leave above and below themselves, set on the
- * `.atelic-ui` root as `data-density`. `default` is the trades site rhythm
- * (`--section-space` runs 36 to 64px), `comfortable` the roomier one sites
- * had before 8.0.0, approximately (56 to 120px), and `compact` tighter still (24 to
- * 44px). README.md, Density, holds the companion values.
+ * `.atelic-ui` root as `data-density` (base.css). Each setting sets three
+ * tokens. `default`, the trades site rhythm, sets `--section-space` to
+ * `clamp(36px, 4.6vw, 64px)`, `--block-gap` to 28px, and `--card-min` to 0.
+ * `comfortable`, the roomier spacing sites had before 8.0.0, close to it
+ * though not to the pixel, sets `clamp(56px, 9vw, 120px)`, 44px, and 240px.
+ * `compact`, tighter still, sets `clamp(24px, 3.2vw, 44px)`, 20px, and 0.
+ *
+ * `.section` pads with `--section-space`, and the steps derived from it keep
+ * their old proportion to it: `.section-md` 0.7, `.section-sm` 0.6,
+ * `tight-top` and `tight-bottom` a third, `PricingBand` 0.84, `PageHero` and
+ * the not found opener 0.72 on top and 0.5 below, and the `FeatureDetail`
+ * rows 0.6. `--block-gap` is the space between a section's heading and the
+ * grid under it (`FeatureGrid`, `ProfileCards`, `LinkColumns`,
+ * `CalloutPanel`, and `Gallery` at 0.77 of it), and `--card-min` the least a
+ * `FeatureGrid` card stands. A site that wants its own value sets the
+ * property on `.atelic-ui` in its own sheet, outside the layer.
+ * `ArtifactShell` pins `comfortable`, and the app shell reads none of these.
  */
 export type Density = "default" | "comfortable" | "compact";
 
@@ -265,12 +278,15 @@ export interface SiteConfig {
 	/** Copyright attribution line suffix, e.g. "Dr. Alex Rivers, PT, DPT". */
 	attribution?: string;
 	/**
-	 * What the footer needs beyond the fields above. The default footer is a
-	 * brand column (the logo, the rating linked to the Google profile,
-	 * `address` linked to `mapLinkURL`, `phone`, `email`), the `hours` as a
-	 * column of their own, and four link columns: Company from `nav`,
-	 * Resources from `footerLinks`, Social from `socialLinks`, and Legal from
-	 * `legalLinks`.
+	 * What the footer needs beyond the fields above. `SiteShell` fills the
+	 * default footer from the config, so a site names nothing twice: a brand
+	 * column (the logo, `footer.rating` linked to the Google profile,
+	 * `address` linked to `mapLinkURL`, `phone`, `email`), the `hours` (each
+	 * row's `labelShort` and its range on `clock`, inside the brand column by
+	 * default), four link columns (Company from the `nav` entries themselves,
+	 * never a group's links, Resources from `footerLinks`, Social from
+	 * `socialLinks`, and Legal from `legalLinks`), and the closing bar, whose
+	 * right side is the practice's credit or `footer.note` in its place.
 	 */
 	footer?: {
 		/** The Google rating as printed, e.g. "4.8 on Google". */
@@ -285,7 +301,10 @@ export interface SiteConfig {
 		 * rating's words, e.g. "4.8 on Google, opens the Google profile".
 		 */
 		ratingLabel?: string;
-		/** The link columns, named outright, in place of the four the config derives. */
+		/**
+		 * The link columns, named outright, in place of the four the config
+		 * derives, for a footer that genuinely needs other columns.
+		 */
 		columns?: FooterColumn[];
 		/** The site's own words for the closing bar's right side, in place of the practice's credit. */
 		note?: string;

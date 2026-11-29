@@ -26,7 +26,9 @@ interface UserMenuProps {
 /**
  * The signed in user's block at the foot of the desktop rail: avatar and name
  * opening a small menu with Profile and Log out. Collapsed, it is the avatar
- * alone with the name in a tooltip.
+ * alone with the name in a tooltip. The trigger is named by what it shows:
+ * the name expanded, and collapsed the initials with the name visually
+ * hidden beside them.
  */
 export function UserMenu({ user, onLogout, collapsed = false }: UserMenuProps) {
 	const profileHref = useAppConfig().profileHref ?? "/profile";

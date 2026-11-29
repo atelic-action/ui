@@ -133,6 +133,11 @@ const FormLabel = React.forwardRef<
 });
 FormLabel.displayName = "FormLabel";
 
+/**
+ * The field's control. It is described only by the description and the
+ * message on the page right now, so a screen reader is never pointed at a
+ * part that did not render.
+ */
 const FormControl = React.forwardRef<
 	React.ElementRef<typeof Slot>,
 	React.ComponentPropsWithoutRef<typeof Slot>

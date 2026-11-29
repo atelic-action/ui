@@ -38,6 +38,7 @@ function pageWindow(page: number, totalPages: number): PageItem[] {
 /**
  * Numbered pagination control. Renders nothing for a single page. Purely
  * presentational: the caller owns the page state and slices its own data.
+ * Previous and Next show their words, and each is disabled at its end.
  */
 export function Pagination({ page, totalPages, onPageChange, className }: PaginationProps) {
 	if (totalPages <= 1) return null;

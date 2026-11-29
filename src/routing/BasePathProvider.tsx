@@ -4,10 +4,13 @@ import { joinBase, normalizeBasePath } from "./basePath";
 /**
  * The base path every link the package renders carries. The package imports
  * no router and reads no build setting, so a site says its base once, here,
- * and `Button`, `Chip`, and every section that builds a link or an image
- * source read it through `useBasePath`. `SiteShell` mounts the provider from
- * its `basePath` prop, so a site that renders its pages inside the shell
- * never mounts it by hand.
+ * and `Button`, `Chip`, `ImageFrame`, and every section that builds a link or
+ * an image source read it through `useBasePath` and `useWithBase`. A root
+ * absolute path gets the prefix; an external URL, a protocol link, a
+ * fragment, and a path that already carries the base pass through.
+ * `SiteShell` mounts the provider from its `basePath` prop, which defaults to
+ * `site.basePath`, so a site that renders its pages inside the shell never
+ * mounts it by hand.
  *
  * With no provider above it the base is "", the root, and every path renders
  * as given.

@@ -30,6 +30,7 @@ interface CountryDropdownProps {
 	value?: string;
 	onChange?: (value: string) => void;
 	disabled?: boolean;
+	/** The trigger's words while no country is chosen. Defaults to "Select country". */
 	placeholder?: string;
 	className?: string;
 	/** The open list's accessible name, on the popover and its search. Defaults to "Countries". */
@@ -160,4 +161,10 @@ const CountryDropdownComponent = (
 };
 
 CountryDropdownComponent.displayName = "CountryDropdown";
+/**
+ * A searchable dropdown of the countries, each shown by its name alone from
+ * the bundled `country-data-list`, so nothing is fetched. The popover is
+ * named by `ariaLabel`, and its search sits above the list, never inside the
+ * listbox, which holds only its options. "Not specified" clears the choice.
+ */
 export const CountryDropdown = forwardRef(CountryDropdownComponent);

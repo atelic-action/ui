@@ -29,7 +29,9 @@ export interface ThresholdScaleProps {
 
 /**
  * A scale with zones and one line a reading: where a number sits against
- * the lines that decide good, slow, and poor.
+ * the lines that decide good, slow, and poor. Each track is named by its
+ * reading, its figure, and the zone it falls in ("Home page: 4.1 s, Poor"),
+ * and a reading on a line belongs to the zone the line closes.
  */
 export function ThresholdScale({ max, zones, ticks, readings, className }: ThresholdScaleProps) {
 	let from = 0;

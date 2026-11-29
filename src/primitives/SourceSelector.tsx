@@ -46,7 +46,11 @@ export interface SourceSelectorProps {
  * an empty first row before them. Controlled, so it sits on any form; a
  * native select, so a phone shows its own picker. An answer whose option
  * asks for a detail draws a short text field under the select while it is
- * chosen, on a form that hands it `onDetailChange` (9.5.0).
+ * chosen, on a form that hands it `onDetailChange` (9.5.0). It wears
+ * `.field`, whose rules (the control, the select's chevron, the error) live
+ * in `fields.css`, the one sheet `sections.css`, `primitives.css`, and
+ * `components.css` all import, so it draws the same select whichever of
+ * them a page loads.
  */
 export function SourceSelector({
 	source,

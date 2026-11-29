@@ -45,9 +45,11 @@ export interface ReportCardProps {
 	label?: string;
 	/** What each letter means, in a few words each, right of the title. */
 	legend?: Array<{ grade: WriteupGrade; label: string }>;
-	/** Where the legend sits: beside the title, or under the card so nothing sits between a heading and the rows. */
+	/** Where the legend sits: beside the title, or under the card so nothing sits between a heading and the rows. Defaults to "head". */
 	legendAt?: "head" | "foot";
+	/** The rows in their labeled groups; a group with no rows is left out. */
 	groups: ReportCardGroup[];
+	/** The words a screen reader hears around the letters; each one left out keeps its default in `reportCardLabels`. */
 	labels?: Partial<ReportCardLabels>;
 	className?: string;
 }

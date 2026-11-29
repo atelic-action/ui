@@ -8,14 +8,20 @@
  * submission. `unanswered`: the check could not answer (no token, no
  * secret, no answer in time, its own fault), and the endpoint lets the
  * submission through and reports it, because a lead lost to a check that
- * could not answer costs more than a stray piece of spam.
+ * could not answer costs more than a stray piece of spam. An unanswered
+ * submission is delivered marked `checked: false`, gets no receipt, carries
+ * the office's unchecked line, and is reported after the answer, tagged
+ * `guard` with the guard's name and `reason: "guard-unanswered"`; an unset
+ * secret is reported on production alone.
  *
  * A missing token is unanswered and `quiet`: the endpoint does not report
  * a token key that arrived empty, since a real visitor whose browser could
  * not run the check was already reported by the form, and a bot that sends
  * it empty would otherwise file one report for every submission. A body
- * with no token key at all is reported on production alone, since the form
- * may be running no check. Either way the submission is delivered
+ * with no token key at all is reported on production alone
+ * (`reason: "guard-no-token-key"`), since the form may be running no check
+ * (a guard set in the function and not on the form) or the post was made
+ * directly. Either way the submission is delivered
  * unchecked, with no receipt.
  *
  * Built with the gate (`@atelic-action/ui/forms/guard`): plain TypeScript,
@@ -171,11 +177,39 @@ async function verdictOf(response: Response): Promise<GuardVerdict> {
 
 /**
  * The guard over Cloudflare Turnstile: one POST to siteverify carrying the
- * secret, the token, the visitor's address when the platform gave one, and
- * the request's id as the idempotency key. One try, cut off at
- * `timeoutMs`. An empty token is unanswered without a call, since a form
- * that could not load the challenge sends none and its visitor is still a
- * lead.
+ * secret, the token, the visitor's address from `x-forwarded-for` when the
+ * platform gave one, and the request's own id (`requestID`) as the
+ * idempotency key (the submission's id until 9.7.0, which a resubmit now
+ * keeps, so a fresh token is never checked under an earlier token's key).
+ * One try, cut off at `timeoutMs`. An empty token is unanswered without a
+ * call, since a form that could not load the challenge sends none and its
+ * visitor is still a lead. Only a token Cloudflare itself calls bad
+ * (`REFUSING_CODES`) fails; everything else (`bad-request`, which Cloudflare
+ * answers when the endpoint's own request is malformed, `internal-error`, a
+ * thrown fetch, the time limit, an answer that is not 2xx or not JSON) is
+ * unanswered.
+ *
+ * A local run uses Cloudflare's documented test keys, never the live ones,
+ * and no deployed environment ever carries them. Site keys:
+ * `1x00000000000000000000BB` is invisible and always passes,
+ * `2x00000000000000000000BB` invisible and always fails. Secrets:
+ * `1x0000000000000000000000000000000AA` always passes,
+ * `2x0000000000000000000000000000000AA` always fails. The always passes
+ * secret passes every token, real or made up (siteverify answers
+ * `success: true` with `metadata.result_with_testing_key`, read from its own
+ * answer on 2026-11-25), so an endpoint running on it has no check at all:
+ * on a preview deploy, whose address is public, anyone could pass it and,
+ * with a receipt on, have mail sent to any address. A site's Preview
+ * environment therefore gets no Turnstile keys, and a site turns the guard,
+ * the receipt, and the form's `guard` on together, only when a key is set:
+ * a function naming `turnstileGuard()` with no secret delivers every
+ * submission unchecked, `createContact` throws for a receipt with no guard,
+ * and a form handed a `guard` whose site key is undefined runs a check
+ * that cannot run, reported on every send. The marketing template's
+ * `api/contact.ts` and contact page are the wiring to copy. The guard is
+ * proven on a production deploy with the real secret, where a made up token
+ * is refused with a 403. Cloudflare
+ * lists the test keys on its Turnstile testing page.
  */
 export function turnstileGuard(options: TurnstileOptions = {}): Guard {
 	const timeoutMs = options.timeoutMs ?? DEFAULT_GUARD_TIMEOUT_MS;

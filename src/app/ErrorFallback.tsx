@@ -13,7 +13,9 @@ export interface ErrorFallbackProps {
 
 /**
  * Fallback UI displayed when an error boundary catches an error.
- * Provides user feedback and a way to recover.
+ * Provides user feedback and a way to recover. The details box takes focus,
+ * so a keyboard can scroll it, and it narrows below a long line on a phone
+ * rather than widening the page.
  */
 export function ErrorFallback({ error, resetError, showDetails = false }: ErrorFallbackProps) {
 	const errorMessage = error instanceof Error ? error.message : "Unknown error";

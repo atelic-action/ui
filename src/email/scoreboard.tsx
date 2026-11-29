@@ -332,7 +332,7 @@ type RecordBadgeProps = { text: string; tone?: RecordBadgeTone };
  * The pill on a record's title line. Faint is the stage word as it always
  * was, dim text in a hairline box; ink and accent are the Company Cards
  * pills (2026-09-29), bold, drawn in their own color on a heavier border:
- * the next touch in ink, New in the accent's ink.
+ * the next touch in ink, New in the accent's ink. The heavier border is 1.5px.
  */
 function RecordBadge({ text, tone = "faint" }: RecordBadgeProps) {
 	const { palette, fonts } = useEmailTheme();
@@ -389,6 +389,10 @@ export type RecordTimelineStripProps = {
  * thirty: Gmail clips a message past about 100 KB and a stage list carries
  * dozens of records. Nothing is positioned, so it survives every mail client
  * (Company Cards IA, 2026-09-29).
+ *
+ * A send is an 8px ink square and an open a 5px accent dot. Today's edge is a
+ * 1.5px ink tick, and an axis row beneath names how far back the strip
+ * reaches on the left (`30d` for thirty days) and `today` on the right.
  */
 export function RecordTimelineStrip({ timeline, label }: RecordTimelineStripProps) {
 	const { palette, fonts } = useEmailTheme();
@@ -484,6 +488,13 @@ export type RecordStackProps = { records: RecordStackItem[] };
  * squashing on a phone. A fixed column table is for numbers alone; names go
  * here. The pills, the timeline and the aside are the Company Cards IA
  * (2026-09-29); a record without them renders as it always did.
+ *
+ * The title is 15px and bold, linked when the record has a `url`. The pills
+ * sit in their own right aligned cell that never breaks, so the title keeps
+ * wrapping beside them and they stay on its first line. A callout sets its
+ * eyebrow in the accent's ink over its text at 13px, with a 2px accent rule
+ * down its left edge. A hairline parts the records, and none follows the
+ * last. `recordStackText` is the plain text twin.
  */
 export function RecordStack({ records }: RecordStackProps) {
 	const { palette, fonts } = useEmailTheme();
@@ -674,7 +685,9 @@ export type RecordsProps = { columns: RecordsColumn[]; rows: RecordsCell[][] };
 
 /**
  * A table with a header row. A column every row leaves empty is dropped unless
- * it says keep, so a table never shows a column of nothing.
+ * it says keep, so a table never shows a column of nothing. It is a data
+ * table, its header cells `th scope="col"`, so a screen reader names the
+ * column a reader is in. A cell carries markup only through its `html`.
  */
 export function Records({ columns, rows }: RecordsProps) {
 	const { palette, fonts } = useEmailTheme();

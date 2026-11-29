@@ -325,6 +325,22 @@ type Errors = Partial<Record<ScheduleRequestField, true>>;
  * than the lead, and the times run every slot through the office day, the
  * last early enough to finish by closing. The address is required for a
  * visit and optional for a call.
+ *
+ * What: the kind, the material under a kind that shows them, and a visit or
+ * a call as `ChoiceCards`. When: a `MonthCalendar` and the times in a
+ * dropdown grouped Morning and Afternoon. Who: the name, the phone, the
+ * email, the address, the Source Selector with its detail, a note, and the
+ * consent. A step refuses to go on until it is answered, with a count of
+ * what to fix and focus on the first field to fix; a new step puts focus on
+ * its heading. A send the endpoint refuses with a step's `code` (a day or a
+ * time it will not take, say) goes back to that step with the endpoint's
+ * own words; a send stopped as a bot's (a 403 from the guard, or a 429)
+ * shows `blockedMessage`, and any other failure `errorMessage`. The request
+ * received says it is a request and not a booked appointment, reads it
+ * back, says the office confirms within the promise, gives the phone, and
+ * says a copy is on its way only when the endpoint sent one. Every send
+ * carries `submissionID`, kept across a resubmit of the same words, as
+ * `ContactForm` does.
  */
 export function ScheduleRequestForm({
 	config,

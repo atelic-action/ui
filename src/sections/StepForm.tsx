@@ -108,6 +108,15 @@ export interface StepFormProps {
  * the second step on a back arrow. Moving to a step puts focus on its heading and
  * the form's top in view. The step's button and Enter in any field both call
  * `onNext`, so the form checks the step before it moves on.
+ *
+ * The sheet holds focus inside it, Escape and its close button close it,
+ * and focus goes back to what opened it. A page holding the shell leaves
+ * its contact dock and its sticky call bar off a phone, by the sheet's own
+ * rule, since the bar holds the call button. The rule is keyed to the
+ * forms' roots (`.step-form`, `.schedule-request-form`), never the bar, so
+ * on a page holding `ScheduleRequestForm` the dock and the sticky bar stay
+ * off through the request received screen too, where the bar is gone
+ * (9.6.0); the room kept under the page for the bar goes with the bar.
  */
 export function StepForm({
 	steps,

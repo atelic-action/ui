@@ -57,6 +57,19 @@ export function artifactPages(pages: readonly string[]): ArtifactPage[] {
 	];
 }
 
+/**
+ * An artifact site's whole Vite configuration: the TanStack Start plugin
+ * with prerendering on, the crawler following links but kept out of
+ * `/images/`, one prerendered page for `/`, for each path in `pages`, and
+ * for `/404` (`artifactPages`), and no sitemap; the React plugin; the
+ * environment plugin and, with the three Sentry variables set, the source
+ * map upload, which skips the document chunks and the server bundle and
+ * whose maps carry no source text; `privateChunks()`; the `@` alias to the
+ * site's `src`; and `ssr.noExternal` for this package and
+ * `@atelic-action/artifact`. Nothing links to an artifact page, so a page a
+ * site leaves out of `pages` ships with no HTML in it. `extend` is merged
+ * over the result.
+ */
 export function artifactConfig({
 	pages,
 	extend,

@@ -9,6 +9,15 @@
  * bundles only those. No tracing, no replay, no breadcrumbs: breadcrumbs
  * would carry the console, the requests a page makes, and what a reader
  * clicked, none of which an error report needs.
+ *
+ * What it weighs (8.1.0): measured alone with esbuild, this chunk is 69.9 KB
+ * raw, 24.6 KB gzipped, and 22.3 KB in brotli, where the `@sentry/react`
+ * chunk with browser tracing it replaced, measured the same way, was
+ * 136.2 KB, 47.0 KB, and 41.5 KB. A site's own build bundles it with what it
+ * shares, so its figures differ (a real site's new chunk measured 81 KB raw
+ * and 28 KB gzipped, replacing one of 425 KB raw and 141 KB gzipped). The
+ * package carries `@sentry/browser`, so a site needs no Sentry dependency of
+ * its own.
  */
 import {
 	BrowserClient,

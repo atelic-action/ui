@@ -33,14 +33,17 @@
  * CONTACT_CANARY_TO by email and to no other destination, and its answer
  * carries the configured inbox and Resend's message id so the canary can
  * assert both. A canary skips the guard, since a token cannot be made
- * without a browser, and never gets a receipt.
+ * without a browser, and never gets a receipt. It is not held to the form's
+ * required fields, since `atelic-contact-canary` sends the plain four
+ * whatever the form asks. Going to no other destination, a canary never
+ * creates a lead in a CRM. CONTACT_CANARY_TO is one address, or several
+ * split by commas.
  *
  * Time: the endpoint holds the guard to what the guard says its one try
  * takes and half a second more (3.5 seconds for Turnstile's 3), the relay to
  * 8, and the receipt's one try to 3, so a visitor waits 14.5 seconds in the
  * worst case, inside the 15 a site states to the platform. A report sent
- * after that worst case answer may still be cut short by the limit, as the
- * README's Form Relay chapter says.
+ * after that worst case answer may still be cut short by the limit.
  *
  * Errors: an unset RESEND_API_KEY or TURNSTILE_SECRET_KEY, or a canary with
  * no CONTACT_CANARY_TO, is reported on the production deploy alone (an
@@ -95,9 +98,14 @@ export { DEFAULT_GUARD_BOUND_MS } from "./endpoint.js";
  * - `text`: words. Anything that is not a string reads as empty.
  * - `email`: an address; one that is not well formed is refused.
  * - `phone`: a number. Required, it must be one a phone can dial.
- * - `list`: several choices, each of them text.
- * - `choice`: one answer out of the field's `options`. An answer not on the
- *   list is read as not given, never refused.
+ * - `list`: several choices, each of them text of 100 characters at most.
+ * - `choice`: one answer out of the field's `options`, which it must list.
+ *   The options are compared trimmed, as the answer is, and the trimmed
+ *   option is recorded; an empty answer reads as `""`. An answer not on the
+ *   list (a tab left open across an edit to the list can send one) is read
+ *   as `""` and reported on production, never refused, a required choice
+ *   included. A choice the form did not send at all reads as `null` and is
+ *   reported on production, since the form and the function disagree.
  * - `address`: `{ street, city, state, zip }`.
  * - `checkbox`: true or false.
  */
@@ -115,7 +123,8 @@ export interface ContactField {
 	required?: boolean;
 	/**
 	 * The most it may hold: characters for words (200 by default, 320 for an
-	 * email, 40 for a phone), choices for a list (20 by default).
+	 * email, 40 for a phone), choices for a list (20 by default). Characters
+	 * are counted as a visitor would, a pictograph being one.
 	 */
 	limit?: number;
 	/**
@@ -150,7 +159,13 @@ export type ContactFields = Record<string, FieldValue>;
 export interface ContactOptions {
 	/** The sender: `Display Name <forms@a-verified-domain>`. */
 	from: string;
-	/** The fields the form sends. Defaults to `PLAIN_FIELDS`. */
+	/**
+	 * The fields the form sends. Defaults to `PLAIN_FIELDS`. A key not listed
+	 * is never read. When it is one `ContactForm` sends for an opt in field
+	 * (`phone`, `address`, `services`, and the rest), the form and the
+	 * function disagree, and production reports it while the submission goes
+	 * on. A new field of a kind that exists is one more entry here.
+	 */
 	fields?: ContactField[];
 	/**
 	 * The keys the subject is taken from, the first that holds anything
@@ -174,8 +189,13 @@ export interface ContactOptions {
 	 */
 	guard?: Guard;
 	/**
-	 * A copy back to the visitor, sent only when the guard passed the
-	 * submission and a destination took it. Requires `guard`.
+	 * A copy back to the visitor, sent to the first email field's address,
+	 * only when the guard passed the submission, a destination took it, it is
+	 * not a canary, `RESEND_API_KEY` is set, and the submission holds an
+	 * email address. One try, 3 seconds at most whatever its `timeoutMs`
+	 * says, under its own idempotency key. A receipt that fails is reported
+	 * (`reason: "receipt"`) and the visitor is still answered 200. Requires
+	 * `guard`.
 	 */
 	receipt?: ReceiptOptions;
 }
@@ -404,9 +424,13 @@ function visitorEmail(read: ContactFields, fields: ContactField[]): string | und
  * The office's email: who wrote, a table of what they sent in the order the
  * site listed it, then the message. The `name` field is the heading and the
  * `message` field the body; every other shown field that holds something is
- * a row, and an empty one that names `blank` words prints them. A reply
- * goes to the first email field's address. `checked` false (a guard that
- * could not answer) adds a line to the footer saying so.
+ * a row, and an empty one that names `blank` words prints them. An email
+ * address and a number a phone can dial are links. A field with
+ * `show: false` is left out, the name and the message included. The subject
+ * is `Website inquiry:` and the first of the `subject` keys that holds
+ * anything (`subjectText`), or "General" when none does. A reply goes to
+ * the first email field's address. `checked` false (a guard that could not
+ * answer) adds a line to the footer saying so (`UNCHECKED_LINE`).
  */
 export function officeEmail(
 	read: ContactFields,
@@ -470,6 +494,17 @@ export const GUARD_REFUSAL =
  * and for a receipt with no guard: a mistake in a site's settings should
  * stop its tests and its first request, never lose a visitor's words
  * quietly, and a receipt is only ever sent behind a guard.
+ *
+ * The answers: 200 `{ ok: true, receipt }`, `receipt` true only when Resend
+ * took the copy to the visitor; 400 `{ ok: false, error }` with words for
+ * the visitor saying what to fix; 403 `{ ok: false, code: "guard", error }`
+ * when the guard refused it; 500 when it cannot deliver at all; and 502
+ * when no destination took it. The honeypot's quiet success is the answer a
+ * real send with the same token would usually get (`receipt` true only when
+ * the endpoint has a receipt turned on and the body carried a token, false
+ * otherwise), so a bot learns nothing from it. A form that sends a token to
+ * an endpoint that names no guard is reported on production, since the
+ * check is then on in one half alone, and the submission goes on.
  */
 export function createContact(options: ContactOptions): (request: Request) => Promise<Response> {
 	const fields = options.fields ?? PLAIN_FIELDS;

@@ -186,7 +186,8 @@ interface AppPageToolbarProps {
 /**
  * AppPageToolbar — search + filter dropdown(s) + action button(s), matching the
  * prototype's calm `ap-tools` row. Filters are native selects carrying live
- * counts; actions use the house buttons (ghost / solid).
+ * counts; actions use the house buttons (ghost / solid). Clearing the search
+ * by keyboard keeps focus in the box.
  */
 export function AppPageToolbar({
 	search,

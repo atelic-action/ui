@@ -23,6 +23,7 @@ export function asciiDowncase(value: string): string {
 	return value.replace(/[A-Z]/g, (c) => c.toLowerCase());
 }
 
+/** `n` spaces, or none for a count below one. */
 export function spaces(n: number): string {
 	return " ".repeat(Math.max(n, 0));
 }
@@ -58,16 +59,23 @@ export function wrap(text: string): string {
 	return wrapIndented(text, 2);
 }
 
+/** The rule a section heading sits between: 64 equals signs. */
 export const textRule = "=".repeat(64);
 
+/** A section heading: the title in upper case between two rules, with blank lines around it. */
 export function textSection(title: string): string {
 	return `\n\n${textRule}\n${asciiUpcase(title)}\n${textRule}\n\n`;
 }
 
+/** The plain text twin of `ReadBlock`: "The Read" over the text, wrapped. */
 export function textRead(text: string): string {
 	return `The Read\n${wrap(text)}\n`;
 }
 
+/**
+ * The plain text twin of `Bar`: `#` for each unit logged and `.` for each
+ * still owed, up to the target. Empty for a null or zero target.
+ */
 export function textBar(logged: number, target: number | null): string {
 	if (target === null || target === 0) return "";
 	const filled = Math.min(logged, target);
@@ -120,11 +128,16 @@ export function textTableGrid(
 		.join("\n");
 }
 
+/** `textTableGrid` sized to its content, dropping any column every row leaves empty. */
 export function textTable(cols: string[], rows: string[][], right: number[]): string {
 	return textTableGrid(cols, rows, right, null);
 }
 
-/** A pill on a record's title line: faint is the quiet stage word, ink and accent are the Company Cards tones. */
+/**
+ * A pill on a record's title line: faint is the quiet stage word in a
+ * hairline box; ink and accent are the Company Cards tones, a bold pill in
+ * that color on a heavier border (the next touch in ink, New in the accent).
+ */
 export type RecordBadgeTone = "faint" | "ink" | "accent";
 export type RecordBadge = { text: string; tone?: RecordBadgeTone };
 
@@ -143,7 +156,10 @@ export type RecordTimeline = {
 /** The color a record's aside number wears: `up` is fresh, `warm` is cooling, `accent` is cold. */
 export type RecordAsideTone = "up" | "warm" | "accent";
 
-/** A fact set right on the meta line, its number in a tone: "opened" and "6d". */
+/**
+ * A fact set right on the meta line, its number (`strong`) in bold and colored
+ * by its tone: "opened" and "6d". The text twin ends the meta line with it.
+ */
 export type RecordAside = { text: string; strong?: string; tone?: RecordAsideTone };
 
 /**

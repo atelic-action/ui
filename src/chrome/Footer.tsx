@@ -171,6 +171,9 @@ export interface FooterProps {
 	 * The Google rating as printed, e.g. "4.8 on Google". It sits under the
 	 * logo beside five stars, which are hidden from assistive technology, so
 	 * the line is named by these words. Plain text unless `ratingHref` is given.
+	 * The stars read `--star-fill`, the token `StarRating`'s filled star reads,
+	 * and fall back to `--review-gold` (`#f5b301`), so one line in a theme
+	 * recolors every star on a site.
 	 */
 	rating?: string;
 	/**
@@ -201,7 +204,7 @@ export interface FooterProps {
 	 * out when empty.
 	 */
 	hours?: HoursRow[];
-	/** The hours column's heading. Defaults to "Hours". */
+	/** The hours' heading, the small label over them in either placement. Defaults to "Hours". */
 	hoursHeading?: string;
 	/**
 	 * Where the hours sit: `brand` (the default, 8.8.0) sets them inside the
@@ -533,8 +536,52 @@ function useBothRefs(outer: ForwardedRef<HTMLElement>, own: (element: HTMLElemen
  * The site footer: a brand column (the logo, the Google rating, the address
  * linked to the Google profile, the phone, and the email), the hours when the
  * site gives them, the link columns beside it, and the closing bar under it
- * all. The logo is the header's lockup: the mark with the wordmark beside it,
- * or the mark alone when `logo.wordmark` is false.
+ * all. The logo is the header's lockup drawn on the dark band: the mark the
+ * dark surface resolves to by the header's own order (`resolveMark`), with
+ * the wordmark beside it, its picture silent since the words name it. With
+ * `logo.wordmark` false the mark stands alone, named by `logo.alt`; a glyph
+ * tile keeps the name beside it, and a logo with no picture is the words
+ * alone. A Social link carries its icon in front of its words.
+ *
+ * The layout. A phone sets the brand column over the link columns two
+ * across. From 760px the columns share one row at their shares but never
+ * narrower than their longest word, wrapping a column to a second row before
+ * a label breaks inside itself. With the hours in the brand column (the
+ * default), the link columns share one box beside the brand column, so the
+ * brand sits beside all of them or above all of them, never beside some.
+ * Each link column is at least ten times its link text's size wide (so
+ * `--footer-link-size` scales it), and once measured on the client as wide
+ * as the widest column's longest label; the brand column is as wide as its
+ * longest line set whole, and `--footer-brand-width` shares out the rest.
+ * Once measured, the footer decides among three layouts from real widths,
+ * named on the grid as `data-footer-layout` (9.11.0): `beside`, every link
+ * column beside the brand; `beside-two`, four columns two by two beside the
+ * brand, 32px from it, the columns 40px between the rows and 32px apart; and
+ * `stacked`, the brand on a row of its own with the columns under it, four
+ * across while they fit and two by two below that. Three columns never sit
+ * two by two beside the brand, which would leave one alone. It names its
+ * choice of four across or two by two on the box (`data-link-columns`),
+ * which the sheet sets as exactly a quarter or a half, so a fourth column is
+ * never left alone. It measures again when the footer, the box, or the brand
+ * column changes size, the fonts load, or the columns or their labels change.
+ * Before that (the prerender, a page with no script) the sheet chooses on
+ * its own, labels held whole, so a site whose labels fit sees nothing move
+ * on load. On a phone the measure does nothing and sets nothing.
+ *
+ * With the hours as a column of their own (`hoursPlacement: "column"`) the
+ * footer holds six columns: from 760px to 1100px the brand column keeps a row
+ * of its own above the other five, and from 1100px all six share one row with
+ * the brand column a little wider (a share of 2). On a phone the cells under
+ * the brand pair up with none left alone: beside an even count of link
+ * columns the hours take the row's whole width with their rows two across,
+ * and beside an odd count they stay a column of their own, paired with the
+ * first link column.
+ *
+ * A column with no links is left out, and with no link column the box is not
+ * drawn. The column headings are a `div` with `role="heading"` and
+ * `aria-level` (`headingLevel`), wearing `.footer-heading`, so a site's own
+ * bare `h2` rule never restyles them. The footer holds no blurb, no call to
+ * action, and no credential badges.
  *
  * Its `ref` reaches the footer element, for a caller that measures it
  * (`SiteShell` hands it to the contact dock). It is forwarded rather than

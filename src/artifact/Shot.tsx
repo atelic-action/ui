@@ -27,7 +27,10 @@ function portraitSrcOf(img: HTMLImageElement): string | null {
  * thumbnails).
  *
  * A crop taller than it is wide (a phone screen) marks the figure
- * `data-portrait`, and the base sheet holds it far narrower than its column.
+ * `data-portrait`, and the base sheet holds it far narrower than its column:
+ * 200px wide on screen and 1.8in in print. A layout that sizes its shots
+ * itself sets `--op-shot-portrait-max: none` to opt out, on screen and in
+ * print alike.
  * The mark is measured in the browser, after the image has a size: on load,
  * or in an effect when the image finished loading before hydration, so the
  * prerendered page carries no mark and nothing reads the window at render.

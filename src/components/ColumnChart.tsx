@@ -34,7 +34,9 @@ export interface ColumnChartProps {
 /**
  * A column chart: one bar a period, the periods in groups that each carry
  * their own label and total, so a reader compares a quarter with the one
- * before it and with the same quarter a year earlier in one picture.
+ * before it and with the same quarter a year earlier in one picture. A bar
+ * given its own tone, apart from its group's, is named with the legend's
+ * words for that tone, so the mark is never told by color alone.
  */
 export function ColumnChart({
 	groups,

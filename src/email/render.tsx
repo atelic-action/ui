@@ -34,12 +34,15 @@ function renderRows(children: ReactNode, palette: Palette, fonts: Fonts): string
 }
 
 export type RenderEmailOptions = {
+	/** The document's `<title>`. */
 	title: string;
 	/** The inbox preview line, hidden in the body. */
 	preheader?: string;
 	/** The rows inside the 680 column: a Masthead, cards, a Footer. */
 	children?: ReactNode;
+	/** The colors every row reads through the theme context. Defaults to `atelicPalette`. */
 	palette?: Palette;
+	/** The font stacks every row reads through the theme context. Defaults to `atelicFonts`. */
 	fonts?: Fonts;
 };
 

@@ -107,7 +107,11 @@ export interface ScheduleConfig {
 	materials?: ScheduleMaterial[];
 	/** The materials dropdown's label. Defaults to "Material". */
 	materialLabel?: string;
-	/** The office day, on the business's clock: `{ open: "08:00", close: "17:00" }`. */
+	/**
+	 * The office day, on the business's clock: `{ open: "08:00", close: "17:00" }`.
+	 * The last time offered is early enough that the way's length finishes by
+	 * closing.
+	 */
 	hours: { open: string; close: string };
 	/** The business's IANA timezone, "America/Denver": every day and time is on its clock. */
 	timeZone: string;
@@ -115,15 +119,25 @@ export interface ScheduleConfig {
 	slotMinutes?: number;
 	/** How many business days out the first day is. Defaults to 2. */
 	leadBusinessDays?: number;
-	/** Whether the United States federal holidays are left out. Defaults to true. */
+	/**
+	 * Whether the United States federal holidays are left out, each on the
+	 * day it is observed. Defaults to true.
+	 */
 	holidays?: boolean;
 	/** Any other day the business is shut, "2026-11-27". */
 	closedDays?: string[];
 	/** How many days past the first day the calendar runs. Defaults to 60. */
 	horizonDays?: number;
-	/** How soon the office confirms: "2 business days", the default. */
+	/**
+	 * How soon the office confirms: "2 business days", the default. It is the
+	 * promise read in the form's summary, the request received, and the
+	 * customer's email (the office's email does not carry it).
+	 */
 	confirmWithin?: string;
-	/** The office's phone, offered beside every step and in the emails. */
+	/**
+	 * The office's phone, offered beside every step, in the phone's bar, and
+	 * in the customer's email.
+	 */
 	phone: { display: string; e164: string };
 	/** How did you hear about us, optional; an answer may ask for a detail. */
 	source?: Source;

@@ -31,8 +31,9 @@ export interface ContactDockProps extends ContactDockConfig {
 	header?: string | null;
 	/**
 	 * Whether the dock tracks the page: it lifts over the phone's sticky bar
-	 * once that bar shows, and rises above the footer. Off holds it at its
-	 * corner inset (a preview frame). Defaults on.
+	 * once that bar shows, and rises above the footer. Off sets no inset of
+	 * its own and holds it in the stylesheet's corner, 24px in from the right
+	 * and the bottom, 16px on a phone (a preview frame). Defaults on.
 	 */
 	track?: boolean;
 	/** The launcher's words while the panel is open. Defaults to "Close". */
@@ -121,7 +122,12 @@ export function dockPlacement({
  * It sits at the same inset from the right and the bottom, lifts over the
  * phone's sticky bar while that bar shows (`lift`), and rides up above the
  * footer as the footer scrolls into view (`avoid`). `SiteShell` mounts it
- * from `site.contactDock`.
+ * from `site.contactDock`, with `avoid` a ref to its own footer. When the
+ * page's elements change it asks its selectors again once a frame, and binds
+ * and measures anew only when the bar, the footer, or the header it finds is
+ * not the one it holds (a route change, a bar that mounts late), never for
+ * the dock's own changes and never on a scroll frame; it measures again when
+ * any of them, or the page, changes size.
  */
 export function ContactDock({
 	label,

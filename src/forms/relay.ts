@@ -13,7 +13,20 @@
  * gone, by the package's error reporter, except when no destination took the
  * submission: then the caller is about to answer the visitor a failure they
  * are already waiting for, so the reports are sent before `relay` resolves.
- * Nothing is stored, and no delivery is tried after `relay` resolves.
+ * Nothing is stored, and no delivery is tried after `relay` resolves. On
+ * the defaults (a try's 3 seconds, the 1 second wait, a second try's 3) the
+ * longest a visitor waits on the relay is 7 seconds, and the deadline holds
+ * it to 8 whatever the limits add up to, so a lengthened setting cannot
+ * outlast the platform.
+ *
+ * A report is tagged with the caller's tags (the endpoints' `route`), the
+ * `destination`, and the `reason` (`refused`, `down`, or `unconfirmed` for a
+ * destination that took the submission with a `warning`), and says whether
+ * it refused, was down on both tries, or was down on its one try, with the
+ * cause chained under it. A report never carries the submission, and the
+ * destination's own words pass through `scrub`, which takes out anything
+ * shaped like an address or a phone number; a destination still builds its
+ * cause from the service's status and error name, as `refusalError` does.
  *
  * Built with the gate (`@atelic-action/ui/forms/relay`): plain TypeScript, no
  * React, relative imports carrying `.js`.
@@ -102,7 +115,9 @@ export interface Destination<Fields = Record<string, unknown>> {
 	timeoutMs?: number;
 	/**
 	 * Whether the relay tries this destination once more when it is down.
-	 * Defaults to true. Set it to false when the client `send` calls already
+	 * Defaults to true (10.1.0). False gives it one try, with no wait after
+	 * it, while the other destinations still get their second. Set it to
+	 * false when the client `send` calls already
 	 * retries, since the relay's second try would multiply the client's own.
 	 * It changes no other destination, and `send` must still be safe to call
 	 * twice.

@@ -12,7 +12,7 @@ import { accentInk, eyebrowStyle, fadeStop, tableReset, useEmailTheme, wrapLong 
 
 export type MastheadProps = {
 	title: string;
-	/** The wordmark at the top left. */
+	/** The wordmark at the top left. Defaults to "atelic". */
 	wordmark?: string;
 	/**
 	 * A quiet fact at the right end of the row, such as the week. It sits on
@@ -106,7 +106,7 @@ export type TitleCardProps = {
 	/** One to three short lines, broken between them. */
 	headlineLines: string[];
 	lede?: string;
-	/** Whatever rows the runner hands in under the lede: a StatsRow, a Scoreboard. */
+	/** Whatever rows the runner hands in under the lede (a StatsRow, a Scoreboard), in place of the jq's `$stats_html`. */
 	stats?: ReactNode;
 };
 
@@ -184,9 +184,13 @@ export function Footer({ meta }: FooterProps) {
 }
 
 export type FailurePageProps = {
+	/** The runner's name: the masthead's title, and the headline "The <runner> did not run." */
 	runnerTitle: string;
+	/** The small line over the headline, such as the week. */
 	eyebrowText: string;
+	/** Why it failed, under the headline; the Why row when there is a `step` or a `fix`. */
 	reason: string;
+	/** The end of the run's log, set in mono at the foot. */
 	logTail: string;
 	/** What failed, as a short label ("Claude model call"). */
 	step?: string;
@@ -205,8 +209,11 @@ type FailureFact = { label: string; value: string; kind: "step" | "reason" | "fi
  * The body rows of the failure page, in the same cream, so a bad week reads
  * like a good one with the reason on top and the log's tail beneath. With a
  * `step` or a `fix` the reason becomes a labelled block of what failed, why,
- * and what to do, and the log sits under its own label; without either the
- * page is exactly the plain one.
+ * and what to do (What Failed, Why, What to Do, the fix's label in the
+ * accent's ink and its value in mono), a row whose value is empty or only
+ * whitespace left out, and the log sits under its own Log label; without
+ * either the page is byte for byte the plain one, which a frozen copy in
+ * `tst/email/frozen/` holds.
  */
 export function FailurePage({
 	runnerTitle,
