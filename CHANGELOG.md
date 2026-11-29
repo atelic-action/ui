@@ -8,7 +8,7 @@ A Review Card Can Show Every Quote Whole, and the README Points at the Code.
 
 ### New
 
-1. `ReviewCarousel` takes `quoteLines={false}`, which sets no cap on a quote: every quote shows whole and nothing in the card scrolls, so a page with one long review shows all of it at any text size, the card as tall as its longest quote. Any number still caps the quote as before, 6 when left out.
+1. `ReviewCarousel` takes `quoteLines={0}`, which sets no cap on a quote (a negative number reads as `0`): every quote shows whole and nothing in the card scrolls, so a page with one long review shows all of it at any text size, the card as tall as its longest quote. Any number still caps the quote as before, 6 when left out.
 
 ### For a Reader of the Package
 

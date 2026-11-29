@@ -596,12 +596,12 @@ export const CompactLeadAloneEyebrowPhone: Story = {
 };
 
 /**
- * `quoteLines={false}` sets no cap: a page with one long review shows it
+ * `quoteLines={0}` sets no cap: a page with one long review shows it
  * whole on a phone, and nothing in the card scrolls.
  */
 export const WholeQuotePhone: Story = {
 	globals: pin("phone"),
-	args: { items: [longestReview], quoteLines: false, quoteLabel: "The whole review" },
+	args: { items: [longestReview], quoteLines: 0, quoteLabel: "The whole review" },
 	play: async ({ canvas }) => {
 		const quote = shown(canvas).querySelector("blockquote") as HTMLElement;
 		await expect(
@@ -614,4 +614,10 @@ export const WholeQuotePhone: Story = {
 		await expect(quote).toHaveTextContent(longestReview.quote);
 		await expectNoSidewaysScroll();
 	},
+};
+
+/** A negative cap reads as no cap, as `0` does. */
+export const WholeQuoteNegative: Story = {
+	...WholeQuotePhone,
+	args: { ...WholeQuotePhone.args, quoteLines: -2 },
 };

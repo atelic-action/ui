@@ -138,7 +138,7 @@
 		"prepack": "bun run build",
 		"lint": "biome check .",
 		"lint:fix": "biome check . --write",
-		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p stories && tsc --noEmit -p design",
+		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p stories && tsc --noEmit -p design && tsc --noEmit -p tst/types",
 		"test:run": "vitest run --project=unit",
 		"test:stories": "vitest run --project=storybook",
 		"storybook": "storybook dev --port 6006",
