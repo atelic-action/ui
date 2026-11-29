@@ -1326,48 +1326,7 @@ Nothing breaks: every addition is an optional prop, config key, token, or entry.
 - **Tokens that were read but never defined** now resolve: `--shadow-md` and `--shadow-lg` default to plain neutral shadows and `--font-script` to a generic chain of system scripts, each a token a theme is expected to set, as the templates do (see [Tokens](#tokens)), and `--neutral-700`, which no theme sets, falls back to `--ink`, which prose already inherited. A theme that sets them is unaffected.
 - **Column widths come from `.wrap`:** `PricingBand`'s lead, `Locations`' lead, and `Gallery`'s lead no longer cap themselves. `PricingCard` keeps its 520px: it is a card, not a column, and at the wrap's width its button ran across a nearly empty card.
 
-### Every Section
-
-| Section | What it is |
-|---|---|
-| `Hero` | The home page opener: a full bleed image (or the token gradient), a headline with a serif accent, a pair of actions, trust figures, and a scroll cue; `layout="split"` sets the copy on the primary field beside the photo, stacking photo first on a phone, the `placeholder` brief on the photo side until a photo exists (9.9.0) |
-| `ProofStrip` | One row of short proof facts under a hero, a figure over its label each, each a `ProofFact`, which a `Marquee` scrolls too (9.8.0) |
-| `FullBleedVideo` | A silent looping clip edge to edge, the poster first and the clip only while on screen |
-| `CalloutPanel` | Short callouts on the primary field, titles and subtitles each on a shared line |
-| `LinkColumns` | Columns of links under a heading, a link's figure right aligned in tabular numerals, each a `LinkRow`, which a `GridLayout` holds too (9.8.0) |
-| `PageHero` | The interior page opener on the alternate band; children sit under the lead; `surface="primary"` sets it on the primary fill, every word in `--on-primary`, and `eyebrowRule={false}` sets the kicker without its rule, as `Hero`'s (8.5.0) |
-| `Marquee` | One row of anything scrolling without end at a pace, repeated until the loop shows no gap, each item read once; still and scrollable sideways under reduced motion (9.8.0) |
-| `LogoMarquee` | A dark band of chips scrolling without end: credentials, clients, or press; a `Marquee` of chips (9.8.0) |
-| `SplitSection` | The two column band: copy beside copy, or media beside copy. `ratio` is `even`, `narrow-first`, or `media`, a fixed 420px shot column and the gap a card row uses, so a photo beside copy lines up with a case study entry above it; `two-three` (9.8.0) is two parts to three, a `SectionHeading` beside the paragraphs it opens; `even`, `narrow-first`, and `two-three` stack below 920px, `media` below 761px |
-| `PricingBand` | A brand colored band with the price in a card beside it, informational by design |
-| `CTASection` | The standard closer: the site's own primary action and an optional ghost second |
-| `FeatureGrid` | Numbered cards with a hover lift; a card is a link or holds one, never both; a linked card with `external` opens in a new tab and says so to a screen reader (`newTabLabel`, 8.3.0) |
-| `FeatureDetail` | Alternating copy and media rows with tags and a tick list, and an optional `link` under the copy (9.8.0) |
-| `ProcessSteps` | A dark band of numbered steps beside a frame |
-| `PricingCard` | A standalone price card with a tick list and its booking action |
-| `ExpandList` | A light accordion of numbered rows whose bodies stay in the HTML while closed |
-| `ComparisonTable` | A graded before and after that scrolls sideways on a phone rather than reflowing |
-| `RevealSlider` | Drag or arrow keys to compare two frames, each with its own toned shot brief before photography |
-| `ReviewCarousel` | The aggregate beside one large review at a time, stepped by dots and arrows, each review linking to its source; one review draws no dots and no arrows (9.9.0); each quote in a scrolling box so the card holds its height, rotating every few seconds unless held (9.12.0) |
-| `ReviewWall` | The reviews page: tag filter and sort when the data carries them, clamped quotes behind Read more |
-| `ProfileCards` | Equal weight cards of media beside a short bio |
-| `Gallery` | A captioned wall of the business's own work, a shot brief where a photo is missing |
-| `CredentialList` | Credential cards with a mono code before each |
-| `LocationSection` | The local search section: service areas as prose, hours, directions, and the map |
-| `Locations` | More than one address: the flagship's map beside a card for each location |
-| `MapEmbed` | The map: a screenshot linking to directions, or a click to load facade over the live embed |
-| `EmbeddedScriptFrame` | A vendor's tool that mounts its own iframe from a script, loaded when the page opens, behind one loader: an opaque cover with a large spinner centered in the held space until the iframe loads or the vendor's `readyMessage` comes, the vendor's host page loader hidden by `hostChrome`, and the site's own line if the tool never comes (9.4.0) |
-| `HoursTable` | Day rows with dashed rules and mono times |
-| `ContactForm` | Validated form with a honeypot that posts to `endpoint` (or hands off to mail); `onLead` replaces the default GA4 `generate_lead` event; the service business's opt in fields (8.5.0), below; the Source Selector, the spam check, and the blocked message (9.2.0, [The Form Relay](#the-form-relay)) |
-| `ContactInfoCard` | A dark card of direct contact rows: call, email, visit, portal; the single phone row reads `phoneLabel`, default the site's `phone.menuLabel` (9.7.0; "Call" before); `layout="stacked"` puts each label over its number, the numbers large (8.5.0) |
-| `ContactSection` | A contact page's body: the form in a card (heading, lead) beside a side column, one column when they no longer fit (8.6.0) |
-| `InfoRows` | Rows of a title over lines (an address) and an optional `detail` (an office's hours), with one action on the right as an icon over its words; the action is described by its row's title, and a directions link opens a new tab with `newTab` (8.5.0) |
-| `FAQBrowser` | The help page: live search, a sticky `JumpRail` of categories with scroll spy, expand all, deep links; `contactHref` sets where the no match line points |
-| `FAQList` | A short list of questions that fold open, no numbers, each with a link button that copies its address beside the chevron; `FAQBrowser`'s rows, which `#<id>` opens (9.10.0) |
-| `JumpRail` | Sticky in page pill tabs with scroll spy, used by `FAQBrowser` and on its own |
-| `BlogIndex` | The post listing as a readable stack |
-| `BlogPost` | One article: back link, title, byline and dateline, body |
-| `LegalPage` | A legal document from data, its last revised date first |
+### The Primitives and Helpers Beside the Sections
 
 The primitives that came with them, in `@atelic-action/ui/primitives`: `ImageFrame`, `ProseBlocks`, `QuoteCard`, `StarRow`, and `TickList`, with `Bubble` (see Primitives) beside them. `StarRow` stays beside `StarRating` on purpose: it draws only the filled stars a review shows, to the nearest half star and in the brand color, named by the rating as given ("4.5 out of 5 stars"), where `StarRating` draws the whole scale with outlines in half steps and can take a rating.
 
