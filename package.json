@@ -14,7 +14,8 @@
 	"files": [
 		"src",
 		"dist",
-		"bin"
+		"bin",
+		"CHANGELOG.md"
 	],
 	"bin": {
 		"atelic-check-access": "./bin/atelic-check-access.ts",
