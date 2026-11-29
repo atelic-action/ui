@@ -330,3 +330,31 @@ Nothing breaks: every addition is an optional prop, config key, token, or entry.
 - **Contrast at the defaults.** `--tone-good` is `#197538` (was `#1b7f3b`, 4.50 to 1 on the practice's surface and 4.16 on its alternate band; now 5.12 and 4.73) and `--grade-b` is `#8a5f00` (was `#9a6b00`, 4.30 on its own ground; now 5.18). The contact form's error words read `--primary-ink` where they read `--primary-deep`, the review carousel's denominator `--neutral-500` where it read `--neutral-300`, soft words on the inset well (a placeholder's brief, the map facade's hint, a profile placeholder, the reveal slider's before brief) the new `--ink-inset`, the reveal slider's after brief `--primary-ink`, and a dark `SectionHeading`'s lead `--on-dark-quiet` and its title `--on-dark`.
 - **Tokens that were read but never defined** now resolve: `--shadow-md` and `--shadow-lg` default to plain neutral shadows and `--font-script` to a generic chain of system scripts, each a token a theme is expected to set, as the templates do (see [Tokens](README.md#tokens)), and `--neutral-700`, which no theme sets, falls back to `--ink`, which prose already inherited. A theme that sets them is unaffected.
 - **Column widths come from `.wrap`:** `PricingBand`'s lead, `Locations`' lead, and `Gallery`'s lead no longer cap themselves. `PricingCard` keeps its 520px: it is a card, not a column, and at the wrap's width its button ran across a nearly empty card.
+
+## Before 8.0.0
+
+These came from the README's rows and paragraphs, which named the release beside the piece before this file held them.
+
+### 6.0.0
+
+The closing bar is two sides, `left` and `right`, that each take anything: left out, they are `Copyright` with the business's name and `Credit`, the practice's made with line; `null` empties a side.
+
+### 5.0.0
+
+`CreditBar` is renamed `ClosingBar` with no alias, `.credit-bar` and `.footer-bottom` give way to `.closing-bar`, and `footer.note` prints at the far right of the closing bar.
+
+### 3.14.0
+
+`StatRow` sets a share's denominator small after the figure (`outOf`) and a change small beside it with a triangle (`change`), and a `ComparisonTable` row's label can link to what explains it (`stageHref`).
+
+### 3.13.0
+
+`PrimaryButton` and `SecondaryButton`, the two buttons a marketing page uses by name.
+
+### 3.11.0
+
+`Bubble`, the round tile beside a heading or a numbered step.
+
+### 0.19.0
+
+The marketing template's sections and primitives move into this package, and `Button` puts the base path from `BasePathProvider` on a root path `href`.

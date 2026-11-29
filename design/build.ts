@@ -58,8 +58,6 @@ const CAPS = {
 
 /** The four components the source gives no doc comment, summarized here. */
 const WRITTEN_SUMMARIES: Record<string, string> = {
-	Button:
-		"The base button: a link, or a real button element when given a `type`, in one of three variants (primary, dark, ghost) and two sizes, with an optional arrow; a page's own call to action is `PrimaryButton` or `SecondaryButton`, and `Button` stays for the other shapes (a form's submit, a dark surface, a header's compact button).",
 	PrimaryButton:
 		"A page's call to action: the large primary button with the arrow, the one shape every hero, case study, and closing section uses, so no page picks a variant and a size by hand.",
 	SecondaryButton:
