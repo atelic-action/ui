@@ -4,6 +4,10 @@ Shared UI for the Atelic templates: the site chrome (header, menu, footer, stick
 
 The package ships source, not a build. Its TSX and CSS arrive as written and compile inside each site's own Vite. The one exception is the access gate's server side, which ships compiled (see [The Access Gate](#the-access-gate)).
 
+## Where a Contract Lives
+
+A component's props, a config's keys, a function's parameters, and the defaults of each are written beside the code, never in this README: on the type, in the doc comment over each prop or key with its default stated there, and in the doc comment on the component or function, which says what it is for and how it behaves. Each component's page in [the Storybook](https://ui.atelic.me) is built from those comments, and its stories show it working. This README holds what the code cannot say: how to install the package, how its parts fit together, and why they are built as they are. Where a section here names a piece, it names the file to read for the contract.
+
 ## Component Index
 
 Every export, grouped by the entry it is imported from. The Storybook column links the docs page on [ui.atelic.me](https://ui.atelic.me), the package's Storybook, that shows it; none marks an export that draws nothing. The composed documents (the writeup, the read, the monthly page, the note, and the sealed document) are not here: since 2.0.0 they live in [`@atelic-action/artifact`](https://github.com/atelic-action/artifact), which builds them from the pieces this package exports.
