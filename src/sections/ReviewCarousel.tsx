@@ -64,9 +64,12 @@ export interface ReviewCarouselProps {
 	/**
 	 * The lines of quote the card shows (default 6); a longer quote scrolls
 	 * inside them, faded at the edge with more beyond it (`ScrollFade`), so
-	 * one long review never makes the card tall (9.12.0).
+	 * one long review never makes the card tall (9.12.0). `false` sets no
+	 * cap: every quote shows whole and nothing scrolls, so a page with one
+	 * review shows it all at any text size, the card as tall as its longest
+	 * quote.
 	 */
-	quoteLines?: number;
+	quoteLines?: number | false;
 	/**
 	 * The accessible name of a quote that scrolls, heard when it takes
 	 * focus. Defaults to "Review text" (9.12.0).
@@ -305,9 +308,13 @@ export function ReviewCarousel({
 								>
 									<blockquote className="rvc-quote">
 										{/* Every slide hears the review shown, so each opens at its top. */}
-										<ScrollFade lines={quoteLines} ariaLabel={quoteLabel} resetKey={index}>
-											“{item.quote}”
-										</ScrollFade>
+										{quoteLines === false ? (
+											<>“{item.quote}”</>
+										) : (
+											<ScrollFade lines={quoteLines} ariaLabel={quoteLabel} resetKey={index}>
+												“{item.quote}”
+											</ScrollFade>
+										)}
 									</blockquote>
 									<figcaption className="rvc-who">
 										{item.rating != null && (

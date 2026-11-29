@@ -594,3 +594,24 @@ export const CompactLeadAloneEyebrowPhone: Story = {
 		await expect(Math.abs(eyebrow.left - score.left)).toBeLessThan(2);
 	},
 };
+
+/**
+ * `quoteLines={false}` sets no cap: a page with one long review shows it
+ * whole on a phone, and nothing in the card scrolls.
+ */
+export const WholeQuotePhone: Story = {
+	globals: pin("phone"),
+	args: { items: [longestReview], quoteLines: false, quoteLabel: "The whole review" },
+	play: async ({ canvas }) => {
+		const quote = shown(canvas).querySelector("blockquote") as HTMLElement;
+		await expect(
+			within(shown(canvas)).queryByRole("region", { name: "The whole review" }),
+		).toBeNull();
+		// Nothing inside the quote is a box that scrolls.
+		for (const box of [quote, ...quote.querySelectorAll<HTMLElement>("*")]) {
+			await expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight + 1);
+		}
+		await expect(quote).toHaveTextContent(longestReview.quote);
+		await expectNoSidewaysScroll();
+	},
+};
