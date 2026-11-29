@@ -117,8 +117,7 @@ export interface Destination<Fields = Record<string, unknown>> {
 	 * Whether the relay tries this destination once more when it is down.
 	 * Defaults to true (10.1.0). False gives it one try, with no wait after
 	 * it, while the other destinations still get their second. Set it to
-	 * false when the client `send` calls already
-	 * retries, since the relay's second try would multiply the client's own.
+	 * false when the client `send` calls already retries, since the relay's second try would multiply the client's own.
 	 * It changes no other destination, and `send` must still be safe to call
 	 * twice.
 	 */

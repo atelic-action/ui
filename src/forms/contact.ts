@@ -428,7 +428,8 @@ function visitorEmail(read: ContactFields, fields: ContactField[]): string | und
  * address and a number a phone can dial are links. A field with
  * `show: false` is left out, the name and the message included. The subject
  * is `Website inquiry:` and the first of the `subject` keys that holds
- * anything (`subjectText`), or "General" when none does. A reply goes to
+ * anything (`subjectText`), or "General" when none does, with `[Canary] `
+ * in front of it on a canary's. A reply goes to
  * the first email field's address. `checked` false (a guard that could not
  * answer) adds a line to the footer saying so (`UNCHECKED_LINE`).
  */
@@ -499,7 +500,10 @@ export const GUARD_REFUSAL =
  * took the copy to the visitor; 400 `{ ok: false, error }` with words for
  * the visitor saying what to fix; 403 `{ ok: false, code: "guard", error }`
  * when the guard refused it; 500 when it cannot deliver at all; and 502
- * when no destination took it. The honeypot's quiet success is the answer a
+ * when no destination took it, with `renew: true` in the body when every
+ * destination refused the submission's id, which tells the form to make a
+ * new id before the next try. A canary is answered 200 `{ ok, id, to }`,
+ * naming the inbox it went to. The honeypot's quiet success is the answer a
  * real send with the same token would usually get (`receipt` true only when
  * the endpoint has a receipt turned on and the body carried a token, false
  * otherwise), so a bot learns nothing from it. A form that sends a token to

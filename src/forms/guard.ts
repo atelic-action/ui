@@ -208,8 +208,8 @@ async function verdictOf(response: Response): Promise<GuardVerdict> {
  * that cannot run, reported on every send. The marketing template's
  * `api/contact.ts` and contact page are the wiring to copy. The guard is
  * proven on a production deploy with the real secret, where a made up token
- * is refused with a 403. Cloudflare
- * lists the test keys on its Turnstile testing page.
+ * is refused with a 403. Cloudflare lists the test keys on its Turnstile
+ * testing page.
  */
 export function turnstileGuard(options: TurnstileOptions = {}): Guard {
 	const timeoutMs = options.timeoutMs ?? DEFAULT_GUARD_TIMEOUT_MS;

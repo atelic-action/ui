@@ -16,9 +16,10 @@
  * too far, or a time off the grid or too late to finish by closing is
  * refused by name, with the step it belongs to, as are a kind not on the
  * list, a way the kind or the material does not offer, a missing name,
- * phone, or email, a number nobody can dial, and a visit with no street),
- * checks it can deliver, asks
- * the guard when the site names one, and hands the submission to the relay:
+ * phone, or email, a malformed email, a number nobody can dial, a field
+ * over its character limit, a required Source answer left out, and a visit
+ * with no street), checks it can deliver, asks the guard when the site
+ * names one, and hands the submission to the relay:
  * the office's email through Resend, carrying everything the customer
  * entered with the requested day and time leading, then the site's other
  * destinations, all at once. With a confirmation turned on, a request the
@@ -30,7 +31,10 @@
  * 400 with a `code` naming the step (`what`, `when`, `who`) when the request
  * is refused, 403 when the guard refused it, 500 when it cannot deliver at
  * all, and 502 when no destination took it, so a request nobody at the
- * business was told about is never answered as sent.
+ * business was told about is never answered as sent. A 502 carries
+ * `renew: true` when every destination refused the request's id, which
+ * tells the form to make a new id before the next try, and a canary is
+ * answered 200 `{ ok, id, to }`.
  *
  * Env (set on the Vercel project): RESEND_API_KEY; SCHEDULE_TO, the office's
  * inbox for requests, or several split by commas, falling back to

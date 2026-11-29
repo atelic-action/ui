@@ -66,7 +66,8 @@ export interface NavItem {
  * the not found opener 0.72 on top and 0.5 below, and the `FeatureDetail`
  * rows 0.6. `--block-gap` is the space between a section's heading and the
  * grid under it (`FeatureGrid`, `ProfileCards`, `LinkColumns`,
- * `CalloutPanel`, and `Gallery` at 0.77 of it), and `--card-min` the least a
+ * `CalloutPanel`, and `Gallery` at 0.77 of it, and under a `SectionHeading`
+ * a `GridLayout`, an `ExpandList`, and a FAQ group), and `--card-min` the least a
  * `FeatureGrid` card stands. A site that wants its own value sets the
  * property on `.atelic-ui` in its own sheet, outside the layer.
  * `ArtifactShell` pins `comfortable`, and the app shell reads none of these.

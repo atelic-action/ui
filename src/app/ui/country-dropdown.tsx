@@ -163,7 +163,8 @@ const CountryDropdownComponent = (
 CountryDropdownComponent.displayName = "CountryDropdown";
 /**
  * A searchable dropdown of the countries, each shown by its name alone from
- * the bundled `country-data-list`, so nothing is fetched. The popover is
+ * `country-data-list`, an optional peer the app installs, so nothing is
+ * fetched. The popover is
  * named by `ariaLabel`, and its search sits above the list, never inside the
  * listbox, which holds only its options. "Not specified" clears the choice.
  */

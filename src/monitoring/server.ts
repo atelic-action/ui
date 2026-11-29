@@ -328,7 +328,7 @@ export function buildEnvelope(
  * failure. With no DSN it sends nothing. The report is a Sentry envelope
  * posted to the ingest the DSN names, carrying the stack's frames, the
  * runtime as a tag, the release, and the environment, and the send waits
- * two seconds at most.
+ * two seconds at most unless `timeoutMs` sets another limit.
  */
 export async function reportServerError(
 	error: unknown,
