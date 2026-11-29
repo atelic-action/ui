@@ -1119,6 +1119,10 @@
 		min-width: 0;
 		border-bottom: 0;
 	}
+	/* Same weight as the light sheet's row rule, which comes later. */
+	.atelic-ui .mobile-menu.is-light .mm-group-row .mm-group-label {
+		border-bottom: 0;
+	}
 	.atelic-ui .mobile-menu .mm-group-toggle {
 		flex: none;
 		display: grid;

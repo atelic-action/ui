@@ -784,6 +784,9 @@ const linkedGroup: Story["play"] = async ({ canvas, userEvent, args, step }) => 
 			);
 		},
 	);
+	await step("the linked label draws no rule of its own over the row's", async () => {
+		await expect(getComputedStyle(label()).borderBottomWidth).toBe("0px");
+	});
 	await step("the chevron opens the group, and again closes it", async () => {
 		await userEvent.click(chevron());
 		await expect(chevron()).toHaveAttribute("aria-expanded", "true");
