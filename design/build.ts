@@ -56,7 +56,7 @@ const CAPS = {
 	font: 1 * MB,
 };
 
-/** The four components the source gives no doc comment, summarized here. */
+/** The components the source gives no doc comment, summarized here. */
 const WRITTEN_SUMMARIES: Record<string, string> = {
 	PrimaryButton:
 		"A page's call to action: the large primary button with the arrow, the one shape every hero, case study, and closing section uses, so no page picks a variant and a size by hand.",
