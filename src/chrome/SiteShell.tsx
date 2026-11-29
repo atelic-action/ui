@@ -211,6 +211,7 @@ export function SiteShell({
 		label: item.label,
 		href: withBase(item.to),
 		allLabel: item.allLabel,
+		labelLinks: item.labelLinks,
 		// A section of a kind this version does not know is dropped here, before
 		// the mapping below would read fields it does not have.
 		columns: item.columns?.filter(isKnownSection).map(section),
@@ -274,6 +275,7 @@ export function SiteShell({
 					hideCTA={hideNavCTA}
 					contact={{ phone: site.phone, email: site.email, address: site.address }}
 					phones={site.header?.phones}
+					groupToggleLabel={site.header?.groupToggleLabel}
 					menuLabel={site.menuLabel}
 					menuSurface={site.menu?.surface}
 					burger={site.menu?.burger}

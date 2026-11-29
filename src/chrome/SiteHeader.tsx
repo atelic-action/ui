@@ -23,7 +23,7 @@ import type {
 } from "../types";
 import { BrandLockup } from "./BrandLockup";
 import { NavMegaPanel } from "./NavMegaPanel";
-import { groupHrefs, isGroup } from "./navSections";
+import { GROUP_TOGGLE_LABEL, groupHrefs, groupToggleName, isGroup } from "./navSections";
 import { SiteMenu } from "./SiteMenu";
 
 /**
@@ -72,6 +72,13 @@ export interface SiteHeaderProps {
 	 * the burger is its three lines alone, named "Open menu" or "Close menu".
 	 */
 	menuLabel?: string;
+	/**
+	 * The name of the chevron that opens a group whose label is a link
+	 * (`labelLinks`), on a desktop and in the phone menu, with `{label}`
+	 * standing for the group's label. Defaults to "Show {label} menu", which
+	 * also stands in for words with no `{label}`, so no two chevrons share a name.
+	 */
+	groupToggleLabel?: string;
 	/** The phone menu's sheet, `dark` (the default) or `light` (see `SiteMenu`). */
 	menuSurface?: SiteMenuSurface;
 	/** How the burger is drawn: the lines before its words, an outlined pill. Both off by default. */
@@ -79,7 +86,7 @@ export interface SiteHeaderProps {
 }
 
 /** The keys that move focus along the bar and down into an open panel. */
-const BAR_ITEMS = ".nav-links > a, .nav-links .nav-group-btn";
+const BAR_ITEMS = ".nav-links > a, .nav-links .nav-group-link, .nav-links .nav-group-btn";
 const PANEL_ITEMS = "a[href], button:not([disabled])";
 
 /**
@@ -114,6 +121,16 @@ function phoneName(phone: HeaderPhone): string {
  * steps into a panel, and up and down walk the panel's links. A closed panel
  * stays in the HTML, `inert`, so its links are crawlable and out of the tab
  * order.
+ *
+ * A group with `labelLinks` follows the disclosure navigation pattern with
+ * top level links: its label is a link to the group's own page, marked
+ * `aria-current="page"` there, and the chevron beside it is the panel's own
+ * button, named by `groupToggleLabel`. A mouse over either still opens the
+ * panel; a click or a tap on the label follows it, and on the chevron pins
+ * or closes the panel. The keyboard meets the label, then the chevron, which
+ * opens on Enter, Space, or the down arrow (the down arrow stepping into the
+ * panel) rather than on focus. The two read as one entry on the bar, and the
+ * chevron is a full finger's width and height.
  */
 export function SiteHeader({
 	brand,
@@ -126,6 +143,7 @@ export function SiteHeader({
 	contact,
 	phones,
 	menuLabel,
+	groupToggleLabel = GROUP_TOGGLE_LABEL,
 	menuSurface = "dark",
 	burger,
 }: SiteHeaderProps) {
@@ -154,9 +172,12 @@ export function SiteHeader({
 	};
 
 	// Escape and a click outside the header close whatever is open, pinned or
-	// not; Escape hands focus back to the group's control when it was inside.
+	// not; Escape hands focus back to the group's control when it was in the
+	// closing panel, and leaves it where it is on the bar (a linked group's
+	// label keeps it, as its chevron does).
 	useDismiss(openGroup !== null, headerRef, (reason) => {
-		if (reason === "escape" && headerRef.current?.contains(document.activeElement)) {
+		const panel = document.getElementById(`${baseId}p${openGroup}`);
+		if (reason === "escape" && panel?.contains(document.activeElement)) {
 			document.getElementById(`${baseId}g${openGroup}`)?.focus();
 		}
 		close();
@@ -257,7 +278,63 @@ export function SiteHeader({
 									onBlur={onNavBlur}
 								>
 									{links.map((link, index) =>
-										isGroup(link) ? (
+										isGroup(link) && link.labelLinks ? (
+											<div
+												className="nav-item is-split"
+												// biome-ignore lint/suspicious/noArrayIndexKey: as above, entries may share an href
+												key={index}
+												data-open={openGroup === index || undefined}
+												onPointerEnter={(event) => {
+													if (event.pointerType !== "mouse") return;
+													if (openGroup !== index) {
+														setOpenGroup(index);
+														setPinned(false);
+													}
+												}}
+											>
+												<a
+													className={["nav-group-link", isCurrent(link) && "is-current"]
+														.filter(Boolean)
+														.join(" ")}
+													href={link.href}
+													aria-current={currentPath === link.href ? "page" : undefined}
+													onClick={close}
+												>
+													{link.label}
+												</a>
+												<button
+													type="button"
+													id={`${baseId}g${index}`}
+													className="nav-group-btn nav-group-toggle"
+													aria-expanded={openGroup === index}
+													aria-controls={`${baseId}p${index}`}
+													aria-label={groupToggleName(groupToggleLabel, link.label)}
+													onClick={() => {
+														if (openGroup === index && pinned) close();
+														else {
+															setOpenGroup(index);
+															setPinned(true);
+														}
+													}}
+													onKeyDown={(event) => {
+														if (event.key !== "ArrowDown") return;
+														event.preventDefault();
+														setOpenGroup(index);
+														setPinned(true);
+														setFocusPanel(true);
+													}}
+												>
+													<ChevronDown className="nav-chevron" size={16} aria-hidden="true" />
+												</button>
+												<NavMegaPanel
+													id={`${baseId}p${index}`}
+													group={link}
+													open={openGroup === index}
+													currentPath={currentPath}
+													onNavigate={close}
+												/>
+											</div>
+										) : isGroup(link) ? (
 											// biome-ignore lint/suspicious/noArrayIndexKey: a one page site points several entries at one page or anchor, so the place keeps the key unique; the bar never reorders
 											<div className="nav-item" key={index}>
 												<button
@@ -412,6 +489,7 @@ export function SiteHeader({
 					phones={barPhones.length > 0 ? barPhones : undefined}
 					currentPath={currentPath}
 					surface={menuSurface}
+					groupToggleLabel={groupToggleLabel}
 					brand={brand}
 				/>
 			)}

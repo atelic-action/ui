@@ -79,6 +79,13 @@ export interface NavLink {
 	 * group, e.g. "All services". Off unless given.
 	 */
 	allLabel?: string;
+	/**
+	 * Makes a group's label a link to its own page (`href`), with the chevron
+	 * beside it the control that opens the panel, on a desktop and in the
+	 * phone menu alike. Off by default: the label is the control, and the
+	 * group's page is reached from inside the panel.
+	 */
+	labelLinks?: boolean;
 }
 
 /** A link indented under a column link, joined to it by an elbow. */

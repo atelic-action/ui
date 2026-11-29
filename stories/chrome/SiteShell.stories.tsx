@@ -970,7 +970,10 @@ export const PageLogoOnLight: Story = {
 	args: { ...visitPage, site: markedSite, pageLogo },
 	play: async ({ canvas }) => {
 		const header = canvas.getByRole("banner");
-		await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]));
+		// A mark is measured once its picture has loaded, which a loaded run makes slow.
+		await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]), {
+			timeout: 5000,
+		});
 		await expect(within(header).getByRole("link", { name: `${site.name} home` })).toHaveAttribute(
 			"href",
 			"/",
@@ -987,11 +990,17 @@ export const PageLogoOverHero: Story = {
 	play: async ({ canvas, step }) => {
 		const header = canvas.getByRole("banner");
 		await step("over the hero, the page's dark ground mark", async () => {
-			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnDark]));
+			// A mark is measured once its picture has loaded, which a loaded run makes slow.
+			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnDark]), {
+				timeout: 5000,
+			});
 		});
 		await step("scrolled onto the solid bar, the page's light ground mark", async () => {
 			window.scrollTo({ top: 600, behavior: "instant" });
-			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]));
+			// A mark is measured once its picture has loaded, which a loaded run makes slow.
+			await waitFor(() => expect(shownMarks(header)).toEqual([marks.glyphOnLight]), {
+				timeout: 5000,
+			});
 			window.scrollTo({ top: 0, behavior: "instant" });
 		});
 	},

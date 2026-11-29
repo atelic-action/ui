@@ -53,3 +53,16 @@ export function groupHrefs(group: NavLink): string[] {
 	}
 	return hrefs;
 }
+
+/** The words that name a group's chevron when its label is a link, before the label is filled in. */
+export const GROUP_TOGGLE_LABEL = "Show {label} menu";
+
+/**
+ * A group's chevron's name: the words given, with `{label}` replaced by the
+ * group's label. Words with no `{label}` would name every chevron alike, so
+ * they give way to the default, "Show {label} menu".
+ */
+export function groupToggleName(template: string, label: string): string {
+	const words = template.includes("{label}") ? template : GROUP_TOGGLE_LABEL;
+	return words.split("{label}").join(label);
+}

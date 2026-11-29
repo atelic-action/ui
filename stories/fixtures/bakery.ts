@@ -124,6 +124,11 @@ export const groupedLinks: NavLink[] = [
 	{ label: "Visit", href: "/visit" },
 ];
 
+/** The grouped nav with every group's label a link to its own page (`labelLinks`). */
+export const linkedGroups: NavLink[] = groupedLinks.map((link) =>
+	link.columns ? { ...link, labelLinks: true } : link,
+);
+
 /** The grouped nav in the config's shape (`to` where the header takes `href`). */
 export const groupedNav: NavItem[] = groupedLinks.map(({ href, ...item }) => ({
 	...item,

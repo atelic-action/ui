@@ -18,7 +18,13 @@ import type {
 } from "../types";
 import { BrandLockup } from "./BrandLockup";
 import { NavBadge } from "./NavBadge";
-import { isGroup, isLinkColumn, panelSections } from "./navSections";
+import {
+	GROUP_TOGGLE_LABEL,
+	groupToggleName,
+	isGroup,
+	isLinkColumn,
+	panelSections,
+} from "./navSections";
 
 /** A number as the menu lists it: the header's, or the contact block's one phone. */
 type MenuPhone = LabeledPhone;
@@ -74,6 +80,13 @@ export interface SiteMenuProps {
 	surface?: SiteMenuSurface;
 	/** The identity the light sheet's top row draws, linking home. */
 	brand?: Brand;
+	/**
+	 * The name of the chevron that opens a group whose label is a link
+	 * (`labelLinks`), with `{label}` standing for the group's label.
+	 * Defaults to "Show {label} menu", which also stands in for words with
+	 * no `{label}`, so no two chevrons share a name.
+	 */
+	groupToggleLabel?: string;
 }
 
 /**
@@ -88,7 +101,10 @@ export interface SiteMenuProps {
  * columns under it and closes whichever group was open. Every group starts
  * closed each time the menu opens, the one holding the current page
  * included, so the menu always opens on the short list of entries. A closed
- * group's links stay in the HTML, `inert`.
+ * group's links stay in the HTML, `inert`. A group with `labelLinks` splits
+ * its row: the label is a link to the group's own page that closes the menu
+ * as it is followed, and the chevron beside it, named by
+ * `groupToggleLabel`, opens and closes the accordion.
  *
  * Two sheets share every behavior and differ in look alone (`surface`): the
  * dark one, and the light one with the lockup across the top and the call to
@@ -106,6 +122,7 @@ export function SiteMenu({
 	label = "Menu",
 	surface = "dark",
 	brand,
+	groupToggleLabel = GROUP_TOGGLE_LABEL,
 }: SiteMenuProps) {
 	const light = surface === "light";
 	// The header's numbers, when there are any; an empty list is none, so the
@@ -182,16 +199,40 @@ export function SiteMenu({
 		isGroup(link) ? (
 			// biome-ignore lint/suspicious/noArrayIndexKey: a one page site points several entries at one page or anchor, so the place keeps the key unique; the menu never reorders
 			<div className="mm-group" key={i}>
-				<button
-					type="button"
-					className="mm-link mm-group-btn"
-					aria-expanded={openGroup === i}
-					aria-controls={`${groupId}${i}`}
-					onClick={() => setOpenGroup((current) => (current === i ? null : i))}
-				>
-					<span>{link.label}</span>
-					<ChevronDown className="mm-chevron" size={light ? 20 : 22} aria-hidden="true" />
-				</button>
+				{link.labelLinks ? (
+					// The label is the group's own page, and the chevron the accordion's button.
+					<div className="mm-group-row">
+						<a
+							className="mm-link mm-group-label"
+							href={link.href}
+							onClick={close}
+							aria-current={currentPath === link.href ? "page" : undefined}
+						>
+							<span className="mm-label">{link.label}</span>
+						</a>
+						<button
+							type="button"
+							className="mm-group-toggle"
+							aria-expanded={openGroup === i}
+							aria-controls={`${groupId}${i}`}
+							aria-label={groupToggleName(groupToggleLabel, link.label)}
+							onClick={() => setOpenGroup((current) => (current === i ? null : i))}
+						>
+							<ChevronDown className="mm-chevron" size={light ? 20 : 22} aria-hidden="true" />
+						</button>
+					</div>
+				) : (
+					<button
+						type="button"
+						className="mm-link mm-group-btn"
+						aria-expanded={openGroup === i}
+						aria-controls={`${groupId}${i}`}
+						onClick={() => setOpenGroup((current) => (current === i ? null : i))}
+					>
+						<span>{link.label}</span>
+						<ChevronDown className="mm-chevron" size={light ? 20 : 22} aria-hidden="true" />
+					</button>
+				)}
 				<div
 					id={`${groupId}${i}`}
 					className={["mm-group-panel", openGroup === i && "is-open"].filter(Boolean).join(" ")}

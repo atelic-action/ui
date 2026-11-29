@@ -327,8 +327,9 @@
 		color: color-mix(in srgb, var(--surface) 96%, var(--on-dark));
 	}
 	.atelic-ui .nav.nav-dark .nav-links > a:hover,
-	.atelic-ui .nav.nav-dark .nav-links .nav-group-btn:hover,
-	.atelic-ui .nav.nav-dark .nav-links .nav-group-btn[aria-expanded="true"] {
+	.atelic-ui .nav.nav-dark .nav-links .nav-group-btn:not(.nav-group-toggle):hover,
+	.atelic-ui .nav.nav-dark .nav-links .nav-group-btn:not(.nav-group-toggle)[aria-expanded="true"],
+	.atelic-ui .nav.nav-dark .nav-links .nav-item.is-split:is(:hover, [data-open]) {
 		background: color-mix(in srgb, var(--on-dark) 8%, transparent);
 	}
 	.atelic-ui .nav.nav-dark .nav-links > a.active,
@@ -368,6 +369,64 @@
 	.atelic-ui .nav-group-btn[aria-expanded="true"] .nav-chevron {
 		transform: rotate(180deg);
 		opacity: 1;
+	}
+	/* A group whose label is a link (labelLinks): the label and its chevron
+	   read as one pill, the pill carrying the hover and the open state the
+	   control alone carries otherwise. The label keeps the entry's words and
+	   its left padding; the chevron is its own button, a finger's width and
+	   height, its extra height taken back from the bar so the pill stands
+	   as tall as the other entries. */
+	.atelic-ui .nav-item.is-split {
+		align-items: center;
+		border-radius: var(--radius-pill);
+		transition:
+			background 0.15s,
+			color 0.15s;
+	}
+	.atelic-ui .nav-item.is-split:hover {
+		background: var(--hover-tint);
+	}
+	.atelic-ui .nav-item.is-split[data-open] {
+		background: var(--nav-open-bg, var(--hover-tint));
+		color: var(--nav-open-ink);
+	}
+	.atelic-ui .nav-links .nav-group-link {
+		padding: 8px 0 8px 14px;
+		border-radius: var(--radius-pill);
+		font-weight: var(--weight-semibold);
+		font-size: 0.95rem;
+		white-space: nowrap;
+	}
+	/* Its right edge takes back the bar's gap, so the entry after it stands
+	   where it would and the split costs the bar only the chevron's extra
+	   width over the control's own. */
+	.atelic-ui .nav-links .nav-group-btn.nav-group-toggle {
+		justify-content: flex-start;
+		min-width: 44px;
+		min-height: 44px;
+		margin-block: -3px;
+		margin-right: -4px;
+		padding: 0 0 0 6px;
+		background: none;
+	}
+	.atelic-ui .nav-group-link:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+	/* The linked label marks where the reader is as the group's control does:
+	   the primary's words and the underline on the light bar, the bar's own
+	   words and the underline over a hero, the bright primary on the dark bar. */
+	.atelic-ui .nav-links .nav-group-link.is-current {
+		color: var(--primary-ink, var(--primary));
+		text-decoration-line: underline;
+		text-decoration-thickness: 2px;
+		text-underline-offset: 6px;
+	}
+	.atelic-ui .nav.is-transparent .nav-links .nav-group-link.is-current {
+		color: var(--on-dark);
+	}
+	.atelic-ui .nav.nav-dark .nav-links .nav-group-link.is-current {
+		color: var(--primary-bright);
 	}
 	.atelic-ui .nav-links > a:focus-visible,
 	.atelic-ui .nav-group-btn:focus-visible,
@@ -1045,8 +1104,33 @@
 		color: var(--primary-bright);
 		transition: transform 0.2s ease;
 	}
-	.atelic-ui .mobile-menu .mm-group-btn[aria-expanded="true"] .mm-chevron {
+	.atelic-ui .mobile-menu :is(.mm-group-btn, .mm-group-toggle)[aria-expanded="true"] .mm-chevron {
 		transform: rotate(180deg);
+	}
+	/* A group whose label is a link (labelLinks): the label is the row's
+	   link, and the chevron beside it the accordion's own button, a finger's
+	   width and height at least. */
+	.atelic-ui .mobile-menu .mm-group-row {
+		display: flex;
+		align-items: stretch;
+	}
+	.atelic-ui .mobile-menu .mm-group-row .mm-group-label {
+		flex: 1;
+		min-width: 0;
+		border-bottom: 0;
+	}
+	/* Same weight as the light sheet's row rule, which comes later. */
+	.atelic-ui .mobile-menu.is-light .mm-group-row .mm-group-label {
+		border-bottom: 0;
+	}
+	.atelic-ui .mobile-menu .mm-group-toggle {
+		flex: none;
+		display: grid;
+		place-items: center;
+		min-width: 44px;
+		min-height: 44px;
+		margin-right: -10px;
+		color: inherit;
 	}
 	.atelic-ui .mobile-menu .mm-group-panel {
 		display: none;
@@ -1226,7 +1310,12 @@
 	}
 	/* The open group's label and chevron take the primary's words. */
 	.atelic-ui .mobile-menu.is-light .mm-group-btn[aria-expanded="true"],
-	.atelic-ui .mobile-menu.is-light .mm-group-btn[aria-expanded="true"] .mm-chevron {
+	.atelic-ui .mobile-menu.is-light .mm-group-btn[aria-expanded="true"] .mm-chevron,
+	.atelic-ui .mobile-menu.is-light .mm-group-toggle[aria-expanded="true"] .mm-chevron,
+	.atelic-ui
+		.mobile-menu.is-light
+		.mm-group-row:has(.mm-group-toggle[aria-expanded="true"])
+		.mm-group-label {
 		color: var(--primary-ink, var(--primary));
 	}
 	.atelic-ui .mobile-menu.is-light .mm-group-panel {

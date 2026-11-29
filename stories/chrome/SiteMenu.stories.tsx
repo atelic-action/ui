@@ -9,6 +9,7 @@ import {
 	cta,
 	flatLinks,
 	groupedLinks,
+	linkedGroups,
 	phone,
 	phones,
 	sectionedLinks,
@@ -754,5 +755,80 @@ export const LightMenuRule: Story = {
 		const menu = within(await openMenu(canvas, userEvent));
 		const row = menu.getByRole("link", { name: "Visit" });
 		await expect(getComputedStyle(row).borderBottomColor).toBe("rgb(180, 160, 120)");
+	},
+};
+
+/**
+ * A group whose label is a link (`labelLinks`): the row's label is a link to
+ * the group's own page, which closes the menu as it is followed, and the
+ * chevron beside it, named "Show Menu menu", opens and closes the accordion;
+ * each is a finger's width and height at least.
+ */
+const linkedGroup: Story["play"] = async ({ canvas, userEvent, args, step }) => {
+	let menu = within(await openMenu(canvas, userEvent));
+	const label = () => menu.getByRole("link", { name: "Menu" });
+	const chevron = () => menu.getByRole("button", { name: "Show Menu menu" });
+	await step(
+		"the label links to the group's page, the chevron is the closed accordion's button",
+		async () => {
+			await expect(label()).toHaveAttribute("href", "/menu");
+			await expect(chevron()).toHaveAttribute("aria-expanded", "false");
+			await expect(menu.queryByRole("button", { name: "Menu" })).toBeNull();
+			for (const part of [label(), chevron()]) {
+				const box = part.getBoundingClientRect();
+				await expect(box.height).toBeGreaterThanOrEqual(44);
+				await expect(box.width).toBeGreaterThanOrEqual(44);
+			}
+			await expect(chevron().getBoundingClientRect().left).toBeGreaterThanOrEqual(
+				label().getBoundingClientRect().right - 1,
+			);
+		},
+	);
+	await step("the linked label draws no rule of its own over the row's", async () => {
+		await expect(getComputedStyle(label()).borderBottomWidth).toBe("0px");
+	});
+	await step("the chevron opens the group, and again closes it", async () => {
+		await userEvent.click(chevron());
+		await expect(chevron()).toHaveAttribute("aria-expanded", "true");
+		await expect(menu.getByRole("link", { name: "Morning buns" })).toBeVisible();
+		await userEvent.click(chevron());
+		await expect(chevron()).toHaveAttribute("aria-expanded", "false");
+		await expect(menu.queryByRole("link", { name: "Morning buns" })).toBeNull();
+	});
+	await step("the label is followed and closes the menu", async () => {
+		await userEvent.click(label());
+		await expect(canvas.queryByRole("dialog")).toBeNull();
+		await expect(args.onClose).toHaveBeenCalledOnce();
+	});
+	await step("on the group's page the label is the current page", async () => {
+		menu = within(await openMenu(canvas, userEvent));
+		await expect(label()).toHaveAttribute("aria-current", "page");
+	});
+};
+
+export const LinkedGroup: Story = {
+	args: { links: linkedGroups, currentPath: "/menu" },
+	play: linkedGroup,
+};
+
+/** The same on the light sheet. */
+export const LightLinkedGroup: Story = {
+	args: { ...light, links: linkedGroups, currentPath: "/menu" },
+	play: linkedGroup,
+};
+
+/** On the light sheet an open linked group's label takes the open group's color, as its chevron does. */
+export const LightLinkedGroupOpenColor: Story = {
+	args: { ...light, links: linkedGroups },
+	play: async ({ canvas, userEvent }) => {
+		const menu = within(await openMenu(canvas, userEvent));
+		const label = menu.getByRole("link", { name: "Menu" });
+		const chevron = menu.getByRole("button", { name: "Show Menu menu" });
+		const closed = getComputedStyle(label).color;
+		await userEvent.click(chevron);
+		await expect(chevron).toHaveAttribute("aria-expanded", "true");
+		const mark = chevron.querySelector("svg") as SVGElement;
+		await expect(getComputedStyle(label).color).not.toBe(closed);
+		await expect(getComputedStyle(label).color).toBe(getComputedStyle(mark).color);
 	},
 };
