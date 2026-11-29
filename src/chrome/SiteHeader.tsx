@@ -75,7 +75,8 @@ export interface SiteHeaderProps {
 	/**
 	 * The name of the chevron that opens a group whose label is a link
 	 * (`labelLinks`), on a desktop and in the phone menu, with `{label}`
-	 * standing for the group's label. Defaults to "Show {label} menu".
+	 * standing for the group's label. Defaults to "Show {label} menu", which
+	 * also stands in for words with no `{label}`, so no two chevrons share a name.
 	 */
 	groupToggleLabel?: string;
 	/** The phone menu's sheet, `dark` (the default) or `light` (see `SiteMenu`). */
@@ -171,9 +172,12 @@ export function SiteHeader({
 	};
 
 	// Escape and a click outside the header close whatever is open, pinned or
-	// not; Escape hands focus back to the group's control when it was inside.
+	// not; Escape hands focus back to the group's control when it was in the
+	// closing panel, and leaves it where it is on the bar (a linked group's
+	// label keeps it, as its chevron does).
 	useDismiss(openGroup !== null, headerRef, (reason) => {
-		if (reason === "escape" && headerRef.current?.contains(document.activeElement)) {
+		const panel = document.getElementById(`${baseId}p${openGroup}`);
+		if (reason === "escape" && panel?.contains(document.activeElement)) {
 			document.getElementById(`${baseId}g${openGroup}`)?.focus();
 		}
 		close();

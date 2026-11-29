@@ -1311,7 +1311,11 @@
 	/* The open group's label and chevron take the primary's words. */
 	.atelic-ui .mobile-menu.is-light .mm-group-btn[aria-expanded="true"],
 	.atelic-ui .mobile-menu.is-light .mm-group-btn[aria-expanded="true"] .mm-chevron,
-	.atelic-ui .mobile-menu.is-light .mm-group-toggle[aria-expanded="true"] .mm-chevron {
+	.atelic-ui .mobile-menu.is-light .mm-group-toggle[aria-expanded="true"] .mm-chevron,
+	.atelic-ui
+		.mobile-menu.is-light
+		.mm-group-row:has(.mm-group-toggle[aria-expanded="true"])
+		.mm-group-label {
 		color: var(--primary-ink, var(--primary));
 	}
 	.atelic-ui .mobile-menu.is-light .mm-group-panel {

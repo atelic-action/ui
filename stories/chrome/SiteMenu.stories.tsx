@@ -816,3 +816,19 @@ export const LightLinkedGroup: Story = {
 	args: { ...light, links: linkedGroups, currentPath: "/menu" },
 	play: linkedGroup,
 };
+
+/** On the light sheet an open linked group's label takes the open group's color, as its chevron does. */
+export const LightLinkedGroupOpenColor: Story = {
+	args: { ...light, links: linkedGroups },
+	play: async ({ canvas, userEvent }) => {
+		const menu = within(await openMenu(canvas, userEvent));
+		const label = menu.getByRole("link", { name: "Menu" });
+		const chevron = menu.getByRole("button", { name: "Show Menu menu" });
+		const closed = getComputedStyle(label).color;
+		await userEvent.click(chevron);
+		await expect(chevron).toHaveAttribute("aria-expanded", "true");
+		const mark = chevron.querySelector("svg") as SVGElement;
+		await expect(getComputedStyle(label).color).not.toBe(closed);
+		await expect(getComputedStyle(label).color).toBe(getComputedStyle(mark).color);
+	},
+};

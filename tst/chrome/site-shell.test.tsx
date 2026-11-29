@@ -184,6 +184,25 @@ describe("SiteShell", () => {
 		).toBeInTheDocument();
 	});
 
+	it("names every chevron apart when the site's words have no {label}", () => {
+		const group = (label: string) => ({
+			label,
+			to: `/${label.toLowerCase()}`,
+			labelLinks: true,
+			columns: [{ heading: label, links: [{ label: "All", href: `/${label.toLowerCase()}/all` }] }],
+		});
+		const site: SiteConfig = {
+			...testSite,
+			nav: [group("Bread"), group("Cakes")],
+			header: { groupToggleLabel: "Open submenu" },
+		};
+		renderShell({}, site);
+		const bar = within(screen.getByRole("navigation", { name: "Primary" }));
+		expect(bar.getByRole("button", { name: "Show Bread menu" })).toBeInTheDocument();
+		expect(bar.getByRole("button", { name: "Show Cakes menu" })).toBeInTheDocument();
+		expect(bar.queryByRole("button", { name: "Open submenu" })).toBeNull();
+	});
+
 	it("names a linked group's chevron Show {label} menu by default", () => {
 		const site: SiteConfig = {
 			...testSite,

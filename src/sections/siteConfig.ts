@@ -374,7 +374,8 @@ export interface SiteConfig {
 		/**
 		 * The name of the chevron that opens a group whose label is a link
 		 * (`labelLinks`), with `{label}` standing for the group's label.
-		 * Defaults to "Show {label} menu".
+		 * Defaults to "Show {label} menu", which also stands in for words with
+		 * no `{label}`, so no two chevrons share a name.
 		 */
 		groupToggleLabel?: string;
 	};
