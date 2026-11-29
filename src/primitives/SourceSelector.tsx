@@ -31,7 +31,11 @@ export interface SourceSelectorProps {
 	 * while such an answer is chosen; without, no detail field is drawn.
 	 */
 	detail?: string;
-	/** Called with the detail as it is typed (9.5.0). */
+	/**
+	 * Called with the detail as it is typed (9.5.0). `ScheduleRequestForm`
+	 * passes it and sends the words as `sourceDetail`; `ContactForm` does
+	 * not, so there an answer that asks for a detail draws no field.
+	 */
 	onDetailChange?: (detail: string) => void;
 	/** Beside the detail's label, such as "(optional)". Defaults to the select's `hint`. */
 	detailHint?: ReactNode;

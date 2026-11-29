@@ -748,6 +748,17 @@ const fiveGroups: NavLink[] = ["Bread", "Pastry", "Cakes", "Wholesale", "Caterin
 );
 
 /**
+ * The wide badge as a data URL, so the mark below asks the server for
+ * nothing: fetched from the Storybook server, its wait was as long as the
+ * busiest moment of the whole run made it, and past five seconds the story
+ * failed while nothing was wrong with the mark.
+ */
+// The same art as public/images/kestrel-badge-wide.svg, held as text so no bundler needs a loader for it.
+const wideBadgeSVG =
+	'<svg xmlns="http://www.w3.org/2000/svg" width="141" height="55" viewBox="0 0 141 55" role="img" aria-label="Kestrel Hollow Bakehouse, a made up bakery\'s wide badge mark">\n\t<rect x="1" y="1" width="139" height="53" rx="10" fill="#151515"/>\n\t<circle cx="27" cy="27.5" r="15" fill="none" stroke="#f6f1e7" stroke-width="2.5"/>\n\t<path d="M19 32c4-8 10-11 17-11-4 3-5 6-6 9 4-1 6 0 8 2-5-1-9 0-13 3" fill="#f6f1e7"/>\n\t<rect x="52" y="17" width="76" height="8" rx="4" fill="#f6f1e7"/>\n\t<rect x="52" y="31" width="58" height="6" rx="3" fill="#fc4a1a"/>\n</svg>';
+const wideBadge = `data:image/svg+xml,${encodeURIComponent(wideBadgeSVG)}`;
+
+/**
  * A wide mark (141 by 55) in a bar crowded with five groups, a number, and
  * the call to action at 1280: the lockup never shrinks, so the mark stands
  * at the theme's mark height and its own width.
@@ -756,20 +767,26 @@ export const WideMarkCrowdedBar: Story = {
 	args: {
 		brand: {
 			name: "Kestrel Hollow Bakehouse",
-			logo: { src: "/images/kestrel-badge-wide.svg", wordmark: false, alt: "Kestrel Hollow" },
+			logo: { src: wideBadge, wordmark: false, alt: "Kestrel Hollow" },
 		},
 		links: fiveGroups,
 		phones: [phones[0] as (typeof phones)[0]],
 		primaryCTA: { label: "Order for Saturday pickup", href: "/order" },
 		variant: "solid",
 	},
+	// A full buffer records nothing more, so the check below starts from an empty one.
+	beforeEach: () => performance.clearResourceTimings(),
 	play: async ({ canvas }) => {
 		const home = canvas.getByRole("link", { name: "Kestrel Hollow Bakehouse home" });
 		const mark = home.querySelector("img") as HTMLImageElement;
-		// The picture loads before it is measured; a loaded whole suite takes a while.
-		await waitFor(() => expect(mark.complete && mark.naturalWidth > 0).toBe(true), {
-			timeout: 5000,
-		});
+		// The picture is in the page already: decoding it asks no server.
+		await mark.decode();
+		await expect(mark.naturalWidth).toBeGreaterThan(0);
+		await expect(
+			performance
+				.getEntriesByType("resource")
+				.some((entry) => entry.name.includes("kestrel-badge-wide")),
+		).toBe(false);
 		const box = mark.getBoundingClientRect();
 		const height = Number.parseFloat(
 			getComputedStyle(home).getPropertyValue("--brand-mark-height"),

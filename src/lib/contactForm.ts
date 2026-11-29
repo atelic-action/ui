@@ -83,7 +83,11 @@ export function isPhoneNumber(value: string): boolean {
 	return toE164(value) !== null;
 }
 
-/** A US ZIP code, five digits or ZIP+4. */
+/**
+ * A US ZIP code, five digits or ZIP+4. US only on purpose: every consumer
+ * is a US business, and a pluggable check waits for the first one that is
+ * not.
+ */
 export function isZIP(value: string): boolean {
 	return /^\d{5}(-?\d{4})?$/.test(value.trim());
 }

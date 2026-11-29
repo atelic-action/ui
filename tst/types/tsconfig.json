@@ -1,0 +1,7 @@
+{
+  /* The type level tests: files that only have to compile, checked by
+     `bun run typecheck`. They never run. */
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["."]
+}

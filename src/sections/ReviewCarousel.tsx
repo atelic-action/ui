@@ -64,7 +64,10 @@ export interface ReviewCarouselProps {
 	/**
 	 * The lines of quote the card shows (default 6); a longer quote scrolls
 	 * inside them, faded at the edge with more beyond it (`ScrollFade`), so
-	 * one long review never makes the card tall (9.12.0).
+	 * one long review never makes the card tall (9.12.0). `0` sets no cap,
+	 * and a negative number reads as `0`: every quote shows whole and
+	 * nothing scrolls, so a page with one review shows it all at any text
+	 * size, the card as tall as its longest quote.
 	 */
 	quoteLines?: number;
 	/**
@@ -118,7 +121,8 @@ const MOST_REVIEWS = 10;
  * tallest slide's part: the card holds one height, the quote always starts
  * at the top, and the divider, the stars, the name, and the detail sit in
  * the same place for every review, a review with no stars or no detail
- * keeping their room. Stepping opens each quote at its top.
+ * keeping their room. Stepping opens each quote at its top. With one review,
+ * or none, there is nowhere to step, so no dots and no arrows are drawn.
  *
  * Per-review stars are opt-in per item (`rating`), like `ReviewWall`:
  * render them only when the source actually shows them. A review with a
@@ -304,9 +308,13 @@ export function ReviewCarousel({
 								>
 									<blockquote className="rvc-quote">
 										{/* Every slide hears the review shown, so each opens at its top. */}
-										<ScrollFade lines={quoteLines} ariaLabel={quoteLabel} resetKey={index}>
-											“{item.quote}”
-										</ScrollFade>
+										{quoteLines <= 0 ? (
+											<>“{item.quote}”</>
+										) : (
+											<ScrollFade lines={quoteLines} ariaLabel={quoteLabel} resetKey={index}>
+												“{item.quote}”
+											</ScrollFade>
+										)}
 									</blockquote>
 									<figcaption className="rvc-who">
 										{item.rating != null && (

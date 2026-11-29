@@ -8,7 +8,7 @@ export interface BubbleProps {
 	 * icon, and on a small badge at the lower right rim when there is one.
 	 */
 	num?: string;
-	/** 36, 48, or 60 pixels across. */
+	/** `sm`, `md` (the default), or `lg`: 36, 48, or 60 pixels across. */
 	size?: "sm" | "md" | "lg";
 	/** Lifts the fill for a dark band, the way the chip's dark form does. */
 	onDark?: boolean;

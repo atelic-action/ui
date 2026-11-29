@@ -29,6 +29,7 @@ export interface HeroProps {
 		 * CSS object-position anchoring the photo's subject, e.g. "27% 35%".
 		 * Narrow viewports crop the sides of a cover-fit hero; without an
 		 * anchor the default center crop can push the subject out of frame.
+		 * It holds at every width, in either layout.
 		 */
 		position?: string;
 	};
@@ -47,12 +48,17 @@ export interface HeroProps {
 	 * `overlay`, the default, sets the copy over a full bleed photo a screen
 	 * tall. `split` sets the copy and its actions on the primary field on one
 	 * side and the photo on the other, at the height the copy needs, stacking
-	 * with the photo first on a phone; the scroll cue is left out.
+	 * with the photo first on a phone, where the photo stands
+	 * `--hero-split-photo-min` tall; the scroll cue is left out.
 	 */
 	layout?: "overlay" | "split";
 }
 
-/** Full-bleed image hero with scrim, headline, CTA pair, and trust stats. */
+/**
+ * The home page's opener: a full bleed image under a scrim (the token
+ * gradient while there is none), a headline with a serif accent, a pair of
+ * actions, trust figures, and a scroll cue; `layout` sets the split form.
+ */
 export function Hero({
 	eyebrow,
 	eyebrowRule = true,

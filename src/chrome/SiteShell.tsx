@@ -98,7 +98,10 @@ export interface SiteShellProps {
  * The marketing page wrapper: the `.atelic-ui` scope around the skip link,
  * the header, `<main>`, the sticky CTA bar, the footer with its closing bar,
  * and, when `site.gate.watermark` is on, the watermark, all mapped from the
- * site's config (the watermark is off by default since 9.6.0). A link inside it to
+ * site's config (the watermark is off by default since 9.6.0). It mounts the
+ * contact dock when the config gives `contactDock`, the base path provider
+ * every section inside reads (`basePath`), and the section spacing on its
+ * root (`density`). A link inside it to
  * the page being read goes back to the top instead of loading the page again
  * (9.4.1, `useSamePageLinks`). Moved here from
  * template-marketing in 0.19.0 (ATE-643); a site keeps a wrapper a few lines
