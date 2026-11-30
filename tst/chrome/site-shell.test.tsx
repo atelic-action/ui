@@ -101,6 +101,61 @@ describe("SiteShell", () => {
 		expect(container.querySelector(`a[href="${testSite.cta.href}"]`)).toBeNull();
 	});
 
+	it("puts a page's own sticky action in the bar alone, the header and the menu keeping theirs", () => {
+		const pageCTA = { label: "Get a Quote", href: "/quote" };
+		const pageStickyCTA = {
+			label: "Book a Visit",
+			href: "/visit",
+			stickyLabel: "Book",
+			stickyFromTop: false,
+		};
+		const { container } = renderShell({ basePath: "/proto", pageCTA, pageStickyCTA });
+		const bar = container.querySelector(".sticky-cta") as HTMLElement;
+		const link = bar.querySelector("a.btn-primary");
+		expect(link).toHaveAttribute("href", "/proto/visit");
+		expect(link).toHaveTextContent(/^Book$/);
+		// The sticky action's timing, not the interior page default.
+		expect(bar).not.toHaveClass("show");
+		expect(container.querySelector(".nav-cta a")).toHaveAttribute("href", "/proto/quote");
+		expect(container.querySelector(".mm-cta")).toHaveAttribute("href", "/proto/quote");
+		expect(container.querySelector('.nav-cta a[href="/proto/visit"]')).toBeNull();
+		expect(container.querySelector('.mm-cta[href="/proto/visit"]')).toBeNull();
+		// The call button beside it is the site's, as before.
+		expect(within(bar).getByRole("link", { name: "Call us" })).toBeInTheDocument();
+	});
+
+	it("takes the bar's timing from the sticky action, not from the page's header action", () => {
+		const pageCTA = { label: "Get a Quote", href: "/quote", stickyFromTop: true };
+		const pageStickyCTA = { label: "Book a Visit", href: "/visit", stickyFromTop: false };
+		const { container } = renderShell({ pageCTA, pageStickyCTA });
+		expect(container.querySelector(".sticky-cta")).not.toHaveClass("show");
+	});
+
+	it("opens a page's own sticky action in a new tab when it is external, and takes its label without sticky words", () => {
+		const pageStickyCTA = {
+			label: "Book a Visit",
+			href: "https://example.com/book",
+			external: true,
+		};
+		const { container } = renderShell({ pageStickyCTA });
+		const link = container.querySelector(".sticky-cta a.btn-primary");
+		expect(link).toHaveAttribute("href", "https://example.com/book");
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveTextContent(/^Book a Visit$/);
+		// The interior page default, since the sticky action sets no timing.
+		expect(container.querySelector(".sticky-cta")).toHaveClass("show");
+		expect(container.querySelector(".nav-cta a")).toHaveAttribute("href", testSite.cta.href);
+	});
+
+	it("leaves the bar on the header's action when no sticky action is given", () => {
+		const pageCTA = { label: "Get a Quote", href: "/quote", stickyLabel: "Quote" };
+		const { container } = renderShell({ basePath: "/proto", pageCTA });
+		const link = container.querySelector(".sticky-cta a.btn-primary");
+		expect(link).toHaveAttribute("href", "/proto/quote");
+		expect(link).toHaveTextContent(/^Quote$/);
+		expect(container.querySelector(".nav-cta a")).toHaveAttribute("href", "/proto/quote");
+	});
+
 	it("bases a page's own action and logo under the base path", () => {
 		const { container } = renderShell({
 			basePath: "/proto",
