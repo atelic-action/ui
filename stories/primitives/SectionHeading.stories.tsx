@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { GridLayout, SectionHeading } from "../../src/primitives";
-import { ExpandList, FeatureGrid } from "../../src/sections";
+import { CalloutPanel, ExpandList, FeatureGrid } from "../../src/sections";
 import { longWord } from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -156,6 +156,26 @@ export const FollowedByList: Story = {
 		const first = canvas.getByRole("button", { name: /Slicing/ });
 		// The first row sits under the list's own top rule, a hairline.
 		await expect(Math.round(gapUnder(heading, first) - 1)).toBe(Math.round(blockGap(heading)));
+	},
+};
+
+/** A callout panel set straight after the heading sits the same gap under its lead. */
+export const FollowedByCallouts: Story = {
+	render: (args) => (
+		<>
+			<SectionHeading {...args} />
+			<CalloutPanel
+				items={[
+					{ title: "Since 2014", subtitle: "One shop on Alder Street" },
+					{ title: "11 cafes", subtitle: "Carry the morning bake" },
+				]}
+			/>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const lead = canvas.getByText(/Standing orders/);
+		const panel = canvas.getByRole("list");
+		await expect(Math.round(gapUnder(lead, panel))).toBe(Math.round(blockGap(panel)));
 	},
 };
 
