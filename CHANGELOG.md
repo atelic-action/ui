@@ -17,10 +17,6 @@ A Gallery Can Lay a Row of Small Square Tiles, and a Section's Lead Runs Its Ful
 2. The heading, `surface`, placeholder tiles, and `footnote` work the same at either size.
 3. Left out, `size` is `md`, and a gallery renders exactly as before.
 
-### Fixed
-
-1. A `CalloutPanel` set straight after a `SectionHeading` sits the block gap under it, as a `GridLayout` does. It sat against the heading's lead.
-
 ## 10.3.0
 
 A Review Card Can Show Every Quote Whole, and the README Points at the Code.
