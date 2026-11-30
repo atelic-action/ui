@@ -1447,7 +1447,7 @@ Prove a release on a site by copying it in, never by a link:
 2. **Install the site from its lockfile first,** while its `package.json` still names a published version. A frozen install fails once it names one npm does not have.
 3. **Build the package** (`bun run build`), so `dist/` is current.
 4. **Copy it in.** Move the site's `node_modules/@atelic-action/ui` aside whole, make a new folder in its place, and copy in the worktree's `src`, `dist`, `bin`, and `package.json` with `cp -R`. Add any new dependency of the release with `bun add --no-save`.
-5. **Run the site's gates,** browser tests included, and compare captures at 1280 and 390.
+5. **Run the site's gates,** browser tests included, and compare captures at 1280 and 390. Run at most two sites' builds at once, since the prerender crawls a local server. If one fails with `ETIMEDOUT` or `ECONNREFUSED` on `127.0.0.1`, rerun it alone before suspecting the release.
 6. **Restore.** Delete the copy, move the original back, and run a frozen install. Raise the site's range only after the version is on npm.
 
 A symlinked `src` fails for reasons of its own. Vite follows the link to files outside `node_modules/@atelic-action/ui`, so the site may not compile their JSX, and the browser tests can fail with "React is not defined" while the build passes. `bun add` with a `file:` folder also makes a link, and it brings a second React, so unit tests fail on hooks. Repeat any failure seen under a link with a copy before believing it. Never delete anything through a link, since that deletes the worktree's own files.
