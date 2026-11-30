@@ -124,6 +124,13 @@ describe("SiteShell", () => {
 		expect(within(bar).getByRole("link", { name: "Call us" })).toBeInTheDocument();
 	});
 
+	it("takes the bar's timing from the sticky action, not from the page's header action", () => {
+		const pageCTA = { label: "Get a Quote", href: "/quote", stickyFromTop: true };
+		const pageStickyCTA = { label: "Book a Visit", href: "/visit", stickyFromTop: false };
+		const { container } = renderShell({ pageCTA, pageStickyCTA });
+		expect(container.querySelector(".sticky-cta")).not.toHaveClass("show");
+	});
+
 	it("opens a page's own sticky action in a new tab when it is external, and takes its label without sticky words", () => {
 		const pageStickyCTA = {
 			label: "Book a Visit",

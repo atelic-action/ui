@@ -1135,6 +1135,30 @@ export const PageStickyCTAExternal: Story = {
 	},
 };
 
+/**
+ * A page whose sticky bar has its own action that sets `stickyFromTop: false`:
+ * the phone's bar waits until the page scrolls, whatever the page's header
+ * action says about timing.
+ */
+export const PageStickyCTASlidesIn: Story = {
+	args: {
+		...visitPage,
+		site: markedSite,
+		pageCTA: { ...pageCTA, stickyFromTop: true },
+		pageStickyCTA: { ...pageStickyCTA, stickyFromTop: false },
+		children: <HomeBody />,
+	},
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const call = canvas.getByRole("link", { name: "Call us" });
+		await expect(box(call).top).toBeGreaterThanOrEqual(window.innerHeight);
+		window.scrollTo({ top: 900, behavior: "instant" });
+		await waitFor(() => expect(box(call).bottom).toBeLessThanOrEqual(window.innerHeight), {
+			timeout: 5000,
+		});
+	},
+};
+
 /** On a desktop the header keeps the page's header action when the bar has its own. */
 export const PageStickyCTADesktop: Story = {
 	args: { ...visitPage, site: markedSite, pageCTA, pageStickyCTA },
