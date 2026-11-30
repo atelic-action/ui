@@ -63,9 +63,10 @@ export interface SiteShellProps {
 	 * This page's own call to action, in the shape `site.cta` has. It
 	 * replaces the site's in the header, in the open phone menu (the
 	 * header's own action, which `hideNavCTA` leaves there), and in the
-	 * phone's sticky bar unless `pageStickyCTA` gives the bar its own, its
-	 * `stickyLabel`, `stickyFromTop`, and `menuLabel` read from it in place
-	 * of the site's. Nothing else in the shell draws the site's action: the
+	 * phone's sticky bar unless `pageStickyCTA` gives the bar its own; the bar
+	 * then reads nothing from this one, and its `stickyLabel` and
+	 * `stickyFromTop` apply only when `pageStickyCTA` is left out. Its
+	 * `menuLabel` is read in the open menu in place of the site's. Nothing else in the shell draws the site's action: the
 	 * footer has none, and the contact dock draws its own items. Left out,
 	 * every place wears `site.cta`.
 	 */
@@ -78,7 +79,8 @@ export interface SiteShellProps {
 	 * `external`, `stickyLabel`, and `stickyFromTop` read from it; the header
 	 * and the open phone menu keep `pageCTA`, or `site.cta`, and the call
 	 * button beside it is unchanged. Left out, the bar wears the header's
-	 * action, `pageCTA` or `site.cta`, as before (10.5.0).
+	 * action, `pageCTA` or `site.cta`, as before. `stickyCTA` off removes the bar
+	 * and this with it; `menuLabel` and `arrow` here are not drawn (10.5.0).
 	 */
 	pageStickyCTA?: CTA;
 	/** Match the header to a dark page surface. */

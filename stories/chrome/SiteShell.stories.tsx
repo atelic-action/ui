@@ -1091,6 +1091,50 @@ export const PageStickyCTAPhone: Story = {
 	},
 };
 
+/**
+ * A page that sets only `pageStickyCTA`: the header and the open menu keep
+ * the site's action, and the bar leads to the page's own.
+ */
+export const PageStickyCTAOnly: Story = {
+	args: { ...visitPage, site: markedSite, pageStickyCTA },
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent, step }) => {
+		await step("the sticky bar shows the page's sticky action, not the site's", async () => {
+			const bar = canvas.getByRole("link", { name: "Call us" }).parentElement as HTMLElement;
+			await waitFor(() => expect(box(bar).bottom).toBeLessThanOrEqual(window.innerHeight));
+			await expect(within(bar).getByRole("link", { name: "Book a visit" })).toHaveAttribute(
+				"href",
+				"/wholesale/visit",
+			);
+			await expect(within(bar).queryByRole("link", { name: site.cta.label })).toBeNull();
+		});
+		await step("the open menu keeps the site's action", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Open menu" }));
+			const menu = within(canvas.getByRole("dialog", { name: "Menu" }));
+			await expect(menu.getByRole("link", { name: site.cta.label })).toBeVisible();
+			await expect(menu.queryByRole("link", { name: /Book a visit/i })).toBeNull();
+			await userEvent.click(menu.getByRole("button", { name: "Close menu" }));
+		});
+	},
+};
+
+/** An external `pageStickyCTA` opens in a new tab from the bar. */
+export const PageStickyCTAExternal: Story = {
+	args: {
+		...visitPage,
+		site: markedSite,
+		pageStickyCTA: { ...pageStickyCTA, href: "https://example.com/book", external: true },
+	},
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const bar = canvas.getByRole("link", { name: "Call us" }).parentElement as HTMLElement;
+		await waitFor(() => expect(box(bar).bottom).toBeLessThanOrEqual(window.innerHeight));
+		const link = within(bar).getByRole("link", { name: "Book a visit" });
+		await expect(link).toHaveAttribute("href", "https://example.com/book");
+		await expect(link).toHaveAttribute("target", "_blank");
+	},
+};
+
 /** On a desktop the header keeps the page's header action when the bar has its own. */
 export const PageStickyCTADesktop: Story = {
 	args: { ...visitPage, site: markedSite, pageCTA, pageStickyCTA },
