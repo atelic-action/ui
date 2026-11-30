@@ -246,7 +246,7 @@ The contract is every token in this table, with the practice's value from that s
 | `--font-brand` | `var(--font-sans)` | The header lockup's name (`.nav-logo`) |
 | `--font-script` | not set; the default chain of the system scripts | The sign off's script line in a document; a site that self hosts a script face names it here |
 | **Shape** | | |
-| `--radius-sm` | `8px` | Small controls: a picker's options, a select, a hint, a boxed callout, a document's shot |
+| `--radius-sm` | `8px` | Small controls: a picker's options, a select, a hint, a boxed callout, a document's shot, the small gallery frames |
 | `--radius-md` | `14px` | Fields, a form's alerts, the FAQ groups, the gallery frames, the location cards, a profile's photo |
 | `--radius-lg` | `22px` | Cards and frames: the feature, profile, review, and contact cards, the map, an image frame, a placeholder, the reveal slider |
 | `--radius-xl` | `32px` | The price and cost cards |

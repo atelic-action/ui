@@ -19,8 +19,18 @@ export interface GalleryProps {
 	title: ReactNode;
 	lead?: ReactNode;
 	photos: GalleryPhoto[];
-	/** Tiles per row at desktop width (default 3). */
+	/** Tiles per row at desktop width (default 3). Ignored when `size` is `sm`. */
 	columns?: 2 | 3;
+	/**
+	 * The tile size (default `md`). `md` is the wall of large tiles: 4:3,
+	 * one to a row on a phone, two from 620px, and `columns` from 960px.
+	 * `sm` is a row of small square tiles for photos that arrive small, such
+	 * as a feed serving every photo at 200px: two to a row on a phone, four
+	 * from 620px, six from 960px, each never drawn wider than 200px at any
+	 * width, laid from the start edge with a tighter gap and a smaller
+	 * caption. `sm` ignores `columns`.
+	 */
+	size?: "md" | "sm";
 	surface?: Surface;
 	/** Small note under the grid, e.g. photo provenance. */
 	footnote?: ReactNode;
@@ -34,6 +44,8 @@ export interface GalleryProps {
  * Tiles crop to a fixed aspect so a mixed bag of phone photos still reads
  * as one wall. Photos without a `src` render their shot brief as a labeled
  * placeholder, so the wall can be composed before the photography exists.
+ * The small size (`size="sm"`) lays a row of square tiles that never draw
+ * wider than 200px, for photos that arrive small.
  */
 export function Gallery({
 	id,
@@ -42,10 +54,12 @@ export function Gallery({
 	lead,
 	photos,
 	columns = 3,
+	size = "md",
 	surface = "default",
 	footnote,
 }: GalleryProps) {
 	const withBase = useWithBase();
+	const gridClass = size === "sm" ? "gallery-grid gallery-grid-sm" : `gallery-grid cols-${columns}`;
 	return (
 		<section
 			id={id}
@@ -57,7 +71,7 @@ export function Gallery({
 				{eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
 				<h2>{title}</h2>
 				{lead && <Lead>{lead}</Lead>}
-				<ul className={`gallery-grid cols-${columns}`}>
+				<ul className={gridClass}>
 					{photos.map((photo, index) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: two tiles may show one photo or share a brief, and a tile may have neither; the place keeps every key defined and unique, and the tiles never reorder
 						<li className="gallery-item" key={`${index} ${photo.src ?? photo.placeholder ?? ""}`}>

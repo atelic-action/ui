@@ -1858,6 +1858,48 @@
 		font-size: 0.85rem;
 	}
 
+	/* The small size: square tiles for photos that arrive small (a feed that
+	   serves every photo at 200px). Two, four, then six to a row, each track
+	   capped at 200px so no frame is drawn wider than its source at any
+	   width; the cap is the photo's size, not a column the page sets, and a
+	   row that has room to spare leaves it at the end. These selectors carry
+	   three classes or more, so they win over the md grid's steps and over
+	   `.ph` regardless of bundle order. */
+	.atelic-ui .gallery-grid.gallery-grid-sm {
+		grid-template-columns: repeat(2, minmax(0, 200px));
+		justify-content: start;
+		gap: 14px;
+	}
+
+	@media (min-width: 620px) {
+		.atelic-ui .gallery-grid.gallery-grid-sm {
+			grid-template-columns: repeat(4, minmax(0, 200px));
+		}
+	}
+
+	@media (min-width: 960px) {
+		.atelic-ui .gallery-grid.gallery-grid-sm {
+			grid-template-columns: repeat(6, minmax(0, 200px));
+		}
+	}
+
+	.atelic-ui .gallery-grid-sm .gallery-frame {
+		aspect-ratio: 1 / 1;
+		border-radius: var(--radius-sm);
+	}
+
+	.atelic-ui .gallery-grid-sm .gallery-frame.ph {
+		padding: 10px;
+		font-size: 0.72rem;
+	}
+
+	.atelic-ui .gallery-grid-sm .gallery-item figcaption {
+		margin-top: 8px;
+		font-size: 0.85rem;
+		line-height: 1.4;
+		overflow-wrap: anywhere;
+	}
+
 	/* ---- Hero (hero.css) ---- */
 	/* Full-bleed image hero. */
 	.atelic-ui .hero {

@@ -2,6 +2,16 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.4.0
+
+A Gallery Can Lay a Row of Small Square Tiles.
+
+### New
+
+1. `Gallery` takes `size="sm"`, for photos that arrive small, such as a feed serving every photo at 200 pixels square. The tiles are square, two to a row on a phone, four from 620 pixels wide, and six from 960, and no tile is ever drawn wider than 200 pixels at any width: a row with room to spare leaves it at the end. The gap is tighter, the corners take `--radius-sm`, and the caption is a step smaller. `columns` is ignored at this size.
+2. The heading, `surface`, placeholder tiles, and `footnote` work the same at either size.
+3. Left out, `size` is `md`, and a gallery renders exactly as before.
+
 ## 10.3.0
 
 A Review Card Can Show Every Quote Whole, and the README Points at the Code.
