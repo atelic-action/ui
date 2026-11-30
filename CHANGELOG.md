@@ -4,7 +4,12 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 ## 10.4.0
 
-A Gallery Can Lay a Row of Small Square Tiles.
+A Gallery Can Lay a Row of Small Square Tiles, and a Section's Lead Runs Its Full Width.
+
+### What Every Site Sees
+
+1. A `SectionHeading`'s lead is no longer held to 60 characters. It runs the full width of the column the heading sits in, as its title already did, so a lead over a full width row of cards, a `CalloutPanel`, or a table no longer stops short of the block under it. On a 1280 pixel screen with the default width a line holds about 90 characters. There is no prop to keep the old measure; a site that wants one sets `max-width` on `.section-head-lead` in its own sheet.
+2. A centered heading's lead now centers on its column. Held to 60 characters, its box sat at the start edge with its words centered inside it, about 50 pixels left of the title's middle at 1280.
 
 ### New
 

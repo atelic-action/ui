@@ -287,9 +287,9 @@
 	}
 
 	.atelic-ui .section-head {
-		/* Width is constrained on the lead only: titles size to their section so
-		   they never wrap early into dead space (the 60ch cap here was measured
-		   at the body font size, boxing every title into ~510px). */
+		/* No measure of its own: the title and the lead both run the width of
+		   the column they are set in, so neither wraps early into dead space
+		   and a centered heading centers on its column (10.4.0). */
 		max-width: none;
 		/* The heading's column, which --heading-fit measures, so a title in
 		   a narrow column (a split's heading side, a card) sets small enough
@@ -304,7 +304,6 @@
 	}
 	.atelic-ui .section-head .section-head-lead {
 		margin-top: 16px;
-		max-width: 60ch;
 	}
 	/* A GridLayout, an ExpandList, an FAQList, or a CalloutPanel set straight
 	   after a heading sits the block gap under it, as the package's own
