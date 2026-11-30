@@ -63,12 +63,24 @@ export interface SiteShellProps {
 	 * This page's own call to action, in the shape `site.cta` has. It
 	 * replaces the site's in the header, in the open phone menu (the
 	 * header's own action, which `hideNavCTA` leaves there), and in the
-	 * phone's sticky bar, its `stickyLabel`, `stickyFromTop`, and
-	 * `menuLabel` read from it in place of the site's. Nothing else in the
-	 * shell draws the site's action: the footer has none, and the contact
-	 * dock draws its own items. Left out, every place wears `site.cta`.
+	 * phone's sticky bar unless `pageStickyCTA` gives the bar its own, its
+	 * `stickyLabel`, `stickyFromTop`, and `menuLabel` read from it in place
+	 * of the site's. Nothing else in the shell draws the site's action: the
+	 * footer has none, and the contact dock draws its own items. Left out,
+	 * every place wears `site.cta`.
 	 */
 	pageCTA?: CTA;
+	/**
+	 * The phone's sticky bar's own action, in the shape `site.cta` has, for a
+	 * page whose bar leads somewhere other than its header (a bar that says
+	 * "Book a Visit" under a header that says "Get a Quote"). It replaces the
+	 * bar's link alone, under the base path as the header's is, its
+	 * `external`, `stickyLabel`, and `stickyFromTop` read from it; the header
+	 * and the open phone menu keep `pageCTA`, or `site.cta`, and the call
+	 * button beside it is unchanged. Left out, the bar wears the header's
+	 * action, `pageCTA` or `site.cta`, as before (10.5.0).
+	 */
+	pageStickyCTA?: CTA;
 	/** Match the header to a dark page surface. */
 	navOnDark?: boolean;
 	/** Hide the header's primary CTA (e.g. a reveal, where the ask is the letter). The menu keeps it. */
@@ -118,6 +130,7 @@ export function SiteShell({
 	pageNav,
 	pageLogo,
 	pageCTA,
+	pageStickyCTA,
 	navOnDark = false,
 	hideNavCTA = false,
 	credit = true,
@@ -174,11 +187,17 @@ export function SiteShell({
 	// A link to the page being read scrolls to the top rather than loading the
 	// page again, so a visitor's work in progress on it survives (the hook says why).
 	useSamePageLinks(rootRef);
-	// The header's and the sticky bar's action: the page's when it has one.
+	// The header's and the phone menu's action: the page's when it has one.
 	const action = pageCTA ?? site.cta;
 	const cta = { ...action, href: withBase(action.href) };
-	// The phone's sticky bar may carry its own words (`cta.stickyLabel`).
-	const stickyLink = { ...cta, label: action.stickyLabel ?? cta.label };
+	// The phone's sticky bar wears the same action unless the page gives the
+	// bar its own (`pageStickyCTA`), and may carry its own words (`stickyLabel`).
+	const stickyAction = pageStickyCTA ?? action;
+	const stickyLink = {
+		...stickyAction,
+		href: withBase(stickyAction.href),
+		label: stickyAction.stickyLabel ?? stickyAction.label,
+	};
 	// Every link and picture a panel section holds, based.
 	const section = (part: NavPanelSection): NavPanelSection => {
 		if (isLinkColumn(part)) {
@@ -292,7 +311,7 @@ export function SiteShell({
 					<StickyCTABar
 						primaryCTA={stickyLink}
 						phone={site.phone}
-						fromTop={action.stickyFromTop ?? !heroNav}
+						fromTop={stickyAction.stickyFromTop ?? !heroNav}
 						onSpaceChange={setBarSpace}
 					/>
 				)}

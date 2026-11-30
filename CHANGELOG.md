@@ -2,6 +2,16 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.5.0
+
+A Page's Sticky Bar Can Lead Somewhere Other Than Its Header.
+
+### New
+
+1. `SiteShell` takes `pageStickyCTA`, the action of the phone's sticky bar alone, in the shape `site.cta` has. A page can now lead its bar with one action ("Book a Visit") while its header and its phone menu keep another, the page's `pageCTA` or the site's own.
+2. The bar's link takes the base path as the header's does, opens in a new tab when the action is `external`, and reads its words and timing from the action's own `stickyLabel` and `stickyFromTop`. The call button beside it is unchanged.
+3. Left out, the bar wears the header's action exactly as before.
+
 ## 10.4.0
 
 A Gallery Can Lay a Row of Small Square Tiles, and a Section's Lead Runs Its Full Width.

@@ -1049,6 +1049,61 @@ export const PageCTAPhone: Story = {
 	},
 };
 
+/** A page's own action for the phone's sticky bar alone, where its header keeps another. */
+const pageStickyCTA = {
+	label: "Book a Visit",
+	href: "/wholesale/visit",
+	stickyLabel: "Book a visit",
+};
+
+/**
+ * A page whose sticky bar leads somewhere other than its header
+ * (`pageStickyCTA`): the bar carries the page's sticky action in its own
+ * words, while the open menu, which wears the header's action, keeps the
+ * page's header action (`pageCTA`). The call button is the site's, as on
+ * every page.
+ */
+export const PageStickyCTAPhone: Story = {
+	args: { ...visitPage, site: markedSite, pageCTA, pageStickyCTA },
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent, step }) => {
+		await step("the sticky bar shows the page's sticky action", async () => {
+			const bar = canvas.getByRole("link", { name: "Call us" }).parentElement as HTMLElement;
+			await waitFor(() => expect(box(bar).bottom).toBeLessThanOrEqual(window.innerHeight));
+			await expect(within(bar).getByRole("link", { name: "Book a visit" })).toHaveAttribute(
+				"href",
+				"/wholesale/visit",
+			);
+			await expect(
+				within(bar).queryByRole("link", { name: /Open a wholesale account|Open an account/ }),
+			).toBeNull();
+		});
+		await step("the open menu keeps the header's action, not the bar's", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Open menu" }));
+			const menu = within(canvas.getByRole("dialog", { name: "Menu" }));
+			await expect(menu.getByRole("link", { name: /Open a wholesale account/ })).toHaveAttribute(
+				"href",
+				"/wholesale/apply",
+			);
+			await expect(menu.queryByRole("link", { name: /Book a visit/i })).toBeNull();
+			await userEvent.click(menu.getByRole("button", { name: "Close menu" }));
+		});
+	},
+};
+
+/** On a desktop the header keeps the page's header action when the bar has its own. */
+export const PageStickyCTADesktop: Story = {
+	args: { ...visitPage, site: markedSite, pageCTA, pageStickyCTA },
+	play: async ({ canvas }) => {
+		const header = within(canvas.getByRole("banner"));
+		await expect(header.getByRole("link", { name: /Open a wholesale account/ })).toHaveAttribute(
+			"href",
+			"/wholesale/apply",
+		);
+		await expect(header.queryByRole("link", { name: /Book a visit/i })).toBeNull();
+	},
+};
+
 /**
  * With a page's logo and action, the footer still wears the site's mark and
  * carries none of the page's action, as the footer carries no action at all.
