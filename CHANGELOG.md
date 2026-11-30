@@ -2,6 +2,21 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.4.0
+
+A Gallery Can Lay a Row of Small Square Tiles, and a Section's Lead Runs Its Full Width.
+
+### What Every Site Sees
+
+1. A `SectionHeading`'s lead is no longer held to 60 characters. It runs the full width of the column the heading sits in, as its title already did, so a lead over a full width row of cards, a `CalloutPanel`, or a table no longer stops short of the block under it. On a 1280 pixel screen with the default width a line holds about 90 characters. There is no prop to keep the old measure; a site that wants one sets `max-width` on `.section-head-lead` in its own sheet.
+2. A centered heading's lead now centers on its column. Held to 60 characters, its box sat at the start edge with its words centered inside it, about 50 pixels left of the title's middle at 1280.
+
+### New
+
+1. `Gallery` takes `size="sm"`, for photos that arrive small, such as a feed serving every photo at 200 pixels square. The tiles are square, two to a row on a phone, four from 620 pixels wide, and six from 960, and no tile is ever drawn wider than 200 pixels at any width: a row with room to spare leaves it at the end. The gap is tighter, the corners take `--radius-sm`, and the caption is a step smaller. `columns` is ignored at this size.
+2. The heading, `surface`, placeholder tiles, and `footnote` work the same at either size.
+3. Left out, `size` is `md`, and a gallery renders exactly as before.
+
 ## 10.3.0
 
 A Review Card Can Show Every Quote Whole, and the README Points at the Code.

@@ -45,7 +45,32 @@ export const TitleOnly: Story = {
 	},
 };
 
-export const Center: Story = { args: { center: true } };
+/** A lead long enough to wrap on a desktop. */
+const longLead =
+	"Standing orders for cafes and grocers across Fairhaven, delivered by six on weekdays and seven on Saturday, invoiced monthly, and changed by a message the afternoon before.";
+
+/** The lead runs the column's full width, as the title does, with no measure of its own. */
+export const LeadFullWidth: Story = {
+	globals: pin("desktop"),
+	args: { lead: longLead },
+	play: async ({ canvas }) => {
+		const title = canvas.getByRole("heading", { level: 2 }).getBoundingClientRect();
+		const lead = canvas.getByText(/Standing orders/).getBoundingClientRect();
+		await expect(Math.round(lead.width)).toBe(Math.round(title.width));
+	},
+};
+
+/** Centered, the lead centers on the title's middle. */
+export const Center: Story = {
+	globals: pin("desktop"),
+	args: { center: true, lead: longLead },
+	play: async ({ canvas }) => {
+		const middle = (box: DOMRect) => box.left + box.width / 2;
+		const title = canvas.getByRole("heading", { level: 2 }).getBoundingClientRect();
+		const lead = canvas.getByText(/Standing orders/).getBoundingClientRect();
+		await expect(Math.abs(middle(lead) - middle(title))).toBeLessThanOrEqual(1);
+	},
+};
 
 /** A page's opener: an `h1`. */
 export const AsH1: Story = {

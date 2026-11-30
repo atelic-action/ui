@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { Gallery } from "../../src/sections";
-import { photos, unbroken } from "../fixtures/sections";
+import { image, photos, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
@@ -116,6 +116,104 @@ export const Phone: Story = {
 		const rows = tops(canvas);
 		await expect(rows[1]).toBeGreaterThan(rows[0]);
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** Twelve small photos, each with one line under it, for the small size. */
+const smallPhotos = [
+	...photos,
+	{ src: image("rye"), alt: "Rye loaves proofing in baskets", caption: "Rye in the baskets" },
+	{ src: image("loaves"), alt: "Loaves scored before the oven", caption: "Scored and ready" },
+	{ src: image("ovens"), alt: "Bread coming out of the oven", caption: "Out of the oven" },
+	{ src: image("buns"), alt: "Buns glazed with orange syrup", caption: "Orange glaze" },
+	{ src: image("counter"), alt: "Bread bagged on the counter", caption: "Bagged for pickup" },
+	{ src: image("cake"), alt: "A sheet cake with berries", caption: "A sheet cake" },
+];
+
+/** The widest photo on the page, which fills its frame; the small size holds it to 200px. */
+const widest = (canvas: ReturnType<typeof within>) =>
+	Math.max(
+		...tiles(canvas).map((tile) => within(tile).getByRole("img").getBoundingClientRect().width),
+	);
+const perRow = (canvas: ReturnType<typeof within>) => {
+	const rows = tops(canvas);
+	return rows.filter((top) => top === rows[0]).length;
+};
+
+/**
+ * Small square tiles for photos that arrive small: six to a row on a desktop,
+ * each never wider than 200px, a tighter gap, and a smaller caption.
+ */
+export const Small: Story = {
+	args: { size: "sm", photos: smallPhotos },
+	play: async ({ canvas }) => {
+		await expect(perRow(canvas)).toBe(6);
+		await expect(widest(canvas)).toBeLessThanOrEqual(200);
+		const frame = within(tiles(canvas)[0]).getByRole("img").getBoundingClientRect();
+		await expect(Math.round(frame.width)).toBe(Math.round(frame.height));
+		await expect(canvas.getByText("Photos by the bakers, October 2026.")).toBeVisible();
+	},
+};
+
+/** The small size ignores `columns`: still six to a row. */
+export const SmallIgnoresColumns: Story = {
+	args: { size: "sm", photos: smallPhotos, columns: 2 },
+	play: async ({ canvas }) => {
+		await expect(perRow(canvas)).toBe(6);
+	},
+};
+
+/** Small tiles on a tablet: four to a row. */
+export const SmallTablet: Story = {
+	globals: pin("tablet"),
+	args: { size: "sm", photos: smallPhotos },
+	play: async ({ canvas }) => {
+		await expect(perRow(canvas)).toBe(4);
+		await expect(widest(canvas)).toBeLessThanOrEqual(200);
+	},
+};
+
+/** Small tiles on a phone: two to a row, inside the page. */
+export const SmallPhone: Story = {
+	globals: pin("phone"),
+	args: { size: "sm", photos: smallPhotos },
+	play: async ({ canvas }) => {
+		await expect(perRow(canvas)).toBe(2);
+		await expect(widest(canvas)).toBeLessThanOrEqual(200);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** Small tiles on the narrowest phone, with an unbroken caption: still two, inside the page. */
+export const SmallNarrowPhone: Story = {
+	globals: pin("smallPhone"),
+	args: {
+		size: "sm",
+		photos: [{ ...smallPhotos[0], caption: unbroken }, ...smallPhotos.slice(1)],
+	},
+	play: async ({ canvas }) => {
+		await expect(perRow(canvas)).toBe(2);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** Small tiles before the photography exists: each a square shot brief. */
+export const SmallPlaceholders: Story = {
+	args: {
+		size: "sm",
+		surface: "alt",
+		photos: [
+			{ placeholder: "Photo: the levain", caption: "The levain" },
+			{ placeholder: "Photo: the buns", caption: "The buns" },
+			{ placeholder: "Photo: the counter" },
+			{ placeholder: "Photo: the ovens", caption: "The ovens" },
+		],
+	},
+	play: async ({ canvas }) => {
+		const brief = canvas.getByText("Photo: the levain").getBoundingClientRect();
+		await expect(brief.width).toBeLessThanOrEqual(200);
+		await expect(Math.round(brief.width)).toBe(Math.round(brief.height));
+		await expect(canvas.queryByRole("img")).toBeNull();
 	},
 };
 

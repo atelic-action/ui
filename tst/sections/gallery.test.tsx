@@ -44,4 +44,23 @@ describe("Gallery", () => {
 		expect(container.querySelector(".gallery-grid")).toHaveClass("cols-2");
 		expect(container.querySelector("section")).toHaveClass("surface-alt");
 	});
+
+	it("keeps the default markup exactly as it was when no size is given", () => {
+		const { container } = render(<Gallery title="Our work" photos={photos} />);
+		expect(container.querySelector("section")?.className).toBe("section gallery-section");
+		expect(container.querySelector("ul")?.className).toBe("gallery-grid cols-3");
+		const explicit = render(<Gallery title="Our work" photos={photos} size="md" />);
+		expect(explicit.container.innerHTML).toBe(container.innerHTML);
+	});
+
+	it("sets the small class and ignores columns at the small size", () => {
+		const { container } = render(
+			<Gallery title="Our work" photos={photos} size="sm" columns={2} />,
+		);
+		expect(container.querySelector("ul")?.className).toBe("gallery-grid gallery-grid-sm");
+		expect(container.querySelector("[class*='cols-']")).toBeNull();
+		const placeholder = screen.getByText("Photo: the treatment room");
+		expect(placeholder).toHaveClass("gallery-frame", "ph");
+		expect(container.querySelectorAll("figcaption")).toHaveLength(2);
+	});
 });
