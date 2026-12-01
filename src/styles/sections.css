@@ -1393,9 +1393,10 @@
 		font-size: min(var(--page-hero-title-size), var(--heading-fit));
 		margin: 16px 0 0;
 	}
+	/* The lead runs the full width of the column, as the headline over it
+	   does, so no page wears a measure of its own (Forni, 2026-12-01). */
 	.atelic-ui .page-hero .lead {
 		margin-top: 22px;
-		max-width: 56ch;
 	}
 	/* The kicker, at the eyebrow primitive's own look (its private
 	   properties, primitives.css) unless a theme sets the page hero's kicker

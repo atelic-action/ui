@@ -33,6 +33,7 @@ export {
 	SourceSelector,
 	type SourceSelectorProps,
 } from "../primitives/SourceSelector";
+export { BlogBrowser, type BlogBrowserProps } from "./BlogBrowser";
 export { BlogIndex, type BlogIndexItem, type BlogIndexProps, relatedPosts } from "./BlogIndex";
 export { BlogPost, type BlogPostDoc, type BlogPostProps } from "./BlogPost";
 export { Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
@@ -129,6 +130,7 @@ export {
 	ProofStrip,
 	type ProofStripProps,
 } from "./ProofStrip";
+export { ResourceBrowser, type ResourceBrowserProps } from "./ResourceBrowser";
 export { type RevealSlide, RevealSlider, type RevealSliderProps } from "./RevealSlider";
 export { ReviewCarousel, type ReviewCarouselProps, type ReviewStat } from "./ReviewCarousel";
 export { type ReviewItem, ReviewWall, type ReviewWallProps } from "./ReviewWall";

@@ -1,5 +1,4 @@
-import { Search, X } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useWithBase } from "../routing/BasePathProvider";
 import {
 	type FAQCTA,
@@ -10,7 +9,7 @@ import {
 	useCopiedLink,
 } from "./FAQList";
 import { JumpRail } from "./JumpRail";
-import { PageHero } from "./PageHero";
+import { ResourceBrowser } from "./ResourceBrowser";
 
 export type { FAQCTA };
 
@@ -42,17 +41,15 @@ export interface FAQBrowserProps extends FAQRowLabels {
 	contactHref?: string;
 }
 
-function matches(query: string, item: FAQEntry): boolean {
-	const q = query.trim().toLowerCase();
-	if (!q) return true;
-	return item.question.toLowerCase().includes(q) || item.answerText.toLowerCase().includes(q);
-}
+/** A search reads a question and its answer. */
+const searchText = (item: FAQEntry) => [item.question, item.answerText];
 
 /**
  * The full FAQ page organism: centered help hero with live search, a sticky
  * category tab bar with scroll spy, and per-category card groups with
  * expand-all, back-to-top, and per-question deep links. Search hides
- * non-matching questions and empty categories.
+ * non-matching questions and empty categories. The opener and the search are
+ * `ResourceBrowser`'s, the page any searchable set of things sits on.
  */
 export function FAQBrowser({
 	hero,
@@ -63,17 +60,18 @@ export function FAQBrowser({
 	...labels
 }: FAQBrowserProps) {
 	const withBase = useWithBase();
-	const [query, setQuery] = useState("");
 	const [openIds, setOpenIds] = useState<Set<string>>(new Set());
 	const { copiedID, copy: copyLink } = useCopiedLink();
+	const entries = useMemo(() => categories.flatMap((cat) => cat.items), [categories]);
 
-	const filtered = useMemo(() => {
-		const withMatches = categories.map((cat) => ({
-			...cat,
-			items: cat.items.filter((item) => matches(query, item)),
-		}));
-		return query.trim() ? withMatches.filter((cat) => cat.items.length > 0) : withMatches;
-	}, [categories, query]);
+	/** The categories as a search leaves them: its matches alone, and no category left empty by it. */
+	function filter(matches: FAQEntry[], query: string) {
+		if (!query) return categories;
+		const kept = new Set(matches);
+		return categories
+			.map((cat) => ({ ...cat, items: cat.items.filter((item) => kept.has(item)) }))
+			.filter((cat) => cat.items.length > 0);
+	}
 
 	// Deep link: #<item-id> opens and scrolls to that question on load.
 	useEffect(() => {
@@ -86,14 +84,6 @@ export function FAQBrowser({
 			document.getElementById(id)?.scrollIntoView({ block: "center" });
 		});
 	}, [categories]);
-
-	// Clearing the search removes the clear button, and the focus it held
-	// would fall to the page; it goes back to the field it cleared instead.
-	const searchRef = useRef<HTMLInputElement>(null);
-	function clearSearch() {
-		setQuery("");
-		searchRef.current?.focus();
-	}
 
 	function toggle(id: string) {
 		setOpenIds((prev) => {
@@ -117,99 +107,90 @@ export function FAQBrowser({
 	}
 
 	return (
-		<>
-			<PageHero eyebrow={hero.eyebrow} title={hero.title} lead={hero.lead}>
-				{/* The find block centers on its own reading width under the
-				    left-aligned page header: search pill, browse-all beneath it. */}
-				<div className="faq-find">
-					<div className="faq-search">
-						<Search size={18} strokeWidth={1.6} aria-hidden="true" />
-						<input
-							ref={searchRef}
-							type="search"
-							value={query}
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder={searchPlaceholder}
-							aria-label="Search questions"
+		<ResourceBrowser
+			hero={hero}
+			items={entries}
+			searchText={searchText}
+			searchPlaceholder={searchPlaceholder}
+			searchLabel="Search questions"
+			clearLabel="Clear search"
+			empty={false}
+			underSearch={(matches, query) => {
+				// The first category the page renders, which a search may have
+				// hidden the first one of; with nothing matching, no link.
+				const first = filter(matches, query)[0];
+				return browseAllLabel && first ? (
+					<a className="faq-browse-all" href={`#cat-${first.id}`}>
+						{browseAllLabel}
+					</a>
+				) : null;
+			}}
+		>
+			{(matches, query) => {
+				const filtered = filter(matches, query);
+				return (
+					<>
+						<JumpRail
+							ariaLabel="Question categories"
+							items={filtered.map((cat) => ({
+								id: `cat-${cat.id}`,
+								label: cat.tabLabel ?? cat.title,
+							}))}
 						/>
-						{query && (
-							<button
-								type="button"
-								className="faq-search-clear"
-								aria-label="Clear search"
-								onClick={clearSearch}
-							>
-								<X size={16} strokeWidth={2} aria-hidden="true" />
-							</button>
-						)}
-					</div>
-					{/* The first category the page renders, which a search may have
-					    hidden the first one of; with nothing matching, no link. */}
-					{browseAllLabel && filtered[0] && (
-						<a className="faq-browse-all" href={`#cat-${filtered[0].id}`}>
-							{browseAllLabel}
-						</a>
-					)}
-				</div>
-			</PageHero>
 
-			<JumpRail
-				ariaLabel="Question categories"
-				items={filtered.map((cat) => ({
-					id: `cat-${cat.id}`,
-					label: cat.tabLabel ?? cat.title,
-				}))}
-			/>
-
-			<div className="faq-cats">
-				{filtered.map((cat) => {
-					const allOpen = cat.items.length > 0 && cat.items.every((item) => openIds.has(item.id));
-					return (
-						<section className="faq-cat" id={`cat-${cat.id}`} key={cat.id}>
-							<div className="wrap">
-								<h2>{cat.title}</h2>
-								<div className="faq-cat-head">
-									{cat.description && <p className="faq-cat-desc">{cat.description}</p>}
-									<div className="faq-utils">
-										<button type="button" className="faq-util" onClick={() => toggleAll(cat)}>
-											{allOpen ? "Collapse all" : "Expand all"}
-										</button>
-										<button
-											type="button"
-											className="faq-util"
-											onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-										>
-											Back to top ↑
-										</button>
-									</div>
+						<div className="faq-cats">
+							{filtered.map((cat) => {
+								const allOpen =
+									cat.items.length > 0 && cat.items.every((item) => openIds.has(item.id));
+								return (
+									<section className="faq-cat" id={`cat-${cat.id}`} key={cat.id}>
+										<div className="wrap">
+											<h2>{cat.title}</h2>
+											<div className="faq-cat-head">
+												{cat.description && <p className="faq-cat-desc">{cat.description}</p>}
+												<div className="faq-utils">
+													<button type="button" className="faq-util" onClick={() => toggleAll(cat)}>
+														{allOpen ? "Collapse all" : "Expand all"}
+													</button>
+													<button
+														type="button"
+														className="faq-util"
+														onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+													>
+														Back to top ↑
+													</button>
+												</div>
+											</div>
+											<div className="faq-group">
+												{cat.items.map((item) => (
+													<FAQRow
+														key={item.id}
+														item={item}
+														open={openIds.has(item.id)}
+														copied={copiedID === item.id}
+														onToggle={() => toggle(item.id)}
+														onCopy={() => copyLink(item.id)}
+														{...labels}
+													/>
+												))}
+											</div>
+											{cat.cta && <FAQCTALink cta={cat.cta} className="faq-cat-cta" />}
+										</div>
+									</section>
+								);
+							})}
+							{query && filtered.length === 0 && (
+								<div className="wrap faq-empty">
+									<p>
+										No questions match "{query}". Try another word, or{" "}
+										<a href={withBase(contactHref)}>reach out directly</a>. We're happy to help.
+									</p>
 								</div>
-								<div className="faq-group">
-									{cat.items.map((item) => (
-										<FAQRow
-											key={item.id}
-											item={item}
-											open={openIds.has(item.id)}
-											copied={copiedID === item.id}
-											onToggle={() => toggle(item.id)}
-											onCopy={() => copyLink(item.id)}
-											{...labels}
-										/>
-									))}
-								</div>
-								{cat.cta && <FAQCTALink cta={cat.cta} className="faq-cat-cta" />}
-							</div>
-						</section>
-					);
-				})}
-				{query.trim() && filtered.length === 0 && (
-					<div className="wrap faq-empty">
-						<p>
-							No questions match "{query.trim()}". Try another word, or{" "}
-							<a href={withBase(contactHref)}>reach out directly</a>. We're happy to help.
-						</p>
-					</div>
-				)}
-			</div>
-		</>
+							)}
+						</div>
+					</>
+				);
+			}}
+		</ResourceBrowser>
 	);
 }
