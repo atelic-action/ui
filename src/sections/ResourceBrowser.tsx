@@ -29,6 +29,12 @@ export interface ResourceBrowserProps<T> {
 	 * which is then drawn with no matches and says so in its own way.
 	 */
 	empty?: ((query: string) => ReactNode) | false;
+	/**
+	 * A second prefix for the search block's class names, beside `resource`:
+	 * with `faq` the block also carries `faq-find`, `faq-search`, and
+	 * `faq-search-clear`, the names a page had before it sat on this one.
+	 */
+	classPrefix?: string;
 }
 
 /**
@@ -51,7 +57,10 @@ export function ResourceBrowser<T>({
 	underSearch,
 	children,
 	empty,
+	classPrefix,
 }: ResourceBrowserProps<T>) {
+	const classes = (part: string) =>
+		classPrefix ? `resource-${part} ${classPrefix}-${part}` : `resource-${part}`;
 	const [query, setQuery] = useState("");
 	const typed = query.trim();
 	const matches = useMemo(() => {
@@ -75,8 +84,8 @@ export function ResourceBrowser<T>({
 			<PageHero eyebrow={hero.eyebrow} title={hero.title} lead={hero.lead}>
 				{/* The find block centers on its own reading width under the
 				    left-aligned page header: the search field, and a line beneath it. */}
-				<div className="resource-find">
-					<div className="resource-search">
+				<div className={classes("find")}>
+					<div className={classes("search")}>
 						<Search size={18} strokeWidth={1.6} aria-hidden="true" />
 						<input
 							ref={searchRef}
@@ -89,7 +98,7 @@ export function ResourceBrowser<T>({
 						{query && (
 							<button
 								type="button"
-								className="resource-search-clear"
+								className={classes("search-clear")}
 								aria-label={clearLabel}
 								onClick={clearSearch}
 							>
