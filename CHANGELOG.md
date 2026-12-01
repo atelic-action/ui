@@ -10,18 +10,18 @@ A Blog With Pictures, Topics, and a Search, on the Page the FAQ Sits On.
 
 1. A `PageHero`'s lead is no longer held to 56 characters. It runs the full width of the column, as its headline does, on every interior page, an FAQ page's opener included. There is no prop to keep the old measure; a site that wants one sets `max-width` on `.page-hero .lead` in its own sheet.
 2. A `BlogPost` sits closer under the header: its top padding is `clamp(20px, 3vw, 36px)`, down from `clamp(32px, 6vw, 64px)`.
-3. `FAQBrowser` now sits on `ResourceBrowser`. Its markup, classes, and behavior are unchanged; its search block also carries `resource-find`, `resource-search`, and `resource-search-clear` beside the `faq-` classes it had.
+3. `FAQBrowser` now sits on `ResourceBrowser`, and its behavior is unchanged. The search block and the no match line are styled by `resource-find`, `resource-search`, `resource-search-clear`, and `resource-empty`; each element still carries the `faq-` class it had, so a site's own rule on one of those still applies.
 
 ### New
 
 1. `ResourceBrowser` is a page of things to look through with a search over them: the opener, a search field under it, and a body drawn from whatever matches. A page gives it the items, `searchText` (the words of an item a search reads), and a `children` function that draws the matches. `FAQBrowser` and the new `BlogBrowser` are both this page.
 2. `BlogBrowser` is a blog's own page: the opener, a search over each post's title, subtitle, description, and topic, and the posts in one shape. With `topics` the posts are grouped under topic headings with a sticky row of the topics, and a search hides the topics it leaves empty.
-3. `BlogIndex` takes `layout`: `list` (the default, as before), `rows` (one wide card a post), or `cards` (a grid of cards, each picture over its words). A post takes a `subtitle`, an `image`, a `topic`, and an `href`. With a `title` the section is a band of a few posts on another page. `visibleRows` holds a long list behind a Show All button, `descriptions={false}` leaves the descriptions out, and `minutesLabel` sets the words after a reading time.
+3. `BlogIndex` takes `layout`: `list` (the default, as before), `rows` (one wide card a post), or `cards` (a grid of cards, each picture over its words). A post takes a `subtitle`, an `image`, a `topic`, and an `href`. With a `title` the section is a band of a few posts on another page. In `rows` and `cards`, `visibleRows` holds a long set behind a Show All button; the `list` layout always shows every post. `descriptions={false}` leaves the descriptions out, and `minutesLabel` sets the words after a reading time.
 4. `relatedPosts(items, slug, count)` picks the posts to show under one post: the others on its topic first, then the rest, each in the order given.
 5. `HighlightGrid` is a band of `HighlightCard`s under an optional heading, every card in one shape.
 6. `HighlightCard` takes `layout="stacked"`: the picture across the top of the card at every width, the text under it.
 7. `BlogPost` takes a `subtitle`, a lead `image`, and `readingMinutes` on its `doc`, `back={false}` to leave out the way back on a page with a breadcrumb trail, `showDescription`, and `updatedLabel` and `minutesLabel` for the two words that were fixed.
-8. `ProseBlocks` takes a numbered list (`ol`) and a `table` (`head`, `rows`, `rowHeadings`, `caption`, and `highlightColumn` to lift one column out). A table's columns all take one width, and a table wider than its column scrolls sideways inside its own box. A paragraph or a list takes `links`: each names a phrase in the words and where it leads, so a record carries no markup.
+8. `ProseBlocks` takes a numbered list (`ol`) and a `table` (`head`, `rows`, `rowHeadings`, `caption`, and `highlightColumn` to lift one column out). A table's columns all take one width, and a table wider than its column scrolls sideways inside its own box. A paragraph or a list takes `links`: each names a phrase in the words and where it leads, so a record carries no markup. `BlogPost` and `LegalPage` take `tableLabel`, the name of a table with no caption.
 9. Left out, every new prop leaves a component rendering as it did.
 
 ## 10.5.0

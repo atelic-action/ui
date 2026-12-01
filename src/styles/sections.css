@@ -83,6 +83,13 @@
 		}
 	}
 
+	/* A topic's band on a blog's own page is jumped to from the sticky row of
+	   topics, so it lands clear of the header and that row, as an FAQ's
+	   category does. */
+	.atelic-ui .blog-topic {
+		scroll-margin-top: calc(var(--nav-height) + 56px);
+	}
+
 	/* ---- BlogPost (blog-post.css) ---- */
 	/* A single article. The title is the content, so it sits in the flow rather
 	   than inside a hero band that would push the writing below the fold. The
@@ -1426,12 +1433,12 @@
 	   The page header stays left-aligned like every other section header on
 	   the site; the find block (search pill + browse-all beneath it) centers
 	   on a comfortable reading width so the input never runs the full page. */
-	.atelic-ui .faq-find {
+	.atelic-ui .resource-find {
 		max-width: 34rem;
 		margin: 30px auto 0;
 		text-align: center;
 	}
-	.atelic-ui .faq-search {
+	.atelic-ui .resource-search {
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -1444,17 +1451,17 @@
 			border-color 0.15s,
 			box-shadow 0.15s;
 	}
-	.atelic-ui .faq-search:focus-within {
+	.atelic-ui .resource-search:focus-within {
 		border-color: var(--primary);
 		box-shadow: 0 0 0 4px var(--primary-focus-ring);
 	}
-	.atelic-ui .faq-search > svg {
+	.atelic-ui .resource-search > svg {
 		width: 18px;
 		height: 18px;
 		flex: 0 0 auto;
 		color: var(--neutral-500);
 	}
-	.atelic-ui .faq-search input {
+	.atelic-ui .resource-search input {
 		flex: 1;
 		font: inherit;
 		font-size: 1rem;
@@ -1465,13 +1472,13 @@
 		outline: none;
 		min-width: 0;
 	}
-	.atelic-ui .faq-search input::placeholder {
+	.atelic-ui .resource-search input::placeholder {
 		color: var(--neutral-500);
 	}
-	.atelic-ui .faq-search input::-webkit-search-cancel-button {
+	.atelic-ui .resource-search input::-webkit-search-cancel-button {
 		display: none;
 	}
-	.atelic-ui .faq-search-clear {
+	.atelic-ui .resource-search-clear {
 		flex: 0 0 auto;
 		width: 28px;
 		height: 28px;
@@ -1482,7 +1489,7 @@
 		line-height: 1;
 		color: var(--neutral-500);
 	}
-	.atelic-ui .faq-search-clear:hover {
+	.atelic-ui .resource-search-clear:hover {
 		color: var(--ink);
 		background: var(--surface-alt);
 	}
@@ -1667,12 +1674,12 @@
 	}
 
 	/* ---- Empty search state ---- */
-	.atelic-ui .faq-empty {
+	.atelic-ui .resource-empty {
 		padding-block: clamp(40px, 6vw, 72px);
 		text-align: center;
 		color: var(--ink-soft);
 	}
-	.atelic-ui .faq-empty a {
+	.atelic-ui .resource-empty a {
 		color: var(--primary-ink, var(--primary));
 		font-weight: var(--weight-bold);
 	}

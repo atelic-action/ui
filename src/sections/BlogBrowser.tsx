@@ -50,12 +50,27 @@ const searchText = (item: BlogIndexItem) => [
 	item.topic,
 ];
 
-/** A topic's anchor: its words in lower case, joined by hyphens. */
-const anchor = (topic: string) =>
-	`topic-${topic
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-|-$/g, "")}`;
+/**
+ * Each topic's anchor: its words in lower case, joined by hyphens, with its
+ * place in the list added whenever the words alone would not tell it from
+ * another topic (two that differ only in punctuation, or one in a script the
+ * anchor cannot carry).
+ */
+function anchors(topics: string[]): Map<string, string> {
+	const slugs = topics.map((topic) =>
+		topic
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-|-$/g, ""),
+	);
+	return new Map(
+		topics.map((topic, at) => {
+			const slug = slugs[at];
+			const alone = slug && slugs.indexOf(slug) === slugs.lastIndexOf(slug);
+			return [topic, alone ? `topic-${slug}` : `topic-${slug ? `${slug}-` : ""}${at + 1}`];
+		}),
+	);
+}
 
 /**
  * A blog's own page: the opener, a search over the posts, and the posts in
@@ -110,6 +125,8 @@ export function BlogBrowser({
 					.map((topic) => ({ topic, posts: matches.filter((item) => item.topic === topic) }))
 					.filter((group) => group.posts.length > 0);
 				const loose = matches.filter((item) => !item.topic || !topics.includes(item.topic));
+				const ids = anchors(topics);
+				const anchor = (topic: string) => ids.get(topic) as string;
 				// The bands alternate from the page's own ground, so no two in a row wear the same one.
 				const ground = (at: number) =>
 					(at % 2 === 0) === (surface === "default") ? "default" : "alt";
@@ -124,6 +141,7 @@ export function BlogBrowser({
 								{...index}
 								key={group.topic}
 								id={anchor(group.topic)}
+								className="blog-topic"
 								title={group.topic}
 								items={group.posts}
 								layout={layout}
@@ -139,8 +157,8 @@ export function BlogBrowser({
 								visibleRows={rows}
 								surface={ground(groups.length)}
 								ariaLabel={listLabel}
-								// These posts sit beside the topics' own, so their titles take the same level.
-								headingLevel={3}
+								// Beside the topics' own posts these take the same level; with no topic showing they lead.
+								headingLevel={groups.length > 0 ? 3 : undefined}
 							/>
 						) : null}
 					</>

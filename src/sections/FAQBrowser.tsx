@@ -180,7 +180,7 @@ export function FAQBrowser({
 								);
 							})}
 							{query && filtered.length === 0 && (
-								<div className="wrap faq-empty">
+								<div className="wrap resource-empty faq-empty">
 									<p>
 										No questions match "{query}". Try another word, or{" "}
 										<a href={withBase(contactHref)}>reach out directly</a>. We're happy to help.

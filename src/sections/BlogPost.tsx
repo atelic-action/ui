@@ -31,6 +31,8 @@ export interface BlogPostProps {
 	updatedLabel?: string;
 	/** The words after the reading time's number. Defaults to "min read". */
 	minutesLabel?: string;
+	/** What a table with no caption is called, for a reader who cannot see it. Defaults to "Table". */
+	tableLabel?: string;
 	/** Whether the post's description runs as a lead under its headline. Off by default. */
 	showDescription?: boolean;
 	id?: string;
@@ -59,6 +61,7 @@ export function BlogPost({
 	back = true,
 	updatedLabel = "Updated",
 	minutesLabel = "min read",
+	tableLabel,
 	showDescription = false,
 	id,
 	className,
@@ -109,7 +112,7 @@ export function BlogPost({
 					<ImageFrame className="bp-image" src={doc.image.src} alt={doc.image.alt} priority />
 				) : null}
 
-				<ProseBlocks blocks={doc.blocks} className="bp-body" />
+				<ProseBlocks blocks={doc.blocks} className="bp-body" tableLabel={tableLabel} />
 			</div>
 		</article>
 	);
