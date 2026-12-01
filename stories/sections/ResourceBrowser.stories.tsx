@@ -89,8 +89,8 @@ export const Default: Story = {
 };
 
 /**
- * Typing keeps the items whose named words hold it, whatever their case: a
- * term's own name, or a word only its meaning holds.
+ * Typing keeps the items whose named words hold every word typed, whatever
+ * their case: a term's own name, or a word only its meaning holds.
  */
 export const SearchFilters: Story = {
 	play: async ({ canvas, userEvent, step }) => {
@@ -102,6 +102,35 @@ export const SearchFilters: Story = {
 			await userEvent.clear(search(canvas));
 			await userEvent.type(search(canvas), "oven");
 			await expect(shown(canvas)).toEqual(["Proof", "Scoring"]);
+		});
+	},
+};
+
+/**
+ * A search reads words, not a phrase: an item stays when it holds every word
+ * typed, apart, across its fields, and in any order, and goes when it lacks
+ * any one of them.
+ */
+export const SearchEveryWord: Story = {
+	play: async ({ canvas, userEvent, step }) => {
+		await step("two words apart in one meaning", async () => {
+			await userEvent.type(search(canvas), "oven loaf");
+			await expect(shown(canvas)).toEqual(["Scoring"]);
+		});
+		await step("the same words the other way round", async () => {
+			await userEvent.clear(search(canvas));
+			await userEvent.type(search(canvas), "loaf   oven");
+			await expect(shown(canvas)).toEqual(["Scoring"]);
+		});
+		await step("one word in a term's name and the other in its meaning", async () => {
+			await userEvent.clear(search(canvas));
+			await userEvent.type(search(canvas), "ten levain");
+			await expect(shown(canvas)).toEqual(["Levain"]);
+		});
+		await step("a word no term holds hides them all", async () => {
+			await userEvent.clear(search(canvas));
+			await userEvent.type(search(canvas), "oven croissant");
+			await expect(canvas.getByText('No matches for "oven croissant".')).toBeVisible();
 		});
 	},
 };

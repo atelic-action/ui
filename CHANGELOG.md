@@ -2,6 +2,10 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.6.1
+
+Nothing to do for a site. The search on `ResourceBrowser`, and so on `FAQBrowser` and `BlogBrowser`, reads words, not a phrase (ATE-790): an item matches when every word typed is found somewhere in the text `searchText` gives for it, in any order and across its fields together, so a question holding one word and its answer the other is a match. One word matches exactly as it did. The search now ignores accents as well as case, so "creme" finds "crème". Spaces before, after, or between the words change nothing, and the search a page is handed back in `children`, `underSearch`, and `empty` is trimmed with each run of spaces made one.
+
 ## 10.6.0
 
 A Blog With Pictures, Topics, and a Search, on the Page the FAQ Sits On.

@@ -58,7 +58,7 @@ export const Default: Story = {
 	},
 };
 
-/** A search narrows the posts to those whose words hold it, whatever its case. */
+/** A search narrows the posts to those whose words hold every word of it, whatever its case. */
 export const SearchNarrows: Story = {
 	play: async ({ canvas, userEvent, step }) => {
 		await step("a word in a title and a description, in capitals", async () => {
@@ -77,6 +77,11 @@ export const SearchNarrows: Story = {
 				"What two days of notice buys a cake",
 				"A note on cardamom",
 			]);
+		});
+		await step("two words, one in a subtitle and one in a title, in either order", async () => {
+			await userEvent.clear(search(canvas));
+			await userEvent.type(search(canvas), "counter rye");
+			await expect(postTitles(canvas)).toEqual(["Why our rye rests two days"]);
 		});
 		await step("clearing brings every post back", async () => {
 			await userEvent.click(canvas.getByRole("button", { name: "Clear search" }));

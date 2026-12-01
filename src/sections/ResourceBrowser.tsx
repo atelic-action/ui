@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
+import { matchesEveryWord, searchWords } from "../lib/searchWords";
 import { PageHero } from "./PageHero";
 
 export interface ResourceBrowserProps<T> {
@@ -9,8 +10,9 @@ export interface ResourceBrowserProps<T> {
 	items: T[];
 	/**
 	 * The words of one item a search reads: a question and its answer, a
-	 * post's title and description. An item matches when any of them holds
-	 * what was typed, whatever its case.
+	 * post's title and description. An item matches when every word typed is
+	 * found in one or another of them, in any order, whatever its case or
+	 * accents.
 	 */
 	searchText: (item: T) => Array<string | undefined>;
 	/** The field's hint while it is empty. */
@@ -46,7 +48,12 @@ export interface ResourceBrowserProps<T> {
  * the same page with different contents.
  *
  * The search is live and local: every item is in the page from the start, a
- * search only hides the ones that do not match, and nothing is fetched.
+ * search only hides the ones that do not match, and nothing is fetched. A
+ * search reads words, not a phrase: "oven loaf" keeps every item holding
+ * both words anywhere in what `searchText` gives, side by side or not, and
+ * spaces around or between them change nothing. What the page hands
+ * `children`, `underSearch`, and `empty` is the search as typed, trimmed,
+ * with each run of spaces made one.
  */
 export function ResourceBrowser<T>({
 	hero,
@@ -64,13 +71,12 @@ export function ResourceBrowser<T>({
 	const classes = (part: string) =>
 		classPrefix ? `resource-${part} ${classPrefix}-${part}` : `resource-${part}`;
 	const [query, setQuery] = useState("");
-	const typed = query.trim();
+	// What was typed as the page shows it back: trimmed, any run of spaces one space.
+	const typed = query.trim().replace(/\s+/g, " ");
 	const matches = useMemo(() => {
-		const q = typed.toLowerCase();
-		if (!q) return items;
-		return items.filter((item) =>
-			searchText(item).some((words) => words?.toLowerCase().includes(q)),
-		);
+		const words = searchWords(typed);
+		if (words.length === 0) return items;
+		return items.filter((item) => matchesEveryWord(searchText(item), words));
 	}, [items, typed, searchText]);
 
 	// Clearing the search removes the clear button, and the focus it held
