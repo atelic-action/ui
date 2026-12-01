@@ -7,15 +7,24 @@ export interface BlogBrowserProps
 	extends Pick<
 		BlogIndexProps,
 		| "basePath"
-		| "layout"
 		| "columns"
 		| "visibleRows"
 		| "showAllLabel"
 		| "showFewerLabel"
 		| "descriptions"
 		| "minutesLabel"
-		| "surface"
 	> {
+	/**
+	 * How the posts are set: `cards` (the default here) a grid of cards, each
+	 * picture over its words; `rows` one wide card a post; `list` a plain
+	 * stack of words. Every post on the page takes the one shape.
+	 */
+	layout?: BlogIndexProps["layout"];
+	/**
+	 * The ground of the posts, or of the first topic's band when the posts
+	 * are grouped; the bands after it alternate. Defaults to the page surface.
+	 */
+	surface?: BlogIndexProps["surface"];
 	/** The page opener over the search: the page's one `h1` and a line under it. */
 	hero: { eyebrow?: string; title: ReactNode; lead?: ReactNode };
 	/** Every post, in the order the page shows them with no search. */
@@ -110,7 +119,8 @@ export function BlogBrowser({
 		>
 			{(matches, query) => {
 				const rows = query ? undefined : visibleRows;
-				if (!topics) {
+				// No topics named, or an empty list of them, is one plain list.
+				if (!topics?.length) {
 					return (
 						<BlogIndex
 							{...index}

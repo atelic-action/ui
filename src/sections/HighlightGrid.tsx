@@ -4,7 +4,7 @@ import type { Surface } from "./siteConfig";
 
 /** One card of a `HighlightGrid`: everything `HighlightCard` takes but its shape, which the grid sets. */
 export type HighlightGridItem = Omit<HighlightCardProps, "layout" | "headingLevel"> & {
-	/** What tells this card from its neighbors when two share a title. Defaults to its `href`, then its position. */
+	/** What tells this card from its neighbors. Defaults to its position and its `href` together. */
 	id?: string;
 };
 
@@ -84,7 +84,7 @@ export function HighlightGrid({
 				>
 					{items.map(({ id: itemId, ...card }, at) => (
 						<HighlightCard
-							key={itemId ?? card.href ?? at}
+							key={itemId ?? `${at}-${card.href ?? ""}`}
 							{...card}
 							layout={layout}
 							headingLevel={cardHeadingLevel ?? (title ? 3 : 2)}
