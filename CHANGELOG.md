@@ -10,7 +10,7 @@ A Blog With Pictures, Topics, and a Search, on the Page the FAQ Sits On.
 
 1. A `PageHero`'s lead is no longer held to 56 characters. It runs the full width of the column, as its headline does, on every interior page, an FAQ page's opener included. There is no prop to keep the old measure; a site that wants one sets `max-width` on `.page-hero .lead` in its own sheet.
 2. A `BlogPost` sits closer under the header: its top padding is `clamp(20px, 3vw, 36px)`, down from `clamp(32px, 6vw, 64px)`.
-3. `FAQBrowser` now sits on `ResourceBrowser`, and its behavior is unchanged. The search block and the no match line are styled by `resource-find`, `resource-search`, `resource-search-clear`, and `resource-empty`; each element still carries the `faq-` class it had, so a site's own rule on one of those still applies.
+3. `FAQBrowser` now sits on `ResourceBrowser`, and its behavior is unchanged. The search block is now classed `resource-find`, `resource-search`, and `resource-search-clear` in place of `faq-find`, `faq-search`, and `faq-search-clear`; no site or template styled the old names. The FAQ's no match line keeps `faq-empty` and also carries `resource-empty`.
 
 ### New
 

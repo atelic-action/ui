@@ -70,7 +70,8 @@ export interface BlogIndexProps {
  * order given, then the rest in the order given until there are `count`. A
  * site passes its posts in the order it would recommend them (most read
  * first, say), so a post with no neighbors on its topic still gets that
- * order's first few.
+ * order's first few. `items` is every post, the one named by `slug`
+ * included: its topic is read from its own entry, and it is never returned.
  */
 export function relatedPosts<T extends Pick<BlogIndexItem, "slug" | "topic">>(
 	items: T[],
@@ -117,7 +118,7 @@ export function BlogIndex({
 	const withBase = useWithBase();
 	const pageOf = (item: BlogIndexItem) => item.href ?? `${basePath}/${item.slug}`;
 	const classes = ["blog-index", className].filter(Boolean).join(" ");
-	const ItemHeading = (headingLevel ?? (title ? 3 : 2)) === 3 ? "h3" : "h2";
+	const itemLevel = headingLevel ?? (title ? 3 : 2);
 
 	if (layout !== "list") {
 		return (
@@ -173,7 +174,15 @@ export function BlogIndex({
 										</span>
 									) : null}
 								</span>
-								<ItemHeading className="bi-title">{item.title}</ItemHeading>
+								{itemLevel === 2 ? (
+									<h2 className="bi-title">{item.title}</h2>
+								) : (
+									// Under a band's own heading the title is a heading by role (Component Rule 21).
+									// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules
+									<div className="bi-title" role="heading" aria-level={itemLevel}>
+										{item.title}
+									</div>
+								)}
 								{item.subtitle && <p className="bi-subtitle">{item.subtitle}</p>}
 								{descriptions && item.description && (
 									<p className="bi-excerpt">{item.description}</p>

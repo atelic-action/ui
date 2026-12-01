@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useWithBase } from "../routing/BasePathProvider";
+import { EmailLink } from "./EmailLink";
+import { PhoneLink } from "./PhoneLink";
 
 /**
  * A phrase in a block's words that leads somewhere. The record names the
@@ -287,11 +289,28 @@ function linked(
 	let at = 0;
 	for (const { start, end, href } of found) {
 		if (start > at) out.push(text.slice(at, start));
-		out.push(
-			<a className="pb-link" href={withBase(href)} key={`${start}-${href}`}>
-				{text.slice(start, end)}
-			</a>,
-		);
+		const words = text.slice(start, end);
+		const key = `${start}-${href}`;
+		// A number or an address is a link the package's own two pieces build (Component Rule 17).
+		if (/^tel:/i.test(href)) {
+			out.push(
+				<PhoneLink className="pb-link" phone={href.slice(4)} key={key}>
+					{words}
+				</PhoneLink>,
+			);
+		} else if (/^mailto:/i.test(href)) {
+			out.push(
+				<EmailLink className="pb-link" email={href.slice(7)} key={key}>
+					{words}
+				</EmailLink>,
+			);
+		} else {
+			out.push(
+				<a className="pb-link" href={withBase(href)} key={key}>
+					{words}
+				</a>,
+			);
+		}
 		at = end;
 	}
 	if (at < text.length) out.push(text.slice(at));

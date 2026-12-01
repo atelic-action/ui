@@ -99,6 +99,31 @@ describe("ProseBlocks", () => {
 		);
 	});
 
+	it("links a number and an address through the package's own phone and email links", () => {
+		render(
+			<ProseBlocks
+				blocks={[
+					{
+						type: "p",
+						text: "Call (303) 555-0123 or write to hello@example.com.",
+						links: [
+							{ text: "(303) 555-0123", href: "tel:(303) 555-0123" },
+							{ text: "hello@example.com", href: "mailto:hello@example.com" },
+						],
+					},
+				]}
+			/>,
+		);
+		expect(screen.getByRole("link", { name: "(303) 555-0123" })).toHaveAttribute(
+			"href",
+			"tel:+13035550123",
+		);
+		expect(screen.getByRole("link", { name: "hello@example.com" })).toHaveAttribute(
+			"href",
+			"mailto:hello@example.com",
+		);
+	});
+
 	it("draws a numbered list, and a table with or without its heading row", () => {
 		render(
 			<ProseBlocks

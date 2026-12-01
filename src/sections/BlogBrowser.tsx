@@ -51,25 +51,25 @@ const searchText = (item: BlogIndexItem) => [
 ];
 
 /**
- * Each topic's anchor: its words in lower case, joined by hyphens, with its
- * place in the list added whenever the words alone would not tell it from
- * another topic (two that differ only in punctuation, or one in a script the
- * anchor cannot carry).
+ * Each topic's anchor: its words in lower case, joined by hyphens, with a
+ * number added whenever an earlier topic already took those words (two that
+ * differ only in punctuation, or two in a script the anchor cannot carry).
  */
 function anchors(topics: string[]): Map<string, string> {
-	const slugs = topics.map((topic) =>
-		topic
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-|-$/g, ""),
-	);
-	return new Map(
-		topics.map((topic, at) => {
-			const slug = slugs[at];
-			const alone = slug && slugs.indexOf(slug) === slugs.lastIndexOf(slug);
-			return [topic, alone ? `topic-${slug}` : `topic-${slug ? `${slug}-` : ""}${at + 1}`];
-		}),
-	);
+	const taken = new Set<string>();
+	const out = new Map<string, string>();
+	for (const topic of topics) {
+		const slug =
+			topic
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, "-")
+				.replace(/^-|-$/g, "") || "topic";
+		let id = `topic-${slug}`;
+		for (let n = 2; taken.has(id); n++) id = `topic-${slug}-${n}`;
+		taken.add(id);
+		out.set(topic, id);
+	}
+	return out;
 }
 
 /**
@@ -121,11 +121,13 @@ export function BlogBrowser({
 						/>
 					);
 				}
-				const groups = topics
+				// A topic named twice is one topic.
+				const listed = [...new Set(topics)];
+				const groups = listed
 					.map((topic) => ({ topic, posts: matches.filter((item) => item.topic === topic) }))
 					.filter((group) => group.posts.length > 0);
-				const loose = matches.filter((item) => !item.topic || !topics.includes(item.topic));
-				const ids = anchors(topics);
+				const loose = matches.filter((item) => !item.topic || !listed.includes(item.topic));
+				const ids = anchors(listed);
 				const anchor = (topic: string) => ids.get(topic) as string;
 				// The bands alternate from the page's own ground, so no two in a row wear the same one.
 				const ground = (at: number) =>

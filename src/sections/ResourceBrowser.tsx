@@ -75,8 +75,8 @@ export function ResourceBrowser<T>({
 			<PageHero eyebrow={hero.eyebrow} title={hero.title} lead={hero.lead}>
 				{/* The find block centers on its own reading width under the
 				    left-aligned page header: the search field, and a line beneath it. */}
-				<div className="resource-find faq-find">
-					<div className="resource-search faq-search">
+				<div className="resource-find">
+					<div className="resource-search">
 						<Search size={18} strokeWidth={1.6} aria-hidden="true" />
 						<input
 							ref={searchRef}
@@ -89,7 +89,7 @@ export function ResourceBrowser<T>({
 						{query && (
 							<button
 								type="button"
-								className="resource-search-clear faq-search-clear"
+								className="resource-search-clear"
 								aria-label={clearLabel}
 								onClick={clearSearch}
 							>
@@ -102,7 +102,7 @@ export function ResourceBrowser<T>({
 			</PageHero>
 
 			{typed && matches.length === 0 && empty !== false ? (
-				<div className="wrap resource-empty faq-empty">
+				<div className="wrap resource-empty">
 					{empty ? empty(typed) : <p>No matches for "{typed}".</p>}
 				</div>
 			) : (
