@@ -174,15 +174,10 @@ export function BlogIndex({
 										</span>
 									) : null}
 								</span>
-								{itemLevel === 2 ? (
-									<h2 className="bi-title">{item.title}</h2>
-								) : (
-									// Under a band's own heading the title is a heading by role (Component Rule 21).
-									// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules
-									<div className="bi-title" role="heading" aria-level={itemLevel}>
-										{item.title}
-									</div>
-								)}
+								{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rule 21) */}
+								<div className="bi-title" role="heading" aria-level={itemLevel}>
+									{item.title}
+								</div>
 								{item.subtitle && <p className="bi-subtitle">{item.subtitle}</p>}
 								{descriptions && item.description && (
 									<p className="bi-excerpt">{item.description}</p>

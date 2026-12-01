@@ -45,8 +45,9 @@
 
 	/* A title fills the line before it wraps, where the base headings balance
 	   their lines; pretty still keeps a last word from standing alone. */
-	/* A card's title in a list: an h2 for the outline, but never the brand's
-	   headline style, so it pins the look the heading tokens would set. */
+	/* A post's title in a list: a heading by role for the outline, never a
+	   heading element, so it carries its whole look here and neither the
+	   brand's headline tokens nor a site's bare heading rule restyles it. */
 	.atelic-ui .bi-title {
 		margin: 0 0 10px;
 		font-family: var(--font-heading, var(--font-sans));

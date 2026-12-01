@@ -9,8 +9,9 @@ A Blog With Pictures, Topics, and a Search, on the Page the FAQ Sits On.
 ### What Every Site Sees
 
 1. A `PageHero`'s lead is no longer held to 56 characters. It runs the full width of the column, as its headline does, on every interior page, an FAQ page's opener included. There is no prop to keep the old measure; a site that wants one sets `max-width` on `.page-hero .lead` in its own sheet.
-2. A `BlogPost` sits closer under the header: its top padding is `clamp(20px, 3vw, 36px)`, down from `clamp(32px, 6vw, 64px)`.
-3. `FAQBrowser` now sits on `ResourceBrowser`, and its behavior is unchanged. Its search block and no match line keep every `faq-` class they had and also carry `resource-find`, `resource-search`, `resource-search-clear`, and `resource-empty`, the names the package's own rules now read; a site's rule on a `faq-` class still applies.
+2. A `BlogIndex` post title in the `list` layout is a heading by role (a `div` with `role="heading"`) where it was an `h2` element. A screen reader hears the same heading at the same level, and the package's own look is unchanged; a site's bare `h2` rule no longer reaches it.
+3. A `BlogPost` sits closer under the header: its top padding is `clamp(20px, 3vw, 36px)`, down from `clamp(32px, 6vw, 64px)`.
+4. `FAQBrowser` now sits on `ResourceBrowser`, and its behavior is unchanged. Its search block and no match line keep every `faq-` class they had and also carry `resource-find`, `resource-search`, `resource-search-clear`, and `resource-empty`, the names the package's own rules now read; a site's rule on a `faq-` class still applies.
 
 ### New
 
