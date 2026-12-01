@@ -593,6 +593,9 @@
 	   the alternate surface, and no cell narrower than a few words. */
 	.atelic-ui .pb-table-wrap {
 		margin: 24px 0;
+		/* The box never widens the track it sits in (Component Rule 5). */
+		min-width: 0;
+		max-width: 100%;
 		overflow-x: auto;
 		border: 1px solid var(--hairline-strong);
 		border-radius: var(--radius-sm);

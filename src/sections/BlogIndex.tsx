@@ -82,7 +82,7 @@ export function relatedPosts<T extends Pick<BlogIndexItem, "slug" | "topic">>(
 	const others = items.filter((item) => item.slug !== slug);
 	const same = self?.topic ? others.filter((item) => item.topic === self.topic) : [];
 	const rest = others.filter((item) => !same.includes(item));
-	return [...same, ...rest].slice(0, count);
+	return [...same, ...rest].slice(0, Math.max(0, count));
 }
 
 /**

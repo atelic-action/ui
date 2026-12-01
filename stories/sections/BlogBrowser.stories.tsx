@@ -179,10 +179,14 @@ export const SearchHidesEmptiedTopics: Story = {
 	},
 };
 
-/** A post whose topic the page does not list, and one with none, show last, under no heading. */
+/**
+ * A post whose topic the page does not list, and one with none, show last,
+ * under a heading of their own that the row of topics reaches too.
+ */
 export const UnlistedTopicLast: Story = {
 	args: {
 		topics: blogTopics,
+		otherLabel: "Everything else",
 		items: [
 			{
 				slug: "rye-at-home",
@@ -196,24 +200,21 @@ export const UnlistedTopicLast: Story = {
 		],
 	},
 	play: async ({ canvas }) => {
-		// The topics alone are h2; the loose posts' titles sit at level 3 beside every other post's.
-		await expect(topicHeadings(canvas)).toEqual(["Bread", "Pastry", "The shop"]);
+		// The loose posts get the last h2, in the page's own words, and their titles sit at level 3 under it.
+		await expect(topicHeadings(canvas)).toEqual(["Bread", "Pastry", "The shop", "Everything else"]);
 		await expect(postTitles(canvas, 3).slice(-2)).toEqual([
 			"Baking our rye at home",
 			"Hello from Alder Street",
 		]);
-		const loose = canvas.getByRole("list", { name: "Posts" });
 		await expect(
-			within(loose)
-				.getAllByRole("heading", { level: 3 })
-				.map((heading) => heading.textContent),
-		).toEqual(["Baking our rye at home", "Hello from Alder Street"]);
-		await expect(loose.getBoundingClientRect().top).toBeGreaterThan(
+			canvas.getByRole("heading", { level: 2, name: "Everything else" }).getBoundingClientRect()
+				.top,
+		).toBeGreaterThan(
 			canvas
 				.getByRole("heading", { level: 3, name: "Ten years on Alder Street" })
 				.getBoundingClientRect().bottom,
 		);
-		await expect(railTopics(canvas)).toEqual(["Bread", "Pastry", "The shop"]);
+		await expect(railTopics(canvas)).toEqual(["Bread", "Pastry", "The shop", "Everything else"]);
 	},
 };
 

@@ -114,7 +114,7 @@ export function FAQBrowser({
 			searchPlaceholder={searchPlaceholder}
 			searchLabel="Search questions"
 			clearLabel="Clear search"
-			empty={false}
+			bodyDrawsEmpty
 			classPrefix="faq"
 			underSearch={(matches, query) => {
 				// The first category the page renders, which a search may have

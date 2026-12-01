@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { useScrollsSideways } from "../lib/useScrollsSideways";
 import { useWithBase } from "../routing/BasePathProvider";
 import { EmailLink } from "./EmailLink";
 import { PhoneLink } from "./PhoneLink";
@@ -319,18 +320,26 @@ function linked(
 
 /**
  * A table of plain cells. It sits in a box that scrolls sideways by itself,
- * so a table wider than a phone never moves the page; the box takes focus so
- * a keyboard can scroll it, and is named by the caption.
+ * so a table wider than a phone never moves the page. While it scrolls, and
+ * only then, the box takes focus so a keyboard can scroll it and is named by
+ * the caption, or by `tableLabel` when there is none.
  */
 function Table({ block, label }: { block: ProseBlock; label: string }) {
 	const rows = block.rows ?? [];
+	// The box takes a tab stop and a name only while it actually scrolls.
+	const scrolls = useScrollsSideways();
 	// Every column takes one width, so the table's least width is a column's times their count.
 	const columns = Math.max(block.head?.length ?? 0, ...rows.map((row) => row.length));
 	const lifted = (column: number) =>
 		block.highlightColumn === column + 1 ? "pb-lifted" : undefined;
 	return (
-		// biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways has to take focus for a keyboard to scroll it
-		<section className="pb-table-wrap" tabIndex={0} aria-label={block.caption || label}>
+		<div
+			ref={scrolls.ref}
+			className="pb-table-wrap"
+			{...(scrolls.active
+				? { tabIndex: 0, role: "region", "aria-label": block.caption || label }
+				: {})}
+		>
 			<table className="pb-table" style={{ "--_pb-columns": columns } as CSSProperties}>
 				{block.caption ? <caption>{block.caption}</caption> : null}
 				{block.head?.length ? (
@@ -366,7 +375,7 @@ function Table({ block, label }: { block: ProseBlock; label: string }) {
 					))}
 				</tbody>
 			</table>
-		</section>
+		</div>
 	);
 }
 

@@ -102,7 +102,8 @@ export const Table: Story = {
 		await expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
 		await expect(within(table).getAllByRole("rowheader")).toHaveLength(3);
 		await expect(within(table).getAllByRole("row")).toHaveLength(4);
-		await expect(canvas.getByRole("region", { name: "How long each loaf keeps" })).toBeVisible();
+		// A table that fits its column is no scrolling region and no tab stop.
+		await expect(canvas.queryByRole("region")).toBeNull();
 		await expectEqualColumns(within(table).getAllByRole("columnheader"));
 	},
 };

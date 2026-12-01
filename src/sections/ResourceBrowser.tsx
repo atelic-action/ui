@@ -23,12 +23,13 @@ export interface ResourceBrowserProps<T> {
 	underSearch?: (matches: T[], query: string) => ReactNode;
 	/** The page's body, drawn from the items that match; every item when nothing is typed. */
 	children: (matches: T[], query: string) => ReactNode;
+	/** What shows in the body's place when a search matches nothing. Defaults to a plain line naming what was typed. */
+	empty?: (query: string) => ReactNode;
 	/**
-	 * What shows in the body's place when a search matches nothing. Defaults
-	 * to a plain line naming what was typed. `false` leaves it to the body,
-	 * which is then drawn with no matches and says so in its own way.
+	 * Leaves a search with no matches to the body, which is then drawn with
+	 * none and says so in its own way; `empty` is not used. Defaults to false.
 	 */
-	empty?: ((query: string) => ReactNode) | false;
+	bodyDrawsEmpty?: boolean;
 	/**
 	 * A second prefix for the search block's class names, beside `resource`:
 	 * with `faq` the block also carries `faq-find`, `faq-search`, and
@@ -57,6 +58,7 @@ export function ResourceBrowser<T>({
 	underSearch,
 	children,
 	empty,
+	bodyDrawsEmpty = false,
 	classPrefix,
 }: ResourceBrowserProps<T>) {
 	const classes = (part: string) =>
@@ -110,7 +112,7 @@ export function ResourceBrowser<T>({
 				</div>
 			</PageHero>
 
-			{typed && matches.length === 0 && empty !== false ? (
+			{typed && matches.length === 0 && !bodyDrawsEmpty ? (
 				<div className="wrap resource-empty">
 					{empty ? empty(typed) : <p>No matches for "{typed}".</p>}
 				</div>

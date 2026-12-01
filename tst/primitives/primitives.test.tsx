@@ -137,7 +137,9 @@ describe("ProseBlocks", () => {
 		expect(screen.getByRole("list").tagName).toBe("OL");
 		expect(screen.queryAllByRole("columnheader")).toHaveLength(0);
 		expect(screen.getAllByRole("cell")).toHaveLength(2);
-		expect(screen.getByRole("region", { name: "Figures" })).toBeInTheDocument();
+		// With nothing to scroll, the table's box is no region and takes no tab stop.
+		expect(screen.queryByRole("region")).toBeNull();
+		expect(screen.getByRole("table")).toBeInTheDocument();
 	});
 
 	it("draws a heading at the component's level unless the block names its own", () => {

@@ -142,12 +142,12 @@ export const OwnEmptyLine: Story = {
 };
 
 /**
- * With `empty` off, a search with no match still draws the body, with no
- * matches, and the body says so in its own way.
+ * With `bodyDrawsEmpty`, a search with no match still draws the body, with
+ * no matches, and the body says so in its own way.
  */
 export const EmptyLeftToTheBody: Story = {
 	args: {
-		empty: false,
+		bodyDrawsEmpty: true,
 		children: (matches: Term[], query: string) =>
 			matches.length ? (
 				<Glossary matches={matches} />

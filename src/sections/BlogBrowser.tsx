@@ -24,10 +24,12 @@ export interface BlogBrowserProps
 	 * The blog's topics, in the order the page sets them. Given, the posts
 	 * are grouped under their topics, each group a band with the topic as its
 	 * heading, and a sticky row of the topics jumps between them. A post
-	 * whose topic is not listed shows in a last group with no heading. Left
-	 * out, the posts are one list.
+	 * whose topic is not listed shows in a last group under `otherLabel`.
+	 * Left out, the posts are one list.
 	 */
 	topics?: string[];
+	/** The heading over the posts whose topic is not in `topics`. Defaults to "Other". */
+	otherLabel?: string;
 	/** The topic row's accessible name. Defaults to "Topics". */
 	topicsLabel?: string;
 	/** The field's hint while it is empty. */
@@ -55,10 +57,9 @@ const searchText = (item: BlogIndexItem) => [
  * number added whenever an earlier topic already took those words (two that
  * differ only in punctuation, or two in a script the anchor cannot carry).
  */
-function anchors(topics: string[]): Map<string, string> {
+function anchors(topics: string[]): string[] {
 	const taken = new Set<string>();
-	const out = new Map<string, string>();
-	for (const topic of topics) {
+	return topics.map((topic) => {
 		const slug =
 			topic
 				.toLowerCase()
@@ -67,9 +68,8 @@ function anchors(topics: string[]): Map<string, string> {
 		let id = `topic-${slug}`;
 		for (let n = 2; taken.has(id); n++) id = `topic-${slug}-${n}`;
 		taken.add(id);
-		out.set(topic, id);
-	}
-	return out;
+		return id;
+	});
 }
 
 /**
@@ -87,6 +87,7 @@ export function BlogBrowser({
 	items,
 	topics,
 	topicsLabel = "Topics",
+	otherLabel = "Other",
 	layout = "cards",
 	visibleRows,
 	surface = "default",
@@ -123,12 +124,21 @@ export function BlogBrowser({
 				}
 				// A topic named twice is one topic.
 				const listed = [...new Set(topics)];
-				const groups = listed
-					.map((topic) => ({ topic, posts: matches.filter((item) => item.topic === topic) }))
-					.filter((group) => group.posts.length > 0);
-				const loose = matches.filter((item) => !item.topic || !listed.includes(item.topic));
-				const ids = anchors(listed);
-				const anchor = (topic: string) => ids.get(topic) as string;
+				// The anchors are worked out over every group, showing or not, so a search never moves one.
+				const ids = anchors([...listed, otherLabel]);
+				const groups = [
+					...listed.map((topic, at) => ({
+						title: topic,
+						id: ids[at],
+						posts: matches.filter((item) => item.topic === topic),
+					})),
+					// The posts with no topic, or one the page does not list, under a heading of their own.
+					{
+						title: otherLabel,
+						id: ids[listed.length],
+						posts: matches.filter((item) => !item.topic || !listed.includes(item.topic)),
+					},
+				].filter((group) => group.posts.length > 0);
 				// The bands alternate from the page's own ground, so no two in a row wear the same one.
 				const ground = (at: number) =>
 					(at % 2 === 0) === (surface === "default") ? "default" : "alt";
@@ -136,33 +146,21 @@ export function BlogBrowser({
 					<>
 						<JumpRail
 							ariaLabel={topicsLabel}
-							items={groups.map((group) => ({ id: anchor(group.topic), label: group.topic }))}
+							items={groups.map((group) => ({ id: group.id, label: group.title }))}
 						/>
 						{groups.map((group, at) => (
 							<BlogIndex
 								{...index}
-								key={group.topic}
-								id={anchor(group.topic)}
+								key={group.id}
+								id={group.id}
 								className="blog-topic"
-								title={group.topic}
+								title={group.title}
 								items={group.posts}
 								layout={layout}
 								visibleRows={rows}
 								surface={ground(at)}
 							/>
 						))}
-						{loose.length > 0 ? (
-							<BlogIndex
-								{...index}
-								items={loose}
-								layout={layout}
-								visibleRows={rows}
-								surface={ground(groups.length)}
-								ariaLabel={listLabel}
-								// Beside the topics' own posts these take the same level; with no topic showing they lead.
-								headingLevel={groups.length > 0 ? 3 : undefined}
-							/>
-						) : null}
 					</>
 				);
 			}}
