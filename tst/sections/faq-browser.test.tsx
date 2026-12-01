@@ -115,6 +115,15 @@ describe("FAQBrowser", () => {
 		expect(screen.queryByText("Getting Started", { selector: "h2" })).not.toBeInTheDocument();
 	});
 
+	it("keeps a question holding one word and its answer the other", () => {
+		renderBrowser();
+		const input = screen.getByRole("searchbox", { name: "Search questions" });
+		fireEvent.change(input, { target: { value: "access referral" } });
+		expect(screen.getByRole("button", { name: "Do I need a referral?" })).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "What should I wear?" })).not.toBeInTheDocument();
+		expect(screen.queryByText(/No questions match/)).not.toBeInTheDocument();
+	});
+
 	it("shows the empty state when nothing matches", () => {
 		renderBrowser();
 		const input = screen.getByRole("searchbox", { name: "Search questions" });
