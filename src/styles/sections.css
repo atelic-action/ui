@@ -89,7 +89,7 @@
 	   shell clears the fixed header; the article sits as close under it as a
 	   page hero's content does. */
 	.atelic-ui .blog-post {
-		padding-top: clamp(32px, 6vw, 64px);
+		padding-top: clamp(20px, 3vw, 36px);
 	}
 
 	/* The article takes the site's own width, like every other page, so no

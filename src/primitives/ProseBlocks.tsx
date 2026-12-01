@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 import { useWithBase } from "../routing/BasePathProvider";
 
 /**
@@ -305,12 +305,14 @@ function linked(
  */
 function Table({ block, label }: { block: ProseBlock; label: string }) {
 	const rows = block.rows ?? [];
+	// Every column takes one width, so the table's least width is a column's times their count.
+	const columns = Math.max(block.head?.length ?? 0, ...rows.map((row) => row.length));
 	const lifted = (column: number) =>
 		block.highlightColumn === column + 1 ? "pb-lifted" : undefined;
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways has to take focus for a keyboard to scroll it
 		<section className="pb-table-wrap" tabIndex={0} aria-label={block.caption || label}>
-			<table className="pb-table">
+			<table className="pb-table" style={{ "--_pb-columns": columns } as CSSProperties}>
 				{block.caption ? <caption>{block.caption}</caption> : null}
 				{block.head?.length ? (
 					<thead>
