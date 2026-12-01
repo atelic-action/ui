@@ -1320,6 +1320,54 @@
 		}
 	}
 
+	/* The stacked layout: the picture across the top at every width, filled
+	   edge to edge, the text under it. Cards in a row keep one height, and
+	   the meta line sits at each card's foot. */
+	.atelic-ui .highlight-card.is-stacked,
+	.atelic-ui .highlight-card.is-stacked.has-picture {
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0;
+		padding: 0;
+		overflow: hidden;
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-media {
+		position: relative;
+		aspect-ratio: 16 / 9;
+		overflow: hidden;
+		background: var(--surface-inset);
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-media :is(.imgframe, .ph) {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-media img {
+		display: block;
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-text,
+	.atelic-ui .highlight-card.is-stacked.has-picture .highlight-card-text {
+		flex: 1;
+		gap: 8px;
+		padding: 18px 20px 20px;
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-title {
+		font-size: 19px;
+		line-height: 1.25;
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-body {
+		color: var(--ink-soft);
+	}
+	.atelic-ui .highlight-card.is-stacked .highlight-card-meta {
+		margin-top: auto;
+		padding-top: 6px;
+	}
+
 	/* ---- ScrollFade ----
 	   A box of fixed greatest height whose content scrolls inside it, with
 	   no scrollbar drawn and a fade at each edge with more beyond it. The

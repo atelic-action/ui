@@ -33,7 +33,7 @@ export {
 	SourceSelector,
 	type SourceSelectorProps,
 } from "../primitives/SourceSelector";
-export { BlogIndex, type BlogIndexItem, type BlogIndexProps } from "./BlogIndex";
+export { BlogIndex, type BlogIndexItem, type BlogIndexProps, relatedPosts } from "./BlogIndex";
 export { BlogPost, type BlogPostDoc, type BlogPostProps } from "./BlogPost";
 export { Breadcrumbs, type BreadcrumbsProps } from "./Breadcrumbs";
 export {
@@ -88,6 +88,7 @@ export { type FeatureCard, FeatureGrid, type FeatureGridProps } from "./FeatureG
 export { FullBleedVideo, type FullBleedVideoProps } from "./FullBleedVideo";
 export { Gallery, type GalleryPhoto, type GalleryProps } from "./Gallery";
 export { Hero, type HeroCTA, type HeroProps, type HeroTrustItem } from "./Hero";
+export { HighlightGrid, type HighlightGridItem, type HighlightGridProps } from "./HighlightGrid";
 export { HoursTable, type HoursTableProps } from "./HoursTable";
 export {
 	type InfoRow,

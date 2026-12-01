@@ -7,6 +7,8 @@ import type { Surface } from "./siteConfig";
 
 export interface BlogPostDoc {
 	title: string;
+	/** A second line of the title, set under the headline. */
+	subtitle?: string;
 	description?: string;
 	publishedAt: string;
 	updatedAt?: string | null;
@@ -23,6 +25,8 @@ export interface BlogPostProps {
 	/** Where the "all posts" link goes. Defaults to "/blog". */
 	basePath?: string;
 	backLabel?: string;
+	/** Whether the way back shows. A page with a breadcrumb trail over the post turns it off. Defaults to true. */
+	back?: boolean;
 	/** The word before the revision date. Defaults to "Updated". */
 	updatedLabel?: string;
 	/** The words after the reading time's number. Defaults to "min read". */
@@ -52,6 +56,7 @@ export function BlogPost({
 	doc,
 	basePath = "/blog",
 	backLabel = "All posts",
+	back = true,
 	updatedLabel = "Updated",
 	minutesLabel = "min read",
 	showDescription = false,
@@ -67,12 +72,19 @@ export function BlogPost({
 			id={id}
 		>
 			<div className="wrap bp-wrap">
-				<a className="bp-back" href={withBase(basePath)}>
-					<ArrowLeft size={15} strokeWidth={2} aria-hidden="true" />
-					{backLabel}
-				</a>
+				{back ? (
+					<a className="bp-back" href={withBase(basePath)}>
+						<ArrowLeft size={15} strokeWidth={2} aria-hidden="true" />
+						{backLabel}
+					</a>
+				) : null}
 
 				<h1 className="bp-title">{doc.title}</h1>
+				{doc.subtitle ? (
+					<p className="bp-subtitle" role="doc-subtitle">
+						{doc.subtitle}
+					</p>
+				) : null}
 
 				{showDescription && doc.description ? (
 					<p className="bp-description">{doc.description}</p>

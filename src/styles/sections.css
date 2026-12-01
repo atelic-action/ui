@@ -58,6 +58,18 @@
 		color: inherit;
 	}
 
+	/* A subtitle sits close under its title, a step quieter. */
+	.atelic-ui .bi-title:has(+ .bi-subtitle) {
+		margin-bottom: 4px;
+	}
+
+	.atelic-ui .bi-subtitle {
+		margin: 0 0 10px;
+		font-size: 1.05rem;
+		line-height: 1.4;
+		color: var(--neutral-700, var(--ink));
+	}
+
 	.atelic-ui .bi-excerpt {
 		margin: 0;
 		font-size: 0.98rem;
@@ -108,6 +120,20 @@
 		margin: 0 0 14px;
 		font-size: min(clamp(1.9rem, 4vw, 2.6rem), var(--heading-fit));
 		line-height: 1.15;
+		text-wrap: pretty;
+	}
+
+	/* A subtitle sits close under the headline, in the body's ink, so the two
+	   read as one title. */
+	.atelic-ui .bp-title:has(+ .bp-subtitle) {
+		margin-bottom: 6px;
+	}
+
+	.atelic-ui .bp-subtitle {
+		margin: 0 0 14px;
+		font-size: clamp(1.15rem, 1rem + 0.7vw, 1.5rem);
+		line-height: 1.3;
+		color: var(--neutral-700, var(--ink));
 		text-wrap: pretty;
 	}
 
