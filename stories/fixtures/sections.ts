@@ -7,6 +7,7 @@ import type {
 	FAQCategory,
 	FeatureCard,
 	GalleryPhoto,
+	HighlightGridItem,
 	LegalDoc,
 	LocationEntry,
 	ProcessStep,
@@ -266,6 +267,130 @@ export const blogItems: BlogIndexItem[] = [
 		slug: "cardamom",
 		title: "A note on cardamom",
 		publishedAt: "2026-07-21",
+	},
+];
+
+/** The journal's topics, in the order its page sets them. */
+export const blogTopics = ["Bread", "Pastry", "The shop"];
+
+/**
+ * The journal in full: two posts on each topic, each with a subtitle, a
+ * description, a reading time, and a picture, newest first within a topic.
+ */
+export const blogPosts: BlogIndexItem[] = [
+	{
+		slug: "why-the-rye-rests",
+		title: "Why our rye rests two days",
+		subtitle: "What happens between the oven and the counter",
+		description:
+			"The seeded rye is baked on Tuesday and sold on Thursday, and the wait is the point.",
+		publishedAt: "2026-10-14",
+		readingMinutes: 5,
+		image: { src: image("rye"), alt: "Seeded rye sliced on a board" },
+		topic: "Bread",
+	},
+	{
+		slug: "feeding-the-starter",
+		title: "Feeding the starter at ten",
+		subtitle: "The levain's nightly routine",
+		description: "Every loaf begins with the starter, fed each night before the dough is mixed.",
+		publishedAt: "2026-09-28",
+		readingMinutes: 4,
+		image: { src: image("loaves"), alt: "Loaves cooling on a rack" },
+		topic: "Bread",
+	},
+	{
+		slug: "two-days-of-notice",
+		title: "What two days of notice buys a cake",
+		subtitle: "Ordering a round cake or a tiered one",
+		description:
+			"A round cake needs two days and a tiered one two weeks; here is where the time goes.",
+		publishedAt: "2026-09-15",
+		readingMinutes: 6,
+		image: { src: image("cake"), alt: "A birthday cake with three tiers" },
+		topic: "Pastry",
+	},
+	{
+		slug: "cardamom",
+		title: "A note on cardamom",
+		subtitle: "Why the morning buns smell the way they do",
+		description: "The cardamom in the morning buns is ground fresh every morning.",
+		publishedAt: "2026-07-21",
+		readingMinutes: 3,
+		image: { src: image("buns"), alt: "A tray of morning buns" },
+		topic: "Pastry",
+	},
+	{
+		slug: "the-saturday-line",
+		title: "The Saturday line, explained",
+		subtitle: "What we bake, how much, and why it sells out",
+		description: "Why the counter is bare by noon on a Saturday, and how to get a loaf anyway.",
+		publishedAt: "2026-09-02",
+		readingMinutes: 3,
+		image: { src: image("counter"), alt: "The front counter at opening" },
+		topic: "The shop",
+	},
+	{
+		slug: "ten-years",
+		title: "Ten years on Alder Street",
+		subtitle: "The bakehouse turns ten",
+		description: "A decade of dawn bakes, from one deck oven to three.",
+		publishedAt: "2026-06-01",
+		readingMinutes: 5,
+		image: { src: image("ovens"), alt: "The ovens at dawn" },
+		topic: "The shop",
+	},
+];
+
+/** The bakehouse's pages lifted out as highlights: a picture, a line, and a page each. */
+export const highlights: HighlightGridItem[] = [
+	{
+		eyebrow: "Bread",
+		title: "Country sourdough",
+		body: "The daily loaf, two days in the making.",
+		meta: "Baked daily",
+		image: { src: image("loaves"), alt: "Loaves cooling on a rack" },
+		href: "/menu/bread/sourdough",
+	},
+	{
+		eyebrow: "Pastry",
+		title: "Morning buns",
+		body: "Cardamom and orange, gone by ten.",
+		meta: "Weekdays",
+		image: { src: image("buns"), alt: "A tray of morning buns" },
+		href: "/menu/pastry/buns",
+	},
+	{
+		eyebrow: "Cakes",
+		title: "Cakes to order",
+		body: "Two days of notice for a round cake.",
+		meta: "By order",
+		image: { src: image("cake"), alt: "A birthday cake with three tiers" },
+		href: "/menu/cakes",
+	},
+	{
+		eyebrow: "Bread",
+		title: "Thursday rye",
+		body: "Seeded, rested two days, sliced to order.",
+		meta: "Thursdays",
+		image: { src: image("rye"), alt: "Seeded rye sliced on a board" },
+		href: "/menu/bread/rye",
+	},
+	{
+		eyebrow: "The shop",
+		title: "Wholesale",
+		body: "Delivered to cafes before they open.",
+		meta: "Eleven cafes",
+		image: { src: image("counter"), alt: "The front counter at opening" },
+		href: "/wholesale",
+	},
+	{
+		eyebrow: "The shop",
+		title: "Visit the bakehouse",
+		body: "The counter opens at seven on Alder Street.",
+		meta: "Daily",
+		image: { src: image("ovens"), alt: "The ovens at dawn" },
+		href: "/visit",
 	},
 ];
 

@@ -101,6 +101,67 @@ export const NeverUpdated: Story = {
 	},
 };
 
+/**
+ * A post with a lead picture, a reading time, and its description as a lead,
+ * each in the page's own words.
+ */
+export const LeadPictureAndReadingTime: Story = {
+	args: {
+		doc: {
+			...blogPost,
+			readingMinutes: 4,
+			image: { src: "/images/bakery-loop-first-frame.jpg", alt: "The ovens at dawn" },
+		},
+		showDescription: true,
+		updatedLabel: "Revised",
+		minutesLabel: "minutes",
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("img", { name: "The ovens at dawn" })).toBeVisible();
+		await expect(canvas.getByText("4 minutes")).toBeVisible();
+		await expect(canvas.getByText("Revised October 20, 2026")).toBeVisible();
+		await expect(canvas.getByText(blogPost.description as string)).toBeVisible();
+	},
+};
+
+/** Left alone, a post shows no lead picture, no reading time, and no description. */
+export const WithoutTheExtras: Story = {
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByText(/min read/)).toBeNull();
+		await expect(canvas.queryByText(blogPost.description as string)).toBeNull();
+		// The fixture's one figure tile is the only picture.
+		await expect(canvas.getAllByRole("img")).toHaveLength(1);
+	},
+};
+
+/** A subtitle sets under the headline as a second line of the title, and the page still has one h1. */
+export const Subtitle: Story = {
+	args: { doc: { ...blogPost, subtitle: "What happens between the oven and the counter" } },
+	play: async ({ canvas }) => {
+		const headlines = canvas.getAllByRole("heading", { level: 1 });
+		await expect(headlines).toHaveLength(1);
+		await expect(headlines[0]).toHaveTextContent(blogPost.title);
+		const subtitle = canvas.getByText("What happens between the oven and the counter");
+		await expect(subtitle).toBeVisible();
+		await expect(subtitle.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			headlines[0].getBoundingClientRect().bottom,
+		);
+		await expect(subtitle.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			canvas.getByText("October 14, 2026").getBoundingClientRect().top,
+		);
+	},
+};
+
+/** With the way back turned off, as under a breadcrumb trail, the post opens on its headline. */
+export const NoWayBack: Story = {
+	args: { back: false },
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("link", { name: "All posts" })).toBeNull();
+		await expect(canvas.queryByRole("link", { name: /posts/i })).toBeNull();
+		await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(blogPost.title);
+	},
+};
+
 /** An updated date equal to the published one is not a revision. */
 export const UpdatedSameDay: Story = {
 	args: { doc: { ...blogPost, updatedAt: blogPost.publishedAt } },

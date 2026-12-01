@@ -9,7 +9,9 @@ import { pin } from "../support/viewports";
  * Lifts out one thing (a finished piece of work, an article, an event) as a
  * card, when a page shows a few of them side by side. An eyebrow, a title, a
  * line or two of body, and a meta line, with a small square picture beside
- * them or none at all; given a link, the whole card is the link.
+ * them, a picture across the top (`stacked`), a picture column of its own
+ * (`wide`), or none at all; given a link and no rows of links, a compact or
+ * stacked card is the link as a whole. `HighlightGrid` sets a band of them.
  */
 const meta = {
 	title: "Primitives/HighlightCard",
@@ -170,6 +172,83 @@ export const CompactWithLinks: Story = {
 		await expect(within(canvas.getByRole("heading", { level: 3 })).getByRole("link")).toBeVisible();
 		// No link holds another.
 		for (const link of links) await expect(link.querySelector("a")).toBeNull();
+	},
+};
+
+/**
+ * The stacked layout: the picture across the top of the card, filled edge to
+ * edge, and the words under it, for a row of cards that lead with their pictures.
+ */
+export const Stacked: Story = {
+	args: { layout: "stacked" },
+	play: async ({ canvas }) => {
+		const card = canvas.getByRole("link");
+		const picture = canvas.getByRole("img", { name: "The lemon cake on its stand" });
+		const title = canvas.getByRole("heading", { level: 3 });
+		const box = picture.getBoundingClientRect();
+		await expect(box.bottom).toBeLessThanOrEqual(title.getBoundingClientRect().top);
+		// Edge to edge: the picture fills the card inside its border.
+		await expect(Math.round(box.width)).toBe(card.clientWidth);
+		await expect(Math.round(box.left)).toBe(
+			Math.round(card.getBoundingClientRect().left + card.clientLeft),
+		);
+		await expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+	},
+};
+
+/** Stacked before the photography exists: the shot brief across the top, silent to a screen reader. */
+export const StackedPlaceholder: Story = {
+	args: { layout: "stacked", image: undefined, placeholder: "Photo: the cake" },
+	play: async ({ canvas }) => {
+		const brief = canvas.getByText("Photo: the cake");
+		await expect(brief).toBeVisible();
+		await expect(brief.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			canvas.getByRole("heading", { level: 3 }).getBoundingClientRect().top,
+		);
+		await expect(canvas.getByRole("link")).toHaveAccessibleName(
+			"Fairhaven A three tier lemon cake Wedding, 120 guests June 2026",
+		);
+	},
+};
+
+/**
+ * A stacked card with a page and no links is one link as a whole, named by
+ * its title and the words under it, with no link inside it.
+ */
+export const StackedWholeLink: Story = {
+	args: {
+		...journalCards[1],
+		layout: "stacked",
+		body: undefined,
+		detail: undefined,
+		image: undefined,
+		placeholder: "Photo: a cake on the bench",
+	},
+	play: async ({ canvas }) => {
+		const links = canvas.getAllByRole("link");
+		await expect(links).toHaveLength(1);
+		const [card] = links;
+		await expect(card).toHaveAttribute("href", "/blog/cake-notice");
+		await expect(card).toHaveAccessibleName(
+			"Cakes What two days of notice buys a wedding cake 6 min read",
+		);
+		await expect(within(card).getByRole("heading", { level: 3 })).toHaveTextContent(
+			"What two days of notice buys a wedding cake",
+		);
+		await expect(card.querySelector("a")).toBeNull();
+	},
+};
+
+/** A stacked card on a phone: the picture still on top, the longest word wrapping, never sideways. */
+export const StackedPhone: Story = {
+	globals: pin("phone"),
+	args: { layout: "stacked", title: longWord },
+	play: async ({ canvas }) => {
+		const picture = canvas.getByRole("img", { name: "The lemon cake on its stand" });
+		await expect(picture.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			canvas.getByRole("heading", { level: 3 }).getBoundingClientRect().top,
+		);
+		await expectNoSidewaysScroll();
 	},
 };
 

@@ -1,0 +1,124 @@
+import { Search, X } from "lucide-react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import { PageHero } from "./PageHero";
+
+export interface ResourceBrowserProps<T> {
+	/** The page opener over the search: the page's one `h1` and a line under it. */
+	hero: { eyebrow?: string; title: ReactNode; lead?: ReactNode };
+	/** Everything the page holds, in the order it shows with no search. */
+	items: T[];
+	/**
+	 * The words of one item a search reads: a question and its answer, a
+	 * post's title and description. An item matches when any of them holds
+	 * what was typed, whatever its case.
+	 */
+	searchText: (item: T) => Array<string | undefined>;
+	/** The field's hint while it is empty. */
+	searchPlaceholder?: string;
+	/** The field's accessible name. Defaults to "Search". */
+	searchLabel?: string;
+	/** The clear button's accessible name. Defaults to "Clear search". */
+	clearLabel?: string;
+	/** A line under the search field, inside the opener, such as a link down the page. */
+	underSearch?: (matches: T[], query: string) => ReactNode;
+	/** The page's body, drawn from the items that match; every item when nothing is typed. */
+	children: (matches: T[], query: string) => ReactNode;
+	/** What shows in the body's place when a search matches nothing. Defaults to a plain line naming what was typed. */
+	empty?: (query: string) => ReactNode;
+	/**
+	 * Leaves a search with no matches to the body, which is then drawn with
+	 * none and says so in its own way; `empty` is not used. Defaults to false.
+	 */
+	bodyDrawsEmpty?: boolean;
+	/**
+	 * A second prefix for the search block's class names, beside `resource`:
+	 * with `faq` the block also carries `faq-find`, `faq-search`, and
+	 * `faq-search-clear`, the names a page had before it sat on this one.
+	 */
+	classPrefix?: string;
+}
+
+/**
+ * A page of things to look through, with a search over them: the opener, a
+ * search field under it, and the page's body drawn from whatever matches. The
+ * page says what its items are, which of their words a search reads, and how
+ * the matches are drawn, so a help page of questions and a blog of posts are
+ * the same page with different contents.
+ *
+ * The search is live and local: every item is in the page from the start, a
+ * search only hides the ones that do not match, and nothing is fetched.
+ */
+export function ResourceBrowser<T>({
+	hero,
+	items,
+	searchText,
+	searchPlaceholder,
+	searchLabel = "Search",
+	clearLabel = "Clear search",
+	underSearch,
+	children,
+	empty,
+	bodyDrawsEmpty = false,
+	classPrefix,
+}: ResourceBrowserProps<T>) {
+	const classes = (part: string) =>
+		classPrefix ? `resource-${part} ${classPrefix}-${part}` : `resource-${part}`;
+	const [query, setQuery] = useState("");
+	const typed = query.trim();
+	const matches = useMemo(() => {
+		const q = typed.toLowerCase();
+		if (!q) return items;
+		return items.filter((item) =>
+			searchText(item).some((words) => words?.toLowerCase().includes(q)),
+		);
+	}, [items, typed, searchText]);
+
+	// Clearing the search removes the clear button, and the focus it held
+	// would fall to the page; it goes back to the field it cleared instead.
+	const searchRef = useRef<HTMLInputElement>(null);
+	function clearSearch() {
+		setQuery("");
+		searchRef.current?.focus();
+	}
+
+	return (
+		<>
+			<PageHero eyebrow={hero.eyebrow} title={hero.title} lead={hero.lead}>
+				{/* The find block centers on its own reading width under the
+				    left-aligned page header: the search field, and a line beneath it. */}
+				<div className={classes("find")}>
+					<div className={classes("search")}>
+						<Search size={18} strokeWidth={1.6} aria-hidden="true" />
+						<input
+							ref={searchRef}
+							type="search"
+							value={query}
+							onChange={(event) => setQuery(event.target.value)}
+							placeholder={searchPlaceholder}
+							aria-label={searchLabel}
+						/>
+						{query && (
+							<button
+								type="button"
+								className={classes("search-clear")}
+								aria-label={clearLabel}
+								onClick={clearSearch}
+							>
+								<X size={16} strokeWidth={2} aria-hidden="true" />
+							</button>
+						)}
+					</div>
+					{underSearch?.(matches, typed)}
+				</div>
+			</PageHero>
+
+			{typed && matches.length === 0 && !bodyDrawsEmpty ? (
+				<div className="wrap resource-empty">
+					{empty ? empty(typed) : <p>No matches for "{typed}".</p>}
+				</div>
+			) : (
+				children(matches, typed)
+			)}
+		</>
+	);
+}

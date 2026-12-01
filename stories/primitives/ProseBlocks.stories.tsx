@@ -1,8 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
-import { ProseBlocks } from "../../src/primitives";
-import { longURL, proseFigures, prosePost, proseText } from "../fixtures/primitives";
+import { type ProseBlock, ProseBlocks } from "../../src/primitives";
+import {
+	longURL,
+	proseFigures,
+	prosePost,
+	proseRich,
+	proseText,
+	proseWideTable,
+} from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 import { inWrap } from "./support";
@@ -10,9 +17,11 @@ import { inWrap } from "./support";
 /**
  * Renders a document body from data, for a legal page or a ported post whose
  * words must not be edited. A document body carried as data: headings,
- * paragraphs, lists, and figures, for a legal page or a ported post whose
- * words must arrive unedited. A run of figures is one row of tiles, and each
- * tile opens its file large in a modal dialog.
+ * paragraphs with linked phrases, bulleted and numbered lists, tables, and
+ * figures, for a legal page or a ported post whose words must arrive
+ * unedited. A table's columns take one width and it scrolls sideways in its
+ * own box; a run of figures is one row of tiles, and each tile opens its file
+ * large in a modal dialog.
  */
 const meta = {
 	title: "Primitives/ProseBlocks",
@@ -56,6 +65,137 @@ export const Text: Story = {
 		await expect(canvas.getAllByRole("listitem")).toHaveLength(3);
 		const list = canvas.getByRole("list");
 		await expect(getComputedStyle(list).listStyleType).toBe("disc");
+	},
+};
+
+/**
+ * A numbered list counts its steps, a named phrase in a paragraph or a list
+ * item is a link, and a phrase the words do not hold links nothing.
+ */
+export const ListsAndLinks: Story = {
+	args: { blocks: proseRich },
+	play: async ({ canvas }) => {
+		const numbered = canvas.getAllByRole("list")[0];
+		await expect(numbered.tagName).toBe("OL");
+		await expect(getComputedStyle(numbered).listStyleType).toBe("decimal");
+		await expect(canvas.getByRole("link", { name: "standing order" })).toHaveAttribute(
+			"href",
+			"/order",
+		);
+		await expect(canvas.getByRole("link", { name: "storage notes" })).toHaveAttribute(
+			"href",
+			"https://example.com/storage",
+		);
+		await expect(canvas.getByRole("link", { name: "linen" })).toHaveAttribute("href", "/linen");
+		await expect(canvas.getAllByRole("link")).toHaveLength(3);
+		await expect(canvas.getByText(/Ask at the counter for a/, { exact: false })).toHaveTextContent(
+			"A loaf keeps longest whole. Ask at the counter for a standing order, or read the storage notes first.",
+		);
+	},
+};
+
+/** A table with a caption that names it, a heading row, and each row named by its first cell. */
+export const Table: Story = {
+	args: { blocks: proseRich },
+	play: async ({ canvas }) => {
+		const table = canvas.getByRole("table", { name: "How long each loaf keeps" });
+		await expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
+		await expect(within(table).getAllByRole("rowheader")).toHaveLength(3);
+		await expect(within(table).getAllByRole("row")).toHaveLength(4);
+		// A table that fits its column is no scrolling region and no tab stop.
+		await expect(canvas.queryByRole("region")).toBeNull();
+		await expectEqualColumns(within(table).getAllByRole("columnheader"));
+	},
+};
+
+/** Every cell of a row is one width, whatever its words: the table's columns are equal. */
+async function expectEqualColumns(cells: HTMLElement[]) {
+	const widths = cells.map((cell) => cell.getBoundingClientRect().width);
+	for (const width of widths) await expect(Math.abs(width - widths[0])).toBeLessThan(1);
+}
+
+/** The keeping table from `proseRich`, its second column lifted out. */
+const liftedTable: ProseBlock[] = proseRich
+	.filter((block) => block.type === "table")
+	.map((block) => ({ ...block, highlightColumn: 2 }));
+
+/**
+ * One column lifted out of the rest: its heading and every cell under it wear
+ * the brand's tint, and no other column does; the columns stay one width.
+ */
+export const HighlightColumn: Story = {
+	args: { blocks: liftedTable },
+	play: async ({ canvas, step }) => {
+		const table = canvas.getByRole("table", { name: "How long each loaf keeps" });
+		const [head, ...body] = within(table).getAllByRole("row");
+		const background = (cell: Element) => getComputedStyle(cell).backgroundColor;
+		await step("the lifted heading carries the mark and a ground of its own", async () => {
+			const [loaf, counter, frozen] = within(head).getAllByRole("columnheader");
+			await expect(counter).toHaveTextContent("On the counter");
+			await expect(counter).toHaveClass("pb-lifted");
+			await expect(paints(background(counter))).toBe(true);
+			for (const other of [loaf, frozen]) {
+				await expect(other).not.toHaveClass("pb-lifted");
+				await expect(background(other)).not.toBe(background(counter));
+			}
+		});
+		await step("every cell under it is lifted, and no other cell is", async () => {
+			for (const row of body) {
+				const [counter, frozen] = within(row).getAllByRole("cell");
+				await expect(counter).toHaveClass("pb-lifted");
+				await expect(paints(background(counter))).toBe(true);
+				await expect(frozen).not.toHaveClass("pb-lifted");
+				await expect(paints(background(frozen))).toBe(false);
+				const name = within(row).getByRole("rowheader");
+				await expect(name).not.toHaveClass("pb-lifted");
+				await expect(paints(background(name))).toBe(false);
+			}
+		});
+		await step("the columns stay one width", async () => {
+			await expectEqualColumns(within(head).getAllByRole("columnheader"));
+		});
+	},
+};
+
+/**
+ * The first column lifted where it names the rows: its heading and every row
+ * heading under it wear the tint, and no cell beside them does.
+ */
+export const HighlightFirstColumn: Story = {
+	args: { blocks: liftedTable.map((block) => ({ ...block, highlightColumn: 1 })) },
+	play: async ({ canvas }) => {
+		const table = canvas.getByRole("table", { name: "How long each loaf keeps" });
+		const background = (cell: Element) => getComputedStyle(cell).backgroundColor;
+		const [loaf] = within(table).getAllByRole("columnheader");
+		await expect(loaf).toHaveTextContent("Loaf");
+		await expect(loaf).toHaveClass("pb-lifted");
+		await expect(paints(background(loaf))).toBe(true);
+		const names = within(table).getAllByRole("rowheader");
+		await expect(names).toHaveLength(3);
+		for (const name of names) {
+			await expect(name).toHaveClass("pb-lifted");
+			await expect(paints(background(name))).toBe(true);
+		}
+		for (const cell of within(table).getAllByRole("cell")) {
+			await expect(cell).not.toHaveClass("pb-lifted");
+			await expect(paints(background(cell))).toBe(false);
+		}
+	},
+};
+
+/**
+ * A wide table on a phone scrolls sideways inside its own box, which takes
+ * focus and wears the neutral name when there is no caption; the page stays still.
+ */
+export const WideTableOnPhone: Story = {
+	args: { blocks: proseWideTable },
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const box = canvas.getByRole("region", { name: "Table" });
+		await expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
+		await expect(box).toHaveAttribute("tabindex", "0");
+		await expectEqualColumns(within(box).getAllByRole("columnheader"));
+		await expectNoSidewaysScroll();
 	},
 };
 

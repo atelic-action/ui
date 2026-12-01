@@ -36,7 +36,12 @@ export {
 export { ImageFrame, type ImageFrameProps } from "./ImageFrame";
 export { Lead, type LeadProps } from "./Lead";
 export { PhoneLink, type PhoneLinkProps, phoneHref } from "./PhoneLink";
-export { type ProseBlock, ProseBlocks, type ProseBlocksProps } from "./ProseBlocks";
+export {
+	type ProseBlock,
+	ProseBlocks,
+	type ProseBlocksProps,
+	type ProseLink,
+} from "./ProseBlocks";
 export { QuoteCard, type QuoteCardProps } from "./QuoteCard";
 export { ScrollFade, type ScrollFadeProps } from "./ScrollFade";
 export { SectionHeading, type SectionHeadingProps } from "./SectionHeading";

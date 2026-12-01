@@ -74,6 +74,74 @@ describe("SectionHeading", () => {
 });
 
 describe("ProseBlocks", () => {
+	it("links a named phrase where it first appears and leaves the rest of the words alone", () => {
+		const { container } = render(
+			<ProseBlocks
+				blocks={[
+					{
+						type: "p",
+						text: "Please call the office or call the office again.",
+						links: [
+							{ text: "call the office", href: "/contact" },
+							{ text: "the office again", href: "/again" },
+							{ text: "office or", href: "/overlaps" },
+							{ text: "not in the words", href: "/missing" },
+						],
+					},
+				]}
+			/>,
+		);
+		const links = screen.getAllByRole("link");
+		expect(links.map((link) => link.getAttribute("href"))).toEqual(["/contact", "/again"]);
+		expect(links[0]).toHaveTextContent("call the office");
+		expect(container.querySelector(".pb-body")).toHaveTextContent(
+			"Please call the office or call the office again.",
+		);
+	});
+
+	it("links a number and an address through the package's own phone and email links", () => {
+		render(
+			<ProseBlocks
+				blocks={[
+					{
+						type: "p",
+						text: "Call (303) 555-0123 or write to hello@example.com.",
+						links: [
+							{ text: "(303) 555-0123", href: "tel:(303) 555-0123" },
+							{ text: "hello@example.com", href: "mailto:hello@example.com" },
+						],
+					},
+				]}
+			/>,
+		);
+		expect(screen.getByRole("link", { name: "(303) 555-0123" })).toHaveAttribute(
+			"href",
+			"tel:+13035550123",
+		);
+		expect(screen.getByRole("link", { name: "hello@example.com" })).toHaveAttribute(
+			"href",
+			"mailto:hello@example.com",
+		);
+	});
+
+	it("draws a numbered list, and a table with or without its heading row", () => {
+		render(
+			<ProseBlocks
+				tableLabel="Figures"
+				blocks={[
+					{ type: "ol", items: ["First", "Second"] },
+					{ type: "table", rows: [["A", "B"]] },
+				]}
+			/>,
+		);
+		expect(screen.getByRole("list").tagName).toBe("OL");
+		expect(screen.queryAllByRole("columnheader")).toHaveLength(0);
+		expect(screen.getAllByRole("cell")).toHaveLength(2);
+		// With nothing to scroll, the table's box is no region and takes no tab stop.
+		expect(screen.queryByRole("region")).toBeNull();
+		expect(screen.getByRole("table")).toBeInTheDocument();
+	});
+
 	it("draws a heading at the component's level unless the block names its own", () => {
 		render(
 			<ProseBlocks

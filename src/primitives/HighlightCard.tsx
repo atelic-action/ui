@@ -38,10 +38,13 @@ export interface HighlightCardProps {
 	 * edge, beside a larger title, and sets the picture over the text on a
 	 * narrow screen. A wide card is never one link: its title is the link to
 	 * `href`, and its picture a second way to it for the pointer only, out of
-	 * the tab order and silent to a screen reader.
+	 * the tab order and silent to a screen reader. `stacked` sets the picture
+	 * across the top of the card at every width, the text under it, for a row
+	 * of cards that lead with their pictures; like a compact card it is the
+	 * link as a whole when it has no `links`.
 	 */
-	layout?: "compact" | "wide";
-	/** The picture: a small square beside the text, or the wide layout's column. */
+	layout?: "compact" | "wide" | "stacked";
+	/** The picture: a small square beside the text, the wide layout's column, or the stacked layout's top. */
 	image?: { src: string; alt: string };
 	/** The shot brief drawn in the picture's place while there is no `image`; with neither, the card has no picture. */
 	placeholder?: string;
@@ -92,7 +95,14 @@ export function HighlightCard({
 	const picture = Boolean(image || placeholder);
 	const hasLinks = Boolean(links && links.length > 0);
 	const wholeLink = Boolean(href) && !wide && !hasLinks;
-	const classes = ["highlight-card", picture && "has-picture", wide && "is-wide", className]
+	const stacked = layout === "stacked";
+	const classes = [
+		"highlight-card",
+		picture && "has-picture",
+		wide && "is-wide",
+		stacked && "is-stacked",
+		className,
+	]
 		.filter(Boolean)
 		.join(" ");
 	const tab = newTabProps(href ?? "", external);
@@ -104,7 +114,7 @@ export function HighlightCard({
 			src={image?.src}
 			alt={image?.alt}
 			placeholder={placeholder}
-			aspectRatio={wide ? undefined : "1/1"}
+			aspectRatio={wide || stacked ? undefined : "1/1"}
 		/>
 	);
 	// In a wide card with a page the picture is a second way to it, for the
