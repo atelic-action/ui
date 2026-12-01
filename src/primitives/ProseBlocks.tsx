@@ -333,7 +333,7 @@ function Table({ block, label }: { block: ProseBlock; label: string }) {
 							{row.map((cell, j) =>
 								block.rowHeadings && j === 0 ? (
 									// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
-									<th scope="row" key={`${j}-${cell.slice(0, 24)}`}>
+									<th scope="row" className={lifted(j)} key={`${j}-${cell.slice(0, 24)}`}>
 										{cell}
 									</th>
 								) : (

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { displayDate } from "../lib/displayDate";
+import { SectionHeading } from "../primitives";
 import { useWithBase } from "../routing/BasePathProvider";
 import { HighlightGrid } from "./HighlightGrid";
 import type { Surface } from "./siteConfig";
@@ -50,8 +51,14 @@ export interface BlogIndexProps {
 	descriptions?: boolean;
 	/** The words after a reading time's number. Defaults to "min read". */
 	minutesLabel?: string;
-	/** The list's accessible name in `rows` and `cards`, when there is no heading. */
+	/** The list's accessible name, when there is no heading. */
 	ariaLabel?: string;
+	/**
+	 * The heading level of each post's title. Defaults to 3 under the band's
+	 * own `title` and 2 without one; a band with no heading that sits under
+	 * another band's heading says its level here.
+	 */
+	headingLevel?: 2 | 3;
 	id?: string;
 	className?: string;
 	/** The band's background, so adjacent sections never wear the same one. Defaults to the page surface. */
@@ -102,6 +109,7 @@ export function BlogIndex({
 	descriptions = true,
 	minutesLabel = "min read",
 	ariaLabel,
+	headingLevel,
 	id,
 	className,
 	surface = "default",
@@ -109,6 +117,7 @@ export function BlogIndex({
 	const withBase = useWithBase();
 	const pageOf = (item: BlogIndexItem) => item.href ?? `${basePath}/${item.slug}`;
 	const classes = ["blog-index", className].filter(Boolean).join(" ");
+	const ItemHeading = (headingLevel ?? (title ? 3 : 2)) === 3 ? "h3" : "h2";
 
 	if (layout !== "list") {
 		return (
@@ -124,6 +133,7 @@ export function BlogIndex({
 				visibleRows={visibleRows}
 				showAllLabel={showAllLabel}
 				showFewerLabel={showFewerLabel}
+				cardHeadingLevel={headingLevel}
 				ariaLabel={ariaLabel}
 				items={items.map((item) => ({
 					id: item.slug,
@@ -149,7 +159,8 @@ export function BlogIndex({
 			id={id}
 		>
 			<div className="wrap">
-				<ol className="bi-list">
+				{title ? <SectionHeading eyebrow={eyebrow} title={title} lead={lead} /> : null}
+				<ol className="bi-list" aria-label={ariaLabel}>
 					{items.map((item) => (
 						<li className="bi-item" key={item.slug}>
 							<a className="bi-link" href={withBase(pageOf(item))}>
@@ -162,7 +173,7 @@ export function BlogIndex({
 										</span>
 									) : null}
 								</span>
-								<h2 className="bi-title">{item.title}</h2>
+								<ItemHeading className="bi-title">{item.title}</ItemHeading>
 								{item.subtitle && <p className="bi-subtitle">{item.subtitle}</p>}
 								{descriptions && item.description && (
 									<p className="bi-excerpt">{item.description}</p>

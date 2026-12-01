@@ -139,6 +139,8 @@ export function BlogBrowser({
 								visibleRows={rows}
 								surface={ground(groups.length)}
 								ariaLabel={listLabel}
+								// These posts sit beside the topics' own, so their titles take the same level.
+								headingLevel={3}
 							/>
 						) : null}
 					</>

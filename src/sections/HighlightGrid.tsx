@@ -30,6 +30,12 @@ export interface HighlightGridProps {
 	showAllLabel?: string;
 	/** The button's words while every card shows. Defaults to "Show fewer". */
 	showFewerLabel?: string;
+	/**
+	 * The heading level of each card's title. Defaults to 3 under the band's
+	 * own heading and 2 without one; a band with no heading that sits under
+	 * another band's heading says its level here.
+	 */
+	cardHeadingLevel?: 2 | 3 | 4;
 	/** The list's accessible name, when the band has no heading to name it. */
 	ariaLabel?: string;
 	/** The band's background, so adjacent sections never wear the same one. Defaults to the page surface. */
@@ -55,6 +61,7 @@ export function HighlightGrid({
 	visibleRows,
 	showAllLabel,
 	showFewerLabel,
+	cardHeadingLevel,
 	ariaLabel,
 	surface = "default",
 	id,
@@ -80,7 +87,7 @@ export function HighlightGrid({
 							key={itemId ?? card.href ?? at}
 							{...card}
 							layout={layout}
-							headingLevel={title ? 3 : 2}
+							headingLevel={cardHeadingLevel ?? (title ? 3 : 2)}
 						/>
 					))}
 				</GridLayout>

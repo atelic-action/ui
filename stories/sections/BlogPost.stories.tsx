@@ -134,6 +134,34 @@ export const WithoutTheExtras: Story = {
 	},
 };
 
+/** A subtitle sets under the headline as a second line of the title, and the page still has one h1. */
+export const Subtitle: Story = {
+	args: { doc: { ...blogPost, subtitle: "What happens between the oven and the counter" } },
+	play: async ({ canvas }) => {
+		const headlines = canvas.getAllByRole("heading", { level: 1 });
+		await expect(headlines).toHaveLength(1);
+		await expect(headlines[0]).toHaveTextContent(blogPost.title);
+		const subtitle = canvas.getByText("What happens between the oven and the counter");
+		await expect(subtitle).toBeVisible();
+		await expect(subtitle.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			headlines[0].getBoundingClientRect().bottom,
+		);
+		await expect(subtitle.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			canvas.getByText("October 14, 2026").getBoundingClientRect().top,
+		);
+	},
+};
+
+/** With the way back turned off, as under a breadcrumb trail, the post opens on its headline. */
+export const NoWayBack: Story = {
+	args: { back: false },
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("link", { name: "All posts" })).toBeNull();
+		await expect(canvas.queryByRole("link", { name: /posts/i })).toBeNull();
+		await expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent(blogPost.title);
+	},
+};
+
 /** An updated date equal to the published one is not a revision. */
 export const UpdatedSameDay: Story = {
 	args: { doc: { ...blogPost, updatedAt: blogPost.publishedAt } },
