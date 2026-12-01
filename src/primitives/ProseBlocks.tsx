@@ -42,6 +42,8 @@ export interface ProseBlock {
 	rows?: string[][];
 	/** For "table": whether each row's first cell names the row. */
 	rowHeadings?: boolean;
+	/** For "table": the one column lifted out of the rest, counted from 1 at the left. */
+	highlightColumn?: number;
 	/**
 	 * Present for "figure": the file the figure shows. A `.mp4` or `.webm`
 	 * plays as a silent loop (a short clip of an exercise, say), anything
@@ -303,6 +305,8 @@ function linked(
  */
 function Table({ block, label }: { block: ProseBlock; label: string }) {
 	const rows = block.rows ?? [];
+	const lifted = (column: number) =>
+		block.highlightColumn === column + 1 ? "pb-lifted" : undefined;
 	return (
 		// biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways has to take focus for a keyboard to scroll it
 		<section className="pb-table-wrap" tabIndex={0} aria-label={block.caption || label}>
@@ -313,7 +317,7 @@ function Table({ block, label }: { block: ProseBlock; label: string }) {
 						<tr>
 							{block.head.map((cell, j) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
-								<th scope="col" key={`${j}-${cell.slice(0, 24)}`}>
+								<th scope="col" className={lifted(j)} key={`${j}-${cell.slice(0, 24)}`}>
 									{cell}
 								</th>
 							))}
@@ -332,7 +336,9 @@ function Table({ block, label }: { block: ProseBlock; label: string }) {
 									</th>
 								) : (
 									// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
-									<td key={`${j}-${cell.slice(0, 24)}`}>{cell}</td>
+									<td className={lifted(j)} key={`${j}-${cell.slice(0, 24)}`}>
+										{cell}
+									</td>
 								),
 							)}
 						</tr>

@@ -640,6 +640,27 @@
 		color: var(--ink);
 	}
 
+	/* The one column a table lifts out: a tint of the brand behind every cell
+	   of it, its heading in the brand's ink, and a rule down each side, so it
+	   reads as a column on either surface and without color alone. */
+	.atelic-ui .pb-table .pb-lifted {
+		background: color-mix(in srgb, var(--primary) 9%, transparent);
+		box-shadow:
+			inset 2px 0 0 var(--primary),
+			inset -2px 0 0 var(--primary);
+		color: var(--ink);
+	}
+	.atelic-ui .pb-table thead .pb-lifted {
+		background: var(--primary-fill, var(--primary));
+		color: var(--on-primary);
+	}
+	.atelic-ui .pb-table tbody tr:last-child > .pb-lifted {
+		box-shadow:
+			inset 2px 0 0 var(--primary),
+			inset -2px 0 0 var(--primary),
+			inset 0 -2px 0 var(--primary);
+	}
+
 	.atelic-ui .pb-table tbody th {
 		font-weight: var(--weight-semibold);
 		color: var(--ink);
