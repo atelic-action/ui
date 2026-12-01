@@ -74,6 +74,47 @@ describe("SectionHeading", () => {
 });
 
 describe("ProseBlocks", () => {
+	it("links a named phrase where it first appears and leaves the rest of the words alone", () => {
+		const { container } = render(
+			<ProseBlocks
+				blocks={[
+					{
+						type: "p",
+						text: "Please call the office or call the office again.",
+						links: [
+							{ text: "call the office", href: "/contact" },
+							{ text: "the office again", href: "/again" },
+							{ text: "office or", href: "/overlaps" },
+							{ text: "not in the words", href: "/missing" },
+						],
+					},
+				]}
+			/>,
+		);
+		const links = screen.getAllByRole("link");
+		expect(links.map((link) => link.getAttribute("href"))).toEqual(["/contact", "/again"]);
+		expect(links[0]).toHaveTextContent("call the office");
+		expect(container.querySelector(".pb-body")).toHaveTextContent(
+			"Please call the office or call the office again.",
+		);
+	});
+
+	it("draws a numbered list, and a table with or without its heading row", () => {
+		render(
+			<ProseBlocks
+				tableLabel="Figures"
+				blocks={[
+					{ type: "ol", items: ["First", "Second"] },
+					{ type: "table", rows: [["A", "B"]] },
+				]}
+			/>,
+		);
+		expect(screen.getByRole("list").tagName).toBe("OL");
+		expect(screen.queryAllByRole("columnheader")).toHaveLength(0);
+		expect(screen.getAllByRole("cell")).toHaveLength(2);
+		expect(screen.getByRole("region", { name: "Figures" })).toBeInTheDocument();
+	});
+
 	it("draws a heading at the component's level unless the block names its own", () => {
 		render(
 			<ProseBlocks

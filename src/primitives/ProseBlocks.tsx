@@ -1,25 +1,47 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useWithBase } from "../routing/BasePathProvider";
 
 /**
- * One block of prose carried as data. A deliberately tiny vocabulary:
- * headings, paragraphs, lists, and a figure, because that is what survives
- * extraction from a CMS intact, and because anything richer invites rewriting
- * content that was meant to be carried across verbatim.
+ * A phrase in a block's words that leads somewhere. The record names the
+ * words and where they go, never markup: the first place the phrase appears
+ * in the paragraph, or in each item of a list, becomes the link. A phrase the
+ * words do not contain links nothing.
+ */
+export interface ProseLink {
+	/** The words that become the link, exactly as they appear in the text. */
+	text: string;
+	/** Where they lead. A root absolute path takes the site's base path. */
+	href: string;
+}
+
+/**
+ * One block of prose carried as data. A deliberately small vocabulary:
+ * headings, paragraphs, bulleted and numbered lists, a table, and a figure,
+ * because that is what survives extraction from a CMS intact, and because
+ * anything richer invites rewriting content that was meant to be carried
+ * across verbatim.
  */
 export interface ProseBlock {
-	type: "h" | "p" | "ul" | "figure";
+	type: "h" | "p" | "ul" | "ol" | "table" | "figure";
 	/** Present for "h" and "p". */
 	text?: string;
+	/** For "p", "ul", and "ol": the phrases in the words that are links. */
+	links?: ProseLink[];
 	/**
 	 * For "h": the heading's level under the page's own h1, where the
 	 * component's `headingLevel` is the default. A post with sections and
 	 * sub sections marks the sub sections 3 and leaves the rest alone.
 	 */
 	level?: 2 | 3;
-	/** Present for "ul". */
+	/** Present for "ul" and "ol". */
 	items?: string[];
+	/** For "table": the column headings. Left out, the table has no heading row. */
+	head?: string[];
+	/** Present for "table": each row's cells, in the order of the headings. */
+	rows?: string[][];
+	/** For "table": whether each row's first cell names the row. */
+	rowHeadings?: boolean;
 	/**
 	 * Present for "figure": the file the figure shows. A `.mp4` or `.webm`
 	 * plays as a silent loop (a short clip of an exercise, say), anything
@@ -29,7 +51,7 @@ export interface ProseBlock {
 	src?: string;
 	/** For "figure": what the figure shows, for a reader who cannot see it. */
 	alt?: string;
-	/** For "figure": a line under it. */
+	/** For "figure": a line under it. For "table": a line over it, which also names the table. */
 	caption?: string;
 	/**
 	 * For "figure": the file's own width and height in pixels. With both, the
@@ -237,6 +259,90 @@ function Figure({ block, withBase }: { block: ProseBlock; withBase: (path: strin
 	);
 }
 
+/**
+ * A block's words with its linked phrases set as anchors. Each phrase links
+ * where it first appears; a phrase that would overlap one already placed, or
+ * that the words do not contain, is left as plain text.
+ */
+function linked(
+	text: string,
+	links: ProseLink[] | undefined,
+	withBase: (path: string) => string,
+): ReactNode {
+	if (!links?.length) return text;
+	const found: Array<{ start: number; end: number; href: string }> = [];
+	for (const link of links) {
+		if (!link.text) continue;
+		const start = text.indexOf(link.text);
+		if (start < 0) continue;
+		const end = start + link.text.length;
+		if (found.some((other) => start < other.end && end > other.start)) continue;
+		found.push({ start, end, href: link.href });
+	}
+	if (!found.length) return text;
+	found.sort((a, b) => a.start - b.start);
+	const out: ReactNode[] = [];
+	let at = 0;
+	for (const { start, end, href } of found) {
+		if (start > at) out.push(text.slice(at, start));
+		out.push(
+			<a className="pb-link" href={withBase(href)} key={`${start}-${href}`}>
+				{text.slice(start, end)}
+			</a>,
+		);
+		at = end;
+	}
+	if (at < text.length) out.push(text.slice(at));
+	return out;
+}
+
+/**
+ * A table of plain cells. It sits in a box that scrolls sideways by itself,
+ * so a table wider than a phone never moves the page; the box takes focus so
+ * a keyboard can scroll it, and is named by the caption.
+ */
+function Table({ block, label }: { block: ProseBlock; label: string }) {
+	const rows = block.rows ?? [];
+	return (
+		// biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls sideways has to take focus for a keyboard to scroll it
+		<section className="pb-table-wrap" tabIndex={0} aria-label={block.caption || label}>
+			<table className="pb-table">
+				{block.caption ? <caption>{block.caption}</caption> : null}
+				{block.head?.length ? (
+					<thead>
+						<tr>
+							{block.head.map((cell, j) => (
+								// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
+								<th scope="col" key={`${j}-${cell.slice(0, 24)}`}>
+									{cell}
+								</th>
+							))}
+						</tr>
+					</thead>
+				) : null}
+				<tbody>
+					{rows.map((row, r) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
+						<tr key={`${r}-${row[0]?.slice(0, 24)}`}>
+							{row.map((cell, j) =>
+								block.rowHeadings && j === 0 ? (
+									// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
+									<th scope="row" key={`${j}-${cell.slice(0, 24)}`}>
+										{cell}
+									</th>
+								) : (
+									// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key
+									<td key={`${j}-${cell.slice(0, 24)}`}>{cell}</td>
+								),
+							)}
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</section>
+	);
+}
+
 /** Runs of consecutive figures become one row of tiles; everything else stands alone. */
 function segments(blocks: ProseBlock[]) {
 	const out: Array<
@@ -261,6 +367,8 @@ export interface ProseBlocksProps {
 	 * belongs to whatever hero sits above this.
 	 */
 	headingLevel?: "h2" | "h3";
+	/** What a table with no caption is called, for a reader who cannot see it. */
+	tableLabel?: string;
 	className?: string;
 }
 
@@ -273,7 +381,12 @@ export interface ProseBlocksProps {
  * ported prose ("Contact us" appears in three legal documents), so neither
  * alone is stable.
  */
-export function ProseBlocks({ blocks, headingLevel = "h2", className }: ProseBlocksProps) {
+export function ProseBlocks({
+	blocks,
+	headingLevel = "h2",
+	tableLabel = "Table",
+	className,
+}: ProseBlocksProps) {
 	const Heading = headingLevel;
 	const withBase = useWithBase();
 	return (
@@ -302,21 +415,29 @@ export function ProseBlocks({ blocks, headingLevel = "h2", className }: ProseBlo
 						</Tag>
 					);
 				}
-				if (block.type === "ul") {
+				if (block.type === "ul" || block.type === "ol") {
+					const List = block.type;
 					return (
-						// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key (see above)
-						<ul className="pb-list" key={`ul-${i}-${(block.items ?? [])[0]?.slice(0, 24)}`}>
+						<List
+							className={["pb-list", block.type === "ol" ? "pb-ol" : ""].filter(Boolean).join(" ")}
+							key={`${block.type}-${i}-${(block.items ?? [])[0]?.slice(0, 24)}`}
+						>
 							{(block.items ?? []).map((item, j) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key (see above)
-								<li key={`${j}-${item.slice(0, 40)}`}>{item}</li>
+								<li key={`${j}-${item.slice(0, 40)}`}>{linked(item, block.links, withBase)}</li>
 							))}
-						</ul>
+						</List>
+					);
+				}
+				if (block.type === "table") {
+					return (
+						<Table block={block} label={tableLabel} key={`table-${i}-${block.caption ?? ""}`} />
 					);
 				}
 				return (
 					// biome-ignore lint/suspicious/noArrayIndexKey: static ported prose; position plus content is the stable key (see above)
 					<p className="pb-body" key={`p-${i}-${block.text?.slice(0, 24)}`}>
-						{block.text}
+						{linked(block.text ?? "", block.links, withBase)}
 					</p>
 				);
 			})}

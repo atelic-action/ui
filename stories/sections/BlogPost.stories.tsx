@@ -101,6 +101,39 @@ export const NeverUpdated: Story = {
 	},
 };
 
+/**
+ * A post with a lead picture, a reading time, and its description as a lead,
+ * each in the page's own words.
+ */
+export const LeadPictureAndReadingTime: Story = {
+	args: {
+		doc: {
+			...blogPost,
+			readingMinutes: 4,
+			image: { src: "/images/bakery-loop-first-frame.jpg", alt: "The ovens at dawn" },
+		},
+		showDescription: true,
+		updatedLabel: "Revised",
+		minutesLabel: "minutes",
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("img", { name: "The ovens at dawn" })).toBeVisible();
+		await expect(canvas.getByText("4 minutes")).toBeVisible();
+		await expect(canvas.getByText("Revised October 20, 2026")).toBeVisible();
+		await expect(canvas.getByText(blogPost.description as string)).toBeVisible();
+	},
+};
+
+/** Left alone, a post shows no lead picture, no reading time, and no description. */
+export const WithoutTheExtras: Story = {
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByText(/min read/)).toBeNull();
+		await expect(canvas.queryByText(blogPost.description as string)).toBeNull();
+		// The fixture's one figure tile is the only picture.
+		await expect(canvas.getAllByRole("img")).toHaveLength(1);
+	},
+};
+
 /** An updated date equal to the published one is not a revision. */
 export const UpdatedSameDay: Story = {
 	args: { doc: { ...blogPost, updatedAt: blogPost.publishedAt } },

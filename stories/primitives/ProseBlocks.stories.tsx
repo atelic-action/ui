@@ -2,7 +2,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect, fireEvent, waitFor, within } from "storybook/test";
 import { ProseBlocks } from "../../src/primitives";
-import { longURL, proseFigures, prosePost, proseText } from "../fixtures/primitives";
+import {
+	longURL,
+	proseFigures,
+	prosePost,
+	proseRich,
+	proseText,
+	proseWideTable,
+} from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 import { inWrap } from "./support";
@@ -56,6 +63,59 @@ export const Text: Story = {
 		await expect(canvas.getAllByRole("listitem")).toHaveLength(3);
 		const list = canvas.getByRole("list");
 		await expect(getComputedStyle(list).listStyleType).toBe("disc");
+	},
+};
+
+/**
+ * A numbered list counts its steps, a named phrase in a paragraph or a list
+ * item is a link, and a phrase the words do not hold links nothing.
+ */
+export const ListsAndLinks: Story = {
+	args: { blocks: proseRich },
+	play: async ({ canvas }) => {
+		const numbered = canvas.getAllByRole("list")[0];
+		await expect(numbered.tagName).toBe("OL");
+		await expect(getComputedStyle(numbered).listStyleType).toBe("decimal");
+		await expect(canvas.getByRole("link", { name: "standing order" })).toHaveAttribute(
+			"href",
+			"/order",
+		);
+		await expect(canvas.getByRole("link", { name: "storage notes" })).toHaveAttribute(
+			"href",
+			"https://example.com/storage",
+		);
+		await expect(canvas.getByRole("link", { name: "linen" })).toHaveAttribute("href", "/linen");
+		await expect(canvas.getAllByRole("link")).toHaveLength(3);
+		await expect(canvas.getByText(/Ask at the counter for a/, { exact: false })).toHaveTextContent(
+			"A loaf keeps longest whole. Ask at the counter for a standing order, or read the storage notes first.",
+		);
+	},
+};
+
+/** A table with a caption that names it, a heading row, and each row named by its first cell. */
+export const Table: Story = {
+	args: { blocks: proseRich },
+	play: async ({ canvas }) => {
+		const table = canvas.getByRole("table", { name: "How long each loaf keeps" });
+		await expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
+		await expect(within(table).getAllByRole("rowheader")).toHaveLength(3);
+		await expect(within(table).getAllByRole("row")).toHaveLength(4);
+		await expect(canvas.getByRole("region", { name: "How long each loaf keeps" })).toBeVisible();
+	},
+};
+
+/**
+ * A wide table on a phone scrolls sideways inside its own box, which takes
+ * focus and wears the neutral name when there is no caption; the page stays still.
+ */
+export const WideTableOnPhone: Story = {
+	args: { blocks: proseWideTable },
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const box = canvas.getByRole("region", { name: "Table" });
+		await expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
+		await expect(box).toHaveAttribute("tabindex", "0");
+		await expectNoSidewaysScroll();
 	},
 };
 

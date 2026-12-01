@@ -126,9 +126,32 @@
 		color: var(--neutral-700, var(--ink));
 	}
 
-	.atelic-ui .bp-updated::before {
+	.atelic-ui .bp-updated::before,
+	.atelic-ui .bp-reading::before {
 		content: "·";
 		margin-right: 14px;
+	}
+
+	/* The description, when a page asks for it, runs as a lead between the
+	   headline and the dateline. */
+	.atelic-ui .bp-description {
+		margin: 0 0 18px;
+		font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.25rem);
+		line-height: 1.55;
+		color: var(--neutral-700, var(--ink));
+	}
+
+	/* The lead picture: a wide band of the page's own width on a wide screen,
+	   a taller frame on a phone, the picture covering it either way. */
+	.atelic-ui .bp-image {
+		aspect-ratio: 16 / 9;
+		margin: 0 0 36px;
+	}
+
+	@media (min-width: 760px) {
+		.atelic-ui .bp-image {
+			aspect-ratio: 21 / 9;
+		}
 	}
 
 	/* ---- Breadcrumbs (9.13.0) ----

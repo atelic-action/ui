@@ -130,6 +130,59 @@ export const proseFigures: ProseBlock[] = [
 	{ type: "figure", alt: "The rye resting in linen on the rack", caption: "Still to shoot" },
 ];
 
+/** A numbered list, a paragraph and a list with linked phrases, and a table with a caption. */
+export const proseRich: ProseBlock[] = [
+	{ type: "h", text: "How to keep a loaf" },
+	{
+		type: "p",
+		text: "A loaf keeps longest whole. Ask at the counter for a standing order, or read the storage notes first.",
+		links: [
+			{ text: "standing order", href: "/order" },
+			{ text: "storage notes", href: "https://example.com/storage" },
+			{ text: "a phrase the words do not hold", href: "/nowhere" },
+		],
+	},
+	{
+		type: "ol",
+		items: [
+			"Let the loaf cool for a full day",
+			"Wrap it in linen, never plastic",
+			"Slice only what the table needs",
+		],
+		links: [{ text: "linen", href: "/linen" }],
+	},
+	{
+		type: "table",
+		caption: "How long each loaf keeps",
+		head: ["Loaf", "On the counter", "Frozen"],
+		rowHeadings: true,
+		rows: [
+			["Seeded rye", "One week", "Three months"],
+			["Country loaf", "Three days", "Two months"],
+			["Milk bread", "Two days", "One month"],
+		],
+	},
+];
+
+/** A table wider than a phone: six columns of words that do not shrink. */
+export const proseWideTable: ProseBlock[] = [
+	{
+		type: "table",
+		head: ["Loaf", "Flour", "Hydration", "Ferment", "Bake", "Rest"],
+		rows: [
+			["Seeded rye", "Whole rye", "Eighty percent", "Eighteen hours", "One hour", "Two days"],
+			[
+				"Country loaf",
+				"Wheat and rye",
+				"Seventy five percent",
+				"Twelve hours",
+				"Forty minutes",
+				"Four hours",
+			],
+		],
+	},
+];
+
 /** The post with its figures between the two halves. */
 export const prosePost: ProseBlock[] = [
 	...proseText.slice(0, 2),

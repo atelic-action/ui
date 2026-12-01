@@ -15,6 +15,8 @@ export interface BlogIndexProps {
 	items: BlogIndexItem[];
 	/** Base path the slugs hang from. Defaults to "/blog". */
 	basePath?: string;
+	/** The words after a reading time's number. Defaults to "min read". */
+	minutesLabel?: string;
 	id?: string;
 	className?: string;
 	/** The band's background, so adjacent sections never wear the same one. Defaults to the page surface. */
@@ -34,6 +36,7 @@ export interface BlogIndexProps {
 export function BlogIndex({
 	items,
 	basePath = "/blog",
+	minutesLabel = "min read",
 	id,
 	className,
 	surface = "default",
@@ -53,7 +56,12 @@ export function BlogIndex({
 							<a className="bi-link" href={withBase(`${basePath}/${item.slug}`)}>
 								<span className="bi-meta">
 									<time dateTime={item.publishedAt}>{displayDate(item.publishedAt)}</time>
-									{item.readingMinutes ? <span> · {item.readingMinutes} min read</span> : null}
+									{item.readingMinutes ? (
+										<span>
+											{" "}
+											· {item.readingMinutes} {minutesLabel}
+										</span>
+									) : null}
 								</span>
 								<h2 className="bi-title">{item.title}</h2>
 								{item.description && <p className="bi-excerpt">{item.description}</p>}
