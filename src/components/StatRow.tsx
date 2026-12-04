@@ -75,10 +75,52 @@ export interface StatRowProps {
 const arrow = { up: ArrowUp, down: ArrowDown, flat: ArrowRight } as const;
 const spoken = { up: "Up", down: "Down", flat: "Unchanged" } as const;
 
+/** What `Delta` takes. */
+export interface DeltaProps {
+	/** The comparison to draw. */
+	delta: StatDelta;
+	/**
+	 * Drops the space the line keeps above it under a stat's label, and sets
+	 * it in the size of the text around it, for a comparison alone in a table
+	 * cell. Off by default.
+	 */
+	bare?: boolean;
+}
+
 /**
- * A row of large figures. Under each sit its comparisons, one a line: what
- * the figure was, an arrow, how far it moved, and against what. The label
- * closes the stat, with the period it covers. The row wraps to as many
+ * One comparison: the earlier figure when given, an arrow for the direction,
+ * how far it moved in the tone the news deserves, and what it is against.
+ * The stat row draws its comparisons with it, and a table cell can hold one
+ * on its own (`bare`). The arrow is read aloud as up, down, or unchanged, and
+ * a basis with its words spelled out shows them on hover.
+ */
+export function Delta({ delta, bare = false }: DeltaProps) {
+	const Icon = arrow[delta.direction];
+	return (
+		<div className={bare ? "stat-delta is-bare" : "stat-delta"}>
+			{delta.was && <span className="stat-delta-was">{delta.was}</span>}
+			<span className="stat-delta-change" data-tone={delta.tone ?? "muted"}>
+				<Icon size={14} role="img" aria-label={spoken[delta.direction]} />
+				{delta.change}
+			</span>
+			{delta.basis &&
+				(delta.basisTitle ? (
+					<abbr className="stat-delta-basis" title={delta.basisTitle}>
+						{delta.basis}
+					</abbr>
+				) : (
+					<span className="stat-delta-basis">{delta.basis}</span>
+				))}
+		</div>
+	);
+}
+
+/**
+ * A row of large figures. Under each sits its label, with the period it
+ * covers, on one line: a label longer than its column ends in an ellipsis on
+ * screen and shows its full words on hover, and on paper it wraps. Under the
+ * label sit the figure's comparisons, one a line: what the figure was, an
+ * arrow, how far it moved, and against what. The row wraps to as many
  * columns as fit, and arrows are read aloud as up or down.
  */
 export function StatRow({ stats, variant = "loud", className }: StatRowProps) {
@@ -128,29 +170,16 @@ export function StatRow({ stats, variant = "loud", className }: StatRowProps) {
 								</span>
 							)}
 						</div>
-						{stat.deltas?.map((delta) => {
-							const Icon = arrow[delta.direction];
-							return (
-								<div className="stat-delta" key={delta.basis}>
-									{delta.was && <span className="stat-delta-was">{delta.was}</span>}
-									<span className="stat-delta-change" data-tone={delta.tone ?? "muted"}>
-										<Icon size={14} role="img" aria-label={spoken[delta.direction]} />
-										{delta.change}
-									</span>
-									{delta.basisTitle ? (
-										<abbr className="stat-delta-basis" title={delta.basisTitle}>
-											{delta.basis}
-										</abbr>
-									) : (
-										<span className="stat-delta-basis">{delta.basis}</span>
-									)}
-								</div>
-							);
-						})}
-						<div className="lbl">
+						{/* The label sits right under the figure and above its comparisons, on
+						    one line: a label longer than its column is cut with an ellipsis,
+						    and a plain text label keeps its full words as the hover title. */}
+						<div className="lbl" title={typeof stat.label === "string" ? stat.label : undefined}>
 							{stat.label}
 							{stat.period && <span className="stat-period">{stat.period}</span>}
 						</div>
+						{stat.deltas?.map((delta) => (
+							<Delta delta={delta} key={delta.basis} />
+						))}
 						{stat.note && <div className="note">{stat.note}</div>}
 					</div>
 				);

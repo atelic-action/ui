@@ -4,8 +4,11 @@ export { Checklist, type ChecklistItem, type ChecklistProps } from "./Checklist"
 export {
 	ColumnChart,
 	type ColumnChartBar,
+	type ColumnChartComparison,
 	type ColumnChartGroup,
+	type ColumnChartPoint,
 	type ColumnChartProps,
+	comparisonGroups,
 } from "./ColumnChart";
 export {
 	DataTable,
@@ -44,6 +47,8 @@ export {
 export { StackedBar, type StackedBarProps, type StackedBarSegment } from "./StackedBar";
 export { describeStarRating, StarRating, type StarRatingProps } from "./StarRating";
 export {
+	Delta,
+	type DeltaProps,
 	type StatChange,
 	type StatDelta,
 	type StatDirection,

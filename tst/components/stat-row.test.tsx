@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { StatRow } from "../../src/components";
+import { Delta, StatRow } from "../../src/components";
 
 describe("StatRow", () => {
 	it("renders each figure over what it counts and its period", () => {
@@ -46,7 +46,7 @@ describe("StatRow", () => {
 		expect(screen.getByLabelText("Up")).toBeInTheDocument();
 	});
 
-	it("puts the label under the comparisons, closing the stat", () => {
+	it("puts the label right under the figure, above its comparisons", () => {
 		const { container } = render(
 			<StatRow
 				stats={[
@@ -59,7 +59,7 @@ describe("StatRow", () => {
 			/>,
 		);
 		const order = [...(container.querySelector(".stat")?.children ?? [])].map((el) => el.className);
-		expect(order).toEqual(["num", "stat-delta", "lbl"]);
+		expect(order).toEqual(["num", "lbl", "stat-delta"]);
 	});
 });
 
@@ -81,5 +81,50 @@ describe("StatRow, quiet", () => {
 	it("draws no unit when none is given", () => {
 		const { container } = render(<StatRow stats={[{ value: "12", label: "On hand" }]} />);
 		expect(container.querySelector(".stat-unit")).toBeNull();
+	});
+});
+
+describe("StatRow, its label", () => {
+	it("keeps a plain label's full words as its hover title", () => {
+		render(<StatRow stats={[{ value: "12", label: "Calls from the profile", period: "Nov" }]} />);
+		expect(screen.getByTitle("Calls from the profile")).toHaveTextContent(
+			"Calls from the profileNov",
+		);
+	});
+
+	it("gives a label that is not plain text no title", () => {
+		const { container } = render(<StatRow stats={[{ value: "12", label: <em>Calls</em> }]} />);
+		expect(container.querySelector(".lbl")).not.toHaveAttribute("title");
+	});
+});
+
+describe("Delta", () => {
+	const delta = {
+		direction: "down" as const,
+		change: "5%",
+		basis: "YoY",
+		basisTitle: "year over year",
+		was: "$23,244",
+		tone: "bad" as const,
+	};
+
+	it("draws one comparison on its own: the earlier figure, the direction, the change, the basis", () => {
+		render(<Delta delta={delta} />);
+		expect(screen.getByText("$23,244")).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Down" })).toBeInTheDocument();
+		expect(screen.getByText("5%")).toHaveAttribute("data-tone", "bad");
+		expect(screen.getByTitle("year over year")).toHaveTextContent("YoY");
+	});
+
+	it("is a stat's line unless bare, and bare when asked", () => {
+		const { container, rerender } = render(<Delta delta={delta} />);
+		expect(container.firstElementChild).not.toHaveClass("is-bare");
+		rerender(<Delta delta={delta} bare />);
+		expect(container.firstElementChild).toHaveClass("stat-delta", "is-bare");
+	});
+
+	it("draws no basis when the basis is empty", () => {
+		render(<Delta delta={{ direction: "flat", change: "0", basis: "" }} />);
+		expect(screen.getByRole("img", { name: "Unchanged" }).parentElement?.nextSibling).toBeNull();
 	});
 });

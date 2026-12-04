@@ -16,9 +16,11 @@ export interface HintProps {
  * An info bubble: a small icon beside a word that opens a short explainer.
  * It opens on hover or focus and stays open on a click or a tap, so it works
  * on a phone, and Escape or a tap elsewhere closes it. The bubble opens
- * from the icon's left edge and flips to its right edge when it would run
- * off the screen. It is read to a screen reader as the button's
- * description; print hides the icon, since a printed sheet cannot be tapped.
+ * from the icon's left edge and slides left when it would run off the screen
+ * or past the edge of a box that clips it, such as a table that scrolls
+ * sideways, and never past that box's left edge. It is read to a screen
+ * reader as the button's description; print hides the icon, since a printed
+ * sheet cannot be tapped.
  */
 export function Hint({ label, side = "after", className, children }: HintProps) {
 	const [open, setOpen] = useState(false);
@@ -40,14 +42,24 @@ export function Hint({ label, side = "after", className, children }: HintProps) 
 	useDismiss(open, root, close);
 
 	// Opens from the icon's left edge, then slides left just far enough to
-	// stay on screen, and never past the screen's left edge.
+	// stay on screen and inside any box that clips it, and never past the
+	// left edge of either.
 	useLayoutEffect(() => {
 		if (!open || !bubble.current || !root.current) return;
 		const icon = root.current.getBoundingClientRect();
 		const width = bubble.current.getBoundingClientRect().width;
-		const room = document.documentElement.clientWidth - 8;
-		const slide = Math.min(0, room - (icon.left + width));
-		setShift(Math.max(slide, 8 - icon.left));
+		// The edges the bubble must stay inside: the screen's, and those of any
+		// box above it that clips what runs past it, such as a table that scrolls.
+		let left = 8;
+		let right = document.documentElement.clientWidth - 8;
+		for (let box = root.current.parentElement; box; box = box.parentElement) {
+			if (getComputedStyle(box).overflowX === "visible") continue;
+			const edges = box.getBoundingClientRect();
+			left = Math.max(left, edges.left);
+			right = Math.min(right, edges.right);
+		}
+		const slide = Math.min(0, right - (icon.left + width));
+		setShift(Math.max(slide, left - icon.left));
 	}, [open]);
 
 	return (
