@@ -124,11 +124,33 @@
 		height: 0.8em;
 		flex: none;
 	}
+	/* The label is one line under the figure: a label longer than its column
+	   ends in an ellipsis, never a second line, so the comparisons under a
+	   row of stats start at one height. */
 	.atelic-ui .stat .lbl {
 		font-size: 0.95rem;
 		font-weight: var(--weight-strong);
 		color: var(--ink);
 		margin-top: 8px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	/* Paper cannot be hovered, and neither can a phone or a touch screen, so on each a label
+	   wraps to show every word and its period. */
+	@media print, (hover: none), screen and (width < 721px) {
+		.atelic-ui .stat .lbl {
+			white-space: normal;
+			overflow: visible;
+		}
+	}
+	/* A comparison alone in a table cell: no line above it to clear, and it
+	   sits at the cell's own edge. */
+	.atelic-ui .stat-delta.is-bare {
+		margin-top: 0;
+		display: inline-flex;
+		flex-wrap: wrap;
+		font-size: inherit;
 	}
 	.atelic-ui .stat-period {
 		margin-left: 0.5em;
@@ -1215,6 +1237,102 @@
 		text-transform: uppercase;
 		color: var(--neutral-500);
 	}
+	/* The total: the last row, in the table's foot, set apart from the rows
+	   it sums by a rule over it and a tint. Stacked, it is a row like the
+	   rest. */
+	.atelic-ui .data-table tfoot {
+		display: block;
+	}
+	.atelic-ui .data-table tfoot tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 18px;
+		padding: 10px;
+		margin-top: 8px;
+		line-height: 1.35;
+		border-top: 1.5px solid var(--ink);
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+	}
+	.atelic-ui .data-table tfoot th {
+		width: 100%;
+		text-align: left;
+		font-weight: var(--weight-bold);
+	}
+	.atelic-ui .data-table tfoot td {
+		font-weight: var(--weight-strong);
+	}
+	/* A ranked list's number: small, muted, in the mono face, leading the
+	   row's name at a fixed width so the names line up. */
+	.atelic-ui .data-table-ranked {
+		display: flex;
+		align-items: baseline;
+		gap: 0.5em;
+	}
+	.atelic-ui .data-table-ranked-body {
+		min-width: 0;
+	}
+	.atelic-ui .data-table-num {
+		flex: none;
+		min-width: 1.4em;
+		font-family: var(--font-mono);
+		font-size: 0.8em;
+		color: var(--neutral-500);
+		font-variant-numeric: tabular-nums;
+	}
+	/* Top aligned, a stacked row's facts sit at the top of their line. */
+	.atelic-ui .data-table.is-top tbody tr,
+	.atelic-ui .data-table.is-top tfoot tr {
+		align-items: flex-start;
+	}
+	/* The column the table is about: heavier and a size up. */
+	.atelic-ui .data-table td[data-emphasis] {
+		font-size: 1.1em;
+		font-weight: var(--weight-bold);
+		color: var(--ink);
+	}
+	/* A heading's abbreviation shows its words on hover; inside a link, the
+	   link's own underline is the one drawn. */
+	.atelic-ui .data-table thead abbr[title] {
+		cursor: help;
+	}
+	.atelic-ui .data-table thead a abbr[title] {
+		text-decoration: none;
+	}
+	/* A paired chart's two bars touch, so the pair reads as one comparison,
+	   and the pairs stand apart. */
+	.atelic-ui .column-chart.is-paired .column-chart-bars {
+		gap: 0;
+		justify-content: center;
+	}
+	/* Each bar fills a fixed column, so the two meet with no gap between. */
+	.atelic-ui .column-chart.is-paired .column-chart-col {
+		flex: 0 1 48px;
+	}
+	.atelic-ui .column-chart.is-paired .column-chart-bar {
+		max-width: none;
+	}
+	/* The inner corners of a pair are square where the bars meet; a period
+	   with one bar keeps both corners round. */
+	.atelic-ui .column-chart.is-paired .column-chart-col + .column-chart-col .column-chart-bar {
+		border-top-left-radius: 0;
+	}
+	.atelic-ui
+		.column-chart.is-paired
+		.column-chart-col:first-child:not(:last-child)
+		.column-chart-bar {
+		border-top-right-radius: 0;
+	}
+	.atelic-ui .column-chart.is-paired .column-chart-group + .column-chart-group {
+		margin-left: 12px;
+	}
+	/* On a phone the pair's columns are narrower than their figures, so the
+	   second figure sits a line higher and the two read apart. */
+	@media screen and (width < 721px) {
+		.atelic-ui .column-chart.is-paired .column-chart-col + .column-chart-col .column-chart-value {
+			margin-bottom: 1.1em;
+		}
+	}
 	/* An empty cell's dash: a short gray rule, never a typed character. A
 	   document may wear the class for its own neutral mark. Drawn as a
 	   border, since a print drops backgrounds by default. */
@@ -1332,6 +1450,31 @@
 		.atelic-ui .data-table thead th button[data-active] svg {
 			opacity: 1;
 		}
+		/* The total sits under the rows in the table's foot, its rule over
+		   every cell. */
+		.atelic-ui .data-table tfoot {
+			display: table-footer-group;
+		}
+		.atelic-ui .data-table tfoot tr {
+			display: table-row;
+			padding: 0;
+			margin: 0;
+			border: 0;
+		}
+		.atelic-ui .data-table tfoot th,
+		.atelic-ui .data-table tfoot td {
+			padding-top: 10px;
+			padding-bottom: 10px;
+			border-top: 1.5px solid var(--ink);
+			border-bottom: 0;
+		}
+		.atelic-ui .data-table tfoot th {
+			width: auto;
+			font-weight: var(--weight-bold);
+		}
+		.atelic-ui .data-table tfoot td {
+			font-weight: var(--weight-strong);
+		}
 		/* Striped, the cells take side padding so the band reads, the last column included. */
 		.atelic-ui .data-table.is-striped th,
 		.atelic-ui .data-table.is-striped td {
@@ -1341,6 +1484,43 @@
 		.atelic-ui .data-table.is-striped th:last-child,
 		.atelic-ui .data-table.is-striped td:last-child {
 			padding-right: 10px;
+		}
+		/* Even columns: every figure column takes the same width, so a table
+		   of like measures reads as a grid, and the first column, the row's
+		   name, takes its own share. A heading wraps by word inside its
+		   column, never running into the next. A fit column takes a narrower
+		   share, giving its room to the longer ones. */
+		.atelic-ui .data-table.is-even table {
+			table-layout: fixed;
+			width: 100%;
+		}
+		.atelic-ui .data-table.is-even thead th {
+			overflow-wrap: normal;
+			white-space: normal;
+			line-height: 1.3;
+		}
+		.atelic-ui .data-table.is-even thead th:first-child {
+			width: var(--data-table-name-width, 22%);
+		}
+		.atelic-ui .data-table.is-even thead th[data-fit] {
+			width: var(--data-table-fit-width, 8%);
+		}
+		/* Top aligned, cells that run to more than one line read across from
+		   their first line. */
+		.atelic-ui .data-table.is-top tbody th,
+		.atelic-ui .data-table.is-top tbody td,
+		.atelic-ui .data-table.is-top tfoot th,
+		.atelic-ui .data-table.is-top tfoot td {
+			vertical-align: top;
+		}
+		/* A heading that links to where its measure is defined. */
+		.atelic-ui .data-table thead th a {
+			color: inherit;
+			text-decoration: underline dotted;
+			text-underline-offset: 3px;
+		}
+		.atelic-ui .data-table thead th a:hover {
+			color: var(--primary-ink, var(--ui-primary, var(--primary)));
 		}
 		.atelic-ui .data-table tbody tr:last-child th,
 		.atelic-ui .data-table tbody tr:last-child td {
@@ -1356,6 +1536,11 @@
 	@media print {
 		.atelic-ui .data-table thead th button svg {
 			display: none;
+		}
+		/* On paper the total prints once, after the last row, rather than at
+		   the foot of every page the table runs over. */
+		.atelic-ui .data-table tfoot {
+			display: table-row-group;
 		}
 	}
 

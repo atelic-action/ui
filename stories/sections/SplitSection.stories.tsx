@@ -253,7 +253,7 @@ export const TwoThreeLongWordsSmallPhone: Story = {
 /**
  * A SectionHeading with an eyebrow, set straight in the left column, beside
  * the paragraphs it opens: the paragraphs start level with the heading, not
- * the eyebrow (10.8.0).
+ * the eyebrow (10.9.0).
  */
 export const HeadingBesideParagraphs: Story = {
 	args: {

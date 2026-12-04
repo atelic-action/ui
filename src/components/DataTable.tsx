@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { type ReactNode, useId, useMemo, useState } from "react";
+import { newTabProps } from "../lib/newTabProps";
 import { useScrollsSideways } from "../lib/useScrollsSideways";
 import { Hint } from "./Hint";
 
@@ -17,6 +18,26 @@ export interface DataTableColumn {
 	firstSort?: SortDirection;
 	/** The column hugs its content (a swatch, a mark) instead of sharing the width. */
 	fit?: boolean;
+	/**
+	 * The column holds the figure the table is about: its cells are set heavier
+	 * and a size up, so the eye lands there first. Meant for a figure column,
+	 * one a table at most; the first column, the row's name, is not drawn
+	 * heavier. Off by default.
+	 */
+	emphasis?: boolean;
+	/**
+	 * Where the measure is defined, e.g. a glossary page: the heading's label
+	 * links there and opens it in a new tab, which a screen reader is told
+	 * (`newTabLabel`). A mailto or tel address opens in place. Ignored on a
+	 * sortable column, whose label is its sort button. None by default.
+	 */
+	href?: string;
+	/**
+	 * The heading spelled out, for an abbreviation such as MoM: the label is
+	 * drawn as an abbreviation that shows these words on hover. None by
+	 * default.
+	 */
+	title?: string;
 	/** A short explainer behind an info icon beside the heading, for a measure a reader may not know. */
 	hint?: ReactNode;
 	/** What a screen reader calls the hint's button; defaults to "About" and the label. */
@@ -49,12 +70,45 @@ export interface DataTableRow {
 export interface DataTableProps {
 	columns: DataTableColumn[];
 	rows: DataTableRow[];
-	/** The sort the table opens in. */
+	/**
+	 * The row that sums the rest, drawn last in the table's foot and set apart
+	 * from the rows above it. A sort never moves it, and a numbered table gives
+	 * it no number. None by default.
+	 */
+	total?: DataTableRow;
+	/** The sort the table opens in. As listed by default. */
 	defaultSort?: { column: number; direction: SortDirection };
 	/** The label on the phone's sort control. Defaults to "Sort by". */
 	sortLabel?: string;
 	/** Every other row on a tinted ground, so a wide table reads across. On by default. */
 	striped?: boolean;
+	/**
+	 * Numbers the rows, 1 first, in the order they are drawn: for a ranked list
+	 * (the top pages, the top searches). The number leads the row's name. Off by
+	 * default; a numbered table should not also be sortable, since a sort would
+	 * renumber it.
+	 */
+	numbered?: boolean;
+	/**
+	 * Gives every figure column the same width, for a table whose columns are
+	 * like measures read across (visits, forms, calls, a rate). The first
+	 * column, the row's name, takes 22% of the width (`--data-table-name-width`),
+	 * and a column marked to fit takes 8% (`--data-table-fit-width`). The table
+	 * fills its box and does not scroll sideways, so use it for a few columns.
+	 * Off by default.
+	 */
+	evenColumns?: boolean;
+	/**
+	 * Sets every row's cells against their top edge rather than their middle,
+	 * so cells that run to more than one line read across from their first
+	 * line. Off by default.
+	 */
+	topAligned?: boolean;
+	/**
+	 * The words a screen reader hears after a heading's label when it links
+	 * in a new tab (a column's `href`). Defaults to "opens in a new tab".
+	 */
+	newTabLabel?: string;
 	/**
 	 * What a screen reader calls the table's box while the table is wider
 	 * than the page and scrolls inside it; defaults to "Table". Name what the
@@ -100,13 +154,24 @@ function compare(a: number | string, b: number | string): number {
  * right aligned; on a phone the heading row is hidden, so the hint is too.
  * An empty cell's rule is the `.data-table-empty` class, which a document may
  * wear for its own neutral mark, so every empty cell reads the same.
+ *
+ * A `total` row sits in the table's foot, under every row whatever the sort,
+ * on a phone as a stacked row of its own set apart by a rule and a tint. A
+ * numbered table leads each row's name with its place in the order drawn,
+ * and on a wide screen the total's name lines up with theirs; stacked, the
+ * total's name sits inside its tinted row.
  */
 export function DataTable({
 	columns,
 	rows,
+	total,
 	defaultSort,
 	sortLabel = "Sort by",
 	striped = true,
+	numbered = false,
+	evenColumns = false,
+	topAligned = false,
+	newTabLabel = "opens in a new tab",
 	ariaLabel = "Table",
 	className,
 }: DataTableProps) {
@@ -142,8 +207,60 @@ export function DataTable({
 		});
 	};
 
+	// One cell per column at least, so a cell left out draws as empty. A rank
+	// of "" keeps a numbered table's name column lined up with no number shown.
+	const renderCells = (row: DataTableRow, rank: number | "" | null) =>
+		Array.from({ length: Math.max(columns.length, row.cells.length) }, (_, c) => {
+			const cell = row.cells[c];
+			const body = isEmpty(cell, c) ? (
+				<>
+					<span className="data-table-empty" aria-hidden="true" />
+					<span className="data-table-empty-label visually-hidden">
+						{columns[c]?.emptyLabel ?? "None"}
+					</span>
+				</>
+			) : isValueCell(cell) ? (
+				cell.display
+			) : (
+				cell
+			);
+			const shape = {
+				"data-align": columns[c]?.align ?? "left",
+				"data-fit": columns[c]?.fit || undefined,
+				"data-emphasis": columns[c]?.emphasis || undefined,
+			};
+			return c === 0 ? (
+				// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
+				<th scope="row" key={c} {...shape}>
+					{rank !== null ? (
+						<span className="data-table-ranked">
+							<span className="data-table-num">{rank}</span>
+							<span className="data-table-ranked-body">{body}</span>
+						</span>
+					) : (
+						body
+					)}
+				</th>
+			) : (
+				// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
+				<td key={c} {...shape} data-label={columns[c]?.label}>
+					{body}
+				</td>
+			);
+		});
+
 	return (
-		<div className={["data-table", striped && "is-striped", className].filter(Boolean).join(" ")}>
+		<div
+			className={[
+				"data-table",
+				striped && "is-striped",
+				evenColumns && "is-even",
+				topAligned && "is-top",
+				className,
+			]
+				.filter(Boolean)
+				.join(" ")}
+		>
 			{anySortable && (
 				<div className="data-table-sort">
 					<label htmlFor={selectId}>{sortLabel}</label>
@@ -196,11 +313,22 @@ export function DataTable({
 										{column.hint}
 									</Hint>
 								) : null;
+								// A link opens in a new tab only through newTabProps (Component Rule 12).
+								const link =
+									column.href && !column.sortable ? newTabProps(column.href, true) : null;
+								const label = column.title ? (
+									<abbr title={column.title}>{column.label}</abbr>
+								) : (
+									column.label
+								);
 								const head = {
 									"data-align": column.align ?? "left",
 									"data-fit": column.fit || undefined,
-									// The hint button sits in the heading; the heading is still named by its label.
-									"aria-label": column.hint && column.label ? column.label : undefined,
+									"data-emphasis": column.emphasis || undefined,
+									// A hint's button or a link's new tab words sit in the heading; the
+									// heading is still named by its label alone.
+									"aria-label":
+										(column.hint || link?.target) && column.label ? column.label : undefined,
 									"aria-sort": column.sortable
 										? active
 											? sort?.direction === "asc"
@@ -219,11 +347,19 @@ export function DataTable({
 												onClick={() => sortBy(index)}
 												data-active={active || undefined}
 											>
-												{column.label}
+												{label}
 												<Icon size={12} aria-hidden="true" />
 											</button>
+										) : column.href ? (
+											<a
+												href={column.href}
+												{...(link ?? {})}
+												aria-label={link?.target ? `${column.label}, ${newTabLabel}` : undefined}
+											>
+												{label}
+											</a>
 										) : (
-											column.label
+											label
 										)}
 										{!before && hint}
 									</th>
@@ -232,42 +368,19 @@ export function DataTable({
 						</tr>
 					</thead>
 					<tbody>
-						{sorted.map(({ row, index }) => (
+						{sorted.map(({ row, index }, position) => (
 							<tr key={index} data-tone={row.tone}>
-								{/* One cell per column at least, so a cell left out draws as empty. */}
-								{Array.from({ length: Math.max(columns.length, row.cells.length) }, (_, c) => {
-									const cell = row.cells[c];
-									const body = isEmpty(cell, c) ? (
-										<>
-											<span className="data-table-empty" aria-hidden="true" />
-											<span className="data-table-empty-label visually-hidden">
-												{columns[c]?.emptyLabel ?? "None"}
-											</span>
-										</>
-									) : isValueCell(cell) ? (
-										cell.display
-									) : (
-										cell
-									);
-									const shape = {
-										"data-align": columns[c]?.align ?? "left",
-										"data-fit": columns[c]?.fit || undefined,
-									};
-									return c === 0 ? (
-										// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
-										<th scope="row" key={c} {...shape}>
-											{body}
-										</th>
-									) : (
-										// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
-										<td key={c} {...shape} data-label={columns[c]?.label}>
-											{body}
-										</td>
-									);
-								})}
+								{renderCells(row, numbered ? position + 1 : null)}
 							</tr>
 						))}
 					</tbody>
+					{total && (
+						<tfoot>
+							<tr className="data-table-total" data-tone={total.tone}>
+								{renderCells(total, numbered ? "" : null)}
+							</tr>
+						</tfoot>
+					)}
 				</table>
 			</div>
 		</div>

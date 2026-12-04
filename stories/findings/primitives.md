@@ -12,7 +12,7 @@ None open.
 
 ## Observed, Not Yet Marked
 
-None open.
+- `DataTable` (`NumberedOnPhone`, `PhoneSortsByDropdown`): under 721 pixels the heading row is clipped out of sight but stays in the page, so a keyboard on a phone width screen still tabs onto its sort buttons and onto a heading's `href` link, and focus lands on a control nobody can see. The hint is hidden there (`display: none`); the buttons and links are not. Not yet shown by a story: a story would tab from the dropdown and assert focus never lands on an unseen control.
 
 ## Checker Limits
 

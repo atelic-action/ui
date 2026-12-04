@@ -194,7 +194,7 @@ export const ExternalCard: Story = {
 	},
 };
 
-/** A card names an icon from the package's set, drawn to the left of its title and hidden from a screen reader (10.8.0). */
+/** A card names an icon from the package's set, drawn to the left of its title and hidden from a screen reader (10.9.0). */
 export const WithIcons: Story = {
 	args: {
 		columns: 3,

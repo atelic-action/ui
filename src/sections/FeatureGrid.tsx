@@ -12,7 +12,7 @@ interface FeatureCardBase {
 	/**
 	 * An icon for what the card is about, picked by name from the package's
 	 * icon set (the names a menu's icon rows take), drawn to the left of the
-	 * title in the primary color (10.8.0). Left out, the card draws none.
+	 * title in the primary color (10.9.0). Left out, the card draws none.
 	 */
 	icon?: NavIcon;
 	title: string;

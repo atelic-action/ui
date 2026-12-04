@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { ColumnChart, StackedBar, ThresholdScale } from "../../src/components";
+import { ColumnChart, comparisonGroups, StackedBar, ThresholdScale } from "../../src/components";
 
 describe("StackedBar", () => {
 	it("keys each part as its label, then its figure", () => {
@@ -186,5 +186,97 @@ describe("ThresholdScale", () => {
 			"Home: 3.1 s, Slow",
 			"Photos: 11.2 s, Poor",
 		]);
+	});
+});
+
+describe("comparisonGroups", () => {
+	const months = ["May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+	const points = months.map((label, i) => ({ label, current: 100 + i, prior: 50 + i }));
+	const series = { current: { label: "2026" }, prior: { label: "2025" } };
+
+	it("draws the trailing six periods by default, oldest first", () => {
+		const { groups } = comparisonGroups({ points, ...series });
+		expect(groups.map((group) => group.label)).toEqual(["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]);
+	});
+
+	it("draws as many periods as `last` asks, and every one for 0", () => {
+		expect(comparisonGroups({ points, ...series, last: 2 }).groups.map((g) => g.label)).toEqual([
+			"Nov",
+			"Dec",
+		]);
+		expect(comparisonGroups({ points, ...series, last: 0 }).groups).toHaveLength(8);
+		expect(comparisonGroups({ points, ...series, last: 20 }).groups).toHaveLength(8);
+	});
+
+	it("pairs the earlier figure then the current one, each named by its series", () => {
+		const [first] = comparisonGroups({ points, ...series, last: 1 }).groups;
+		expect(first?.bars).toEqual([
+			{ label: "2025", value: 57, tone: "muted" },
+			{ label: "2026", value: 107, tone: "info" },
+		]);
+	});
+
+	it("draws the current bar alone for a period never read the year before", () => {
+		const { groups } = comparisonGroups({
+			points: [{ label: "Dec", current: 40 }],
+			...series,
+		});
+		expect(groups[0]?.bars).toEqual([{ label: "2026", value: 40, tone: "info" }]);
+	});
+
+	it("keys the earlier series then the current one, in the tones given", () => {
+		const { legend } = comparisonGroups({
+			points,
+			current: { label: "This year", tone: "good" },
+			prior: { label: "Last year", tone: "warn" },
+		});
+		expect(legend).toEqual([
+			{ label: "Last year", tone: "warn" },
+			{ label: "This year", tone: "good" },
+		]);
+	});
+});
+
+describe("ColumnChart, comparing two series", () => {
+	const compare = {
+		points: [
+			{ label: "Nov", current: 1210, prior: 980 },
+			{ label: "Dec", current: 1420 },
+		],
+		current: { label: "2026" },
+		prior: { label: "2025" },
+	};
+
+	it("names each period with both figures and their series", () => {
+		render(<ColumnChart compare={compare} />);
+		expect(screen.getByRole("img")).toHaveAccessibleName(
+			"Nov: 2025 980, 2026 1,210; Dec: 2026 1,420",
+		);
+	});
+
+	it("names the series once, in the legend, not under every bar", () => {
+		render(<ColumnChart compare={compare} />);
+		expect(screen.getAllByText("2025")).toHaveLength(1);
+		expect(screen.getByText("Nov")).toBeInTheDocument();
+	});
+
+	it("takes a legend of the page's own words over the series' names", () => {
+		render(
+			<ColumnChart
+				compare={compare}
+				legend={[
+					{ label: "A year before", tone: "muted" },
+					{ label: "This year", tone: "info" },
+				]}
+			/>,
+		);
+		expect(screen.getByText("A year before")).toBeInTheDocument();
+		expect(screen.queryByText("2025")).toBeNull();
+	});
+
+	it("draws the groups it is given when there is nothing to compare", () => {
+		render(<ColumnChart groups={[{ bars: [{ label: "Jul", value: 4 }] }]} />);
+		expect(screen.getByRole("img")).toHaveAccessibleName("Jul 4");
+		expect(screen.getByText("Jul")).toBeInTheDocument();
 	});
 });
