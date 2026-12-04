@@ -294,6 +294,70 @@ function textTop(element: Element) {
 	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.top));
 }
 
+/** The bakery's shops, the address each one's page answers at, and its visits. */
+const hostColumns: DataTableColumn[] = [
+	{ label: "Shop" },
+	{ label: "Host" },
+	{ label: "Visits", align: "right" },
+];
+
+/** An address too long to sit beside its label on a phone, though it fits a line of its own. */
+const fitsAlone = "wholesale.orders.kestrelhollow.example.com";
+
+/** An address longer than a whole line on a phone, with nowhere to break but inside itself. */
+const longerThanALine =
+	"seasonal-tarts-loaves-and-buns-for-saturday.kestrelhollowbakehouse.example.com";
+
+/** How tall a stacked cell's label is drawn, read from the label itself. */
+function labelHeight(cell: Element) {
+	return Number.parseFloat(getComputedStyle(cell, "::before").height);
+}
+
+/**
+ * Long addresses on a phone: every label holds one line, whole, beside or
+ * over its fact. An address that fits beside its label sits there; one that
+ * does not drops under its label whole; and one wider than a line breaks
+ * inside its own box, never the page's.
+ */
+export const StackedLabelsOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: hostColumns,
+		rows: [
+			{ cells: ["Alder Street", "alder.example.com", "1,240"] },
+			{ cells: ["Wholesale", fitsAlone, "190"] },
+			{ cells: ["Seasonal", longerThanALine, "86"] },
+		],
+	},
+	play: async ({ canvas, step }) => {
+		const ordinary = canvas.getByRole("cell", { name: "alder.example.com" });
+		const alone = canvas.getByRole("cell", { name: fitsAlone });
+		const longest = canvas.getByRole("cell", { name: longerThanALine });
+		const oneLine = labelHeight(ordinary);
+		await step("every label holds one line, however long the fact beside it", async () => {
+			for (const cell of canvas.getAllByRole("cell")) {
+				await expect(labelHeight(cell)).toBeCloseTo(oneLine, 1);
+			}
+		});
+		await step("an address that fits beside its label sits there", async () => {
+			await expect(textTop(ordinary) - ordinary.getBoundingClientRect().top).toBeLessThan(oneLine);
+		});
+		await step("an address that does not drops under its label, whole", async () => {
+			await expect(textTop(alone) - alone.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+				oneLine,
+			);
+			await expect(lines(alone)).toBe(1);
+			await expect(brokenWords(alone)).toEqual([]);
+		});
+		await step("an address wider than a line breaks inside the table", async () => {
+			await expect(lines(longest)).toBeGreaterThan(1);
+			const table = canvas.getByRole("table").getBoundingClientRect();
+			await expect(longest.getBoundingClientRect().right).toBeLessThanOrEqual(table.right + 0.5);
+			await expectNoSidewaysScroll();
+		});
+	},
+};
+
 /** The bakery site's pages over a month, and the visits, forms, and calls each drew. */
 const pageColumns: DataTableColumn[] = [
 	{ label: "Page" },
