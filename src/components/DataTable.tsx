@@ -92,7 +92,10 @@ export interface DataTableProps {
 	/**
 	 * Gives every figure column the same width, for a table whose columns are
 	 * like measures read across (visits, forms, calls, a rate). The first
-	 * column, the row's name, takes the rest. Off by default.
+	 * column, the row's name, takes 22% of the width (`--data-table-name-width`),
+	 * and a column marked to fit takes 8% (`--data-table-fit-width`). The table
+	 * fills its box and does not scroll sideways, so use it for a few columns.
+	 * Off by default.
 	 */
 	evenColumns?: boolean;
 	/**

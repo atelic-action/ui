@@ -168,7 +168,7 @@ export function ColumnChart({
 						className="column-chart-group"
 						// biome-ignore lint/suspicious/noArrayIndexKey: groups are static content in time order
 						key={g}
-						style={{ flexGrow: group.bars.length }}
+						style={{ flexGrow: paired ? 2 : group.bars.length }}
 					>
 						<div className="column-chart-bars">
 							{group.bars.map((bar, b) => (
