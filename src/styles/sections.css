@@ -1833,7 +1833,7 @@
 	   the row taking the title's own spacing. */
 	.atelic-ui .feature-title-row {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		gap: 12px;
 		margin: 14px 0 10px;
 	}
@@ -1848,6 +1848,8 @@
 	}
 	.atelic-ui .feature-card .feature-title-row h3 {
 		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.atelic-ui .feature-card p {
 		color: var(--ink-soft);
@@ -3946,36 +3948,38 @@
 			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 			gap: 56px;
 		}
-		/* When the left column is a SectionHeading with an eyebrow, the
+		/* When the left column is only a SectionHeading with an eyebrow, the
 		   paragraphs start level with the heading, not the eyebrow (10.8.0):
 		   the heading's parts join the grid, the eyebrow in a row of its own
-		   above both columns' first lines. */
-		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) {
+		   above both columns' first lines. A centered heading, a centered
+		   split, or a column holding anything else keeps the plain layout.
+		   The split is the container the title's size fits, since the heading
+		   no longer is: its column is two fifths of the width less the gap. */
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) {
+			container-type: inline-size;
 			grid-template-rows: auto auto 1fr;
 			row-gap: 0;
 		}
-		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) > :first-child,
-		.atelic-ui
-			.split.ratio-two-three:has(> :first-child > .section-head > .eyebrow)
-			> :first-child
-			> .section-head {
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child,
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head {
 			display: contents;
 		}
-		.atelic-ui .split.ratio-two-three > :first-child > .section-head > .eyebrow {
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > .eyebrow {
 			grid-column: 1;
 			grid-row: 1;
 			justify-self: start;
 		}
-		.atelic-ui .split.ratio-two-three > :first-child > .section-head > :is(h1, h2, h3) {
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > :is(h1, h2, h3) {
 			grid-column: 1;
 			grid-row: 2;
-			margin-top: 0;
+			margin-top: 0 !important;
+			--heading-fit: calc((100cqi - 56px) * 0.4 / 11);
 		}
-		.atelic-ui .split.ratio-two-three > :first-child > .section-head > .section-head-lead {
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > .section-head-lead {
 			grid-column: 1;
 			grid-row: 3;
 		}
-		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) > :last-child {
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :last-child {
 			grid-column: 2;
 			grid-row: 2 / -1;
 		}

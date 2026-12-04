@@ -957,7 +957,7 @@
 		border-radius: 2px;
 	}
 	/* On a dark or primary ground the focus ring is drawn in the ground's own
-	   words, as the control is; the brand color would vanish there (10.7.1). */
+	   words, as the control is; the brand color would vanish there. */
 	.atelic-ui
 		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark)
 		.expandable-text-toggle:focus-visible {

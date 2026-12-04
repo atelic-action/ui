@@ -291,7 +291,7 @@ export const OnPrimaryGround: Story = {
 		const label = canvas.getByText("Show more");
 		const text = canvas.getByText("This is a ballpark, not a quote.");
 		await expect(getComputedStyle(label).color).toBe(getComputedStyle(text).color);
-		// The keyboard's focus ring reads on the ground too (10.7.1).
+		// The keyboard's focus ring reads on the ground too.
 		await userEvent.tab();
 		const toggle = canvas.getByRole("button", { name: "Show more" });
 		await expect(toggle).toHaveFocus();
