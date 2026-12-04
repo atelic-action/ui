@@ -2,6 +2,13 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.9.1
+
+Nothing to do for a site (ATE-741).
+
+1. A quiet `StatRow` wraps to as many columns as hold its figures whole, each at least four and a half times the figure's size, where it used to keep every stat on one line however narrow. Four stats sit two to a line on a phone, and three wrap too when three across would break a six figure count. A figure, a label, and a comparison no longer break inside a word, and a stat that opens a line has no hairline before it. The loud row was already whole at a phone's width and is unchanged.
+2. `check:wall` finds the monthly page at its new address. When the folder carries the reports route (`src/routes/reports.{-$month}.tsx`), it asks for `/reports` and for `/reports/<YYYY-MM>` for each month in `src/content/reports/`; a folder still carrying the old `report` route is asked for `/report` as before.
+
 ## 10.9.0
 
 What every site sees: a `SplitSection` whose left column is a `SectionHeading` with an eyebrow, set straight in the column, now starts its right column level with the heading rather than the eyebrow from 920px up (the region page's intro band among them). Nothing else moves for a site that adds nothing (ATE-882).

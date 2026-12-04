@@ -6,8 +6,12 @@
  * readable by anyone holding the link, and a 5xx is a host that is down
  * rather than walled; both fail.
  *
- * The documents are /the-read, plus /report and /proposal when this repo
- * carries those routes. The wall holds files too (needsSession in @atelic-action/ui/gate), so it
+ * The documents are /the-read, plus /proposal and the monthly page when this
+ * repo carries those routes. The monthly page is /reports, the newest month,
+ * and /reports/<YYYY-MM> for each month in src/content/reports/, when the
+ * repo carries the reports route (`reports.{-$month}.tsx`); a repo not yet
+ * moved forward carries it at /report instead, and that is asked for while
+ * its route is there. The wall holds files too (needsSession in @atelic-action/ui/gate), so it
  * also asks for the printed copy at /the-read.pdf, the first real screenshot
  * under public/images/, and, when the repo has been built, the first chunk
  * under /assets/doc/, where a document's content compiles to. Each of those
@@ -30,7 +34,7 @@
  * Usage: atelic-check-wall <host> [path ...], or `bun run check:wall <host>`
  * in a site, from the site's root
  *   bun run check:wall summit.atelic.me
- *   bun run check:wall https://summit.atelic.me /the-read /report
+ *   bun run check:wall https://summit.atelic.me /the-read /reports
  * The sign in functions are asked only when no path is named.
  * Exits 1 unless every path answers as it must.
  */
@@ -81,8 +85,16 @@ export function toOrigin(host: string): string {
 }
 
 export interface WallTargets {
-	/** Whether this repo carries a route, by its file name in src/routes/. */
+	/**
+	 * Whether this repo carries a route, by the first part of its file name in
+	 * src/routes/: `reports` for `reports.{-$month}.tsx`.
+	 */
 	hasRoute: (name: string) => boolean;
+	/**
+	 * The months the monthly page carries, each `YYYY-MM`, read from
+	 * src/content/reports/. Each is asked for at its own address.
+	 */
+	reportMonths?: string[];
 	/** The first file under public/images/, as a path from the host root. */
 	image?: string;
 	/** The first chunk under dist/client/assets/doc/, when the repo is built. */
@@ -92,8 +104,22 @@ export interface WallTargets {
 }
 
 /** The paths to ask for: the documents this repo carries, the held files, then the open mark. */
-export function wallProbes({ hasRoute, image, docChunk, brand }: WallTargets): Probe[] {
+export function wallProbes({
+	hasRoute,
+	reportMonths = [],
+	image,
+	docChunk,
+	brand,
+}: WallTargets): Probe[] {
 	const probes: Probe[] = [{ path: "/the-read", kind: "document" }];
+	// The monthly page lives at /reports, the newest month, with one address
+	// a month; a folder not yet moved forward still carries it at /report.
+	if (hasRoute("reports")) {
+		probes.push({ path: "/reports", kind: "document" });
+		for (const month of reportMonths) {
+			probes.push({ path: `/reports/${month}`, kind: "document" });
+		}
+	}
 	if (hasRoute("report")) probes.push({ path: "/report", kind: "document" });
 	if (hasRoute("proposal")) probes.push({ path: "/proposal", kind: "document" });
 	probes.push({ path: "/the-read.pdf", kind: "file" });
@@ -117,6 +143,34 @@ export function signinProbes(): Probe[] {
 		},
 		{ path: "/api/auth/verify?token=not-a-token", kind: "signin", method: "GET" },
 	];
+}
+
+/**
+ * The routes a repo carries, each by the first part of its file name in its
+ * routes folder: `reports.{-$month}.tsx` and `reports.tsx` are both
+ * `reports`, and a folder of routes counts by its own name. None from a
+ * missing folder.
+ */
+export function routeNames(dir: string): Set<string> {
+	if (!existsSync(dir)) return new Set();
+	return new Set(
+		readdirSync(dir, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory() || /\.tsx?$/.test(entry.name))
+			.map((entry) => (entry.isDirectory() ? entry.name : (entry.name.split(".")[0] ?? ""))),
+	);
+}
+
+/**
+ * The months the monthly page carries, newest first, from its content
+ * folder's `YYYY-MM.json` files. None from a missing folder.
+ */
+export function reportMonthsIn(dir: string): string[] {
+	if (!existsSync(dir)) return [];
+	return readdirSync(dir)
+		.map((name) => name.match(/^(\d{4}-\d{2})\.json$/)?.[1])
+		.filter((month): month is string => Boolean(month))
+		.sort()
+		.reverse();
 }
 
 /** The first file in a directory, sorted, as `prefix/name`; none if it is empty or absent. */
@@ -308,6 +362,7 @@ export async function main(args: string[], root: string = process.cwd()): Promis
 		process.exit(2);
 	}
 	const origin = toOrigin(host);
+	const routes = routeNames(join(root, "src", "routes"));
 	const probes: Probe[] = paths.length
 		? paths.map((path) => ({
 				path,
@@ -319,7 +374,8 @@ export async function main(args: string[], root: string = process.cwd()): Promis
 			}))
 		: [
 				...wallProbes({
-					hasRoute: (name) => existsSync(join(root, "src", "routes", `${name}.tsx`)),
+					hasRoute: (name) => routes.has(name),
+					reportMonths: reportMonthsIn(join(root, "src", "content", "reports")),
 					image: firstFile(join(root, "public", "images"), "/images"),
 					docChunk: firstFile(join(root, "dist", "client", "assets", "doc"), "/assets/doc"),
 					brand: firstFile(join(root, "public", "brand"), "/brand"),
