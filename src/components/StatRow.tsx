@@ -173,7 +173,14 @@ export function StatRow({ stats, variant = "loud", className }: StatRowProps) {
 						{/* The label sits right under the figure and above its comparisons, on
 						    one line: a label longer than its column is cut with an ellipsis,
 						    and a plain text label keeps its full words as the hover title. */}
-						<div className="lbl" title={typeof stat.label === "string" ? stat.label : undefined}>
+						<div
+							className="lbl"
+							title={
+								typeof stat.label === "string"
+									? [stat.label, stat.period].filter(Boolean).join(" ")
+									: undefined
+							}
+						>
 							{stat.label}
 							{stat.period && <span className="stat-period">{stat.period}</span>}
 						</div>

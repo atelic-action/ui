@@ -149,7 +149,7 @@
 	.atelic-ui .stat-delta.is-bare {
 		margin-top: 0;
 		display: inline-flex;
-		flex-wrap: nowrap;
+		flex-wrap: wrap;
 		font-size: inherit;
 	}
 	.atelic-ui .stat-period {

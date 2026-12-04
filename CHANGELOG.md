@@ -8,7 +8,7 @@ A Table With a Total, Ranked Rows, and Linked Headings, a Chart That Compares Tw
 
 ### What Every Site Sees
 
-1. A `StatRow` stat's label now sits right under its figure and above its comparisons, where it used to close the stat. It holds one line: a label longer than its column ends in an ellipsis on a screen wide enough to hover and shows its full words on hover (a plain text label is its own `title`), and on paper and on a phone it wraps. Every stat's comparisons now start at one height across the row.
+1. A `StatRow` stat's label now sits right under its figure and above its comparisons, where it used to close the stat. It holds one line: a label longer than its column ends in an ellipsis on a screen wide enough to hover and shows its full words on hover (a plain text label is its own `title`, period included), and on paper and on a phone it wraps. Every stat's comparisons now start at one height across the row.
 2. A `Hint` bubble stays inside any box above it that clips what runs past it sideways, such as a `DataTable` that scrolls, as well as inside the screen. It used to slide only to stay on screen, so a hint at the right edge of a scrolling table was cut off by the table's own box.
 
 ### New

@@ -85,9 +85,9 @@ describe("StatRow, quiet", () => {
 });
 
 describe("StatRow, its label", () => {
-	it("keeps a plain label's full words as its hover title", () => {
+	it("keeps a plain label's full words and its period as its hover title", () => {
 		render(<StatRow stats={[{ value: "12", label: "Calls from the profile", period: "Nov" }]} />);
-		expect(screen.getByTitle("Calls from the profile")).toHaveTextContent(
+		expect(screen.getByTitle("Calls from the profile Nov")).toHaveTextContent(
 			"Calls from the profileNov",
 		);
 	});
