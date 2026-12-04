@@ -293,3 +293,9 @@ export const OnPrimaryGround: Story = {
 		await expect(getComputedStyle(label).color).toBe(getComputedStyle(text).color);
 	},
 };
+export const ParagraphsExpanded: Story = {
+	args: { children: threeParagraphs, paragraphs: 1, defaultExpanded: true },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText(/we confirm it with you/)).toBeVisible();
+	},
+};
