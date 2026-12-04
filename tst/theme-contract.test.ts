@@ -61,6 +61,14 @@ const EXCLUDED: { token: string; reason: string }[] = [
 		reason: "a star's focus ring, read with the text color as its fallback",
 	},
 	{ token: "--stat-size", reason: "a stat row's figure size, read with a 28px fallback" },
+	{
+		token: "--data-table-name-width",
+		reason: "an even DataTable's name column share, read with a 22% fallback",
+	},
+	{
+		token: "--data-table-fit-width",
+		reason: "an even DataTable's fit column share, read with an 8% fallback",
+	},
 	{ token: "--cmp-gutter", reason: "ComparisonTable declares it on its own root" },
 	{ token: "--cmp-stage", reason: "ComparisonTable declares it on its own root" },
 	{ token: "--fg-cols", reason: "FeatureGrid sets it from its columns prop, with a 4 fallback" },

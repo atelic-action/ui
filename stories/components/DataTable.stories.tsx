@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { DataTable, type DataTableColumn, type DataTableRow } from "../../src/components";
 import { longURL, queryColumns, queryRows } from "../fixtures/primitives";
 import { inWrap } from "../primitives/support";
-import { expectNoSidewaysScroll } from "../support/geometry";
+import { brokenWords, expectNoSidewaysScroll, lines, textLeft } from "../support/geometry";
 import { pin } from "../support/viewports";
 
 /** The body's rows, by role: every row that a row header names (the heading row has none). */
@@ -284,5 +284,282 @@ export const LongestOnPhone: Story = {
 	},
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** Where an element's words begin, top to bottom: the top of their first line. */
+function textTop(element: Element) {
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.top));
+}
+
+/** The bakery site's pages over a month, and the visits, forms, and calls each drew. */
+const pageColumns: DataTableColumn[] = [
+	{ label: "Page" },
+	{ label: "Sessions", align: "right", sortable: true, firstSort: "desc", emphasis: true },
+	{ label: "Forms", align: "right", sortable: true, firstSort: "desc" },
+	{ label: "Calls", align: "right", href: "https://example.com/terms#calls" },
+	{ label: "MoM", align: "right", fit: true, title: "month over month" },
+];
+
+const pageRows: DataTableRow[] = [
+	{ cells: ["Home", "1,240", "18", "9", "+6%"] },
+	{ cells: ["Menu", "860", "4", "12", "+2%"] },
+	{ cells: ["Order ahead", "610", "31", "2", "+11%"] },
+	{ cells: ["Wholesale", "190", "7", "5", "-3%"] },
+	{ cells: ["Visit us", "420", "0", "14", "0%"] },
+];
+
+const pageTotal: DataTableRow = { cells: ["Every page", "3,320", "60", "42", "+5%"] };
+
+/** The pages ranked by sessions, for a numbered list no reader sorts. */
+const rankedColumns = pageColumns.map(({ sortable, firstSort, ...column }) => column);
+const rankedRows = [0, 1, 4, 2, 3].map((i) => pageRows[i] as DataTableRow);
+const rankedNames = ["Home", "Menu", "Visit us", "Order ahead", "Wholesale", "Every page"];
+
+/**
+ * A total under the rows, in the table's foot and set apart by a rule: a
+ * sort in either direction leaves it last.
+ */
+export const TotalRow: Story = {
+	args: { columns: pageColumns, rows: pageRows, total: pageTotal },
+	play: async ({ canvas, canvasElement, userEvent, step }) => {
+		const sessions = within(canvas.getByRole("columnheader", { name: "Sessions" })).getByRole(
+			"button",
+			{ name: "Sessions" },
+		);
+		await step("the total closes the table as listed", async () => {
+			await expect(order(canvasElement).at(-1)).toBe("Every page");
+		});
+		await step("sorted high to low, the rows move and the total stays last", async () => {
+			await userEvent.click(sessions);
+			await expect(order(canvasElement)).toEqual([
+				"Home",
+				"Menu",
+				"Order ahead",
+				"Visit us",
+				"Wholesale",
+				"Every page",
+			]);
+		});
+		await step("sorted low to high, the total is still last", async () => {
+			await userEvent.click(sessions);
+			await expect(order(canvasElement)[0]).toBe("Wholesale");
+			await expect(order(canvasElement).at(-1)).toBe("Every page");
+		});
+		await step("it sits under the last row", async () => {
+			const names = canvas.getAllByRole("rowheader");
+			const [last, total] = names.slice(-2) as HTMLElement[];
+			await expect(total?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+				(last?.getBoundingClientRect().bottom ?? 0) - 1,
+			);
+		});
+	},
+};
+
+/**
+ * On a phone the total stacks as a row of its own under the rest, each fact
+ * wearing its column's label, and the dropdown's sort leaves it last.
+ */
+export const TotalRowOnPhone: Story = {
+	...TotalRow,
+	globals: pin("phone"),
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const sort = canvas.getByRole("combobox", { name: "Sort by" });
+		await userEvent.selectOptions(sort, "Sessions, high to low");
+		await expect(order(canvasElement)[0]).toBe("Home");
+		await expect(order(canvasElement).at(-1)).toBe("Every page");
+		const names = canvas.getAllByRole("rowheader");
+		const [last, total] = names.slice(-2) as HTMLElement[];
+		await expect(total?.getBoundingClientRect().top).toBeGreaterThan(
+			last?.getBoundingClientRect().bottom ?? 0,
+		);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * A ranked list: each row's name is led by its place, 1 first, and every
+ * name, the total's included, starts at one edge.
+ */
+export const Numbered: Story = {
+	args: { columns: rankedColumns, rows: rankedRows, total: pageTotal, numbered: true },
+	play: async ({ canvas, step }) => {
+		await step("each row leads with its place in the order drawn", async () => {
+			const names = canvas.getAllByRole("rowheader");
+			await expect(names.slice(0, 5).map((name) => name.textContent)).toEqual([
+				"1Home",
+				"2Menu",
+				"3Visit us",
+				"4Order ahead",
+				"5Wholesale",
+			]);
+			await expect(names.at(-1)).toHaveTextContent(/^Every page$/);
+		});
+		await step("the names start at one edge, past the numbers", async () => {
+			const lefts = rankedNames.map((name) => Math.round(textLeft(canvas.getByText(name))));
+			await expect(new Set(lefts).size).toBe(1);
+			await expect(lefts[0]).toBeGreaterThan(
+				Math.round(textLeft(canvas.getAllByRole("rowheader")[0] as HTMLElement)),
+			);
+		});
+	},
+};
+
+/**
+ * A ranked list with a total, linked headings, and even columns on a phone:
+ * the rows stack, the ranked names still line up, the total's name sits
+ * inside its tinted row, and nothing scrolls sideways.
+ */
+export const NumberedOnPhone: Story = {
+	args: { ...Numbered.args, evenColumns: true, topAligned: true },
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const lefts = rankedNames
+			.slice(0, -1)
+			.map((name) => Math.round(textLeft(canvas.getByText(name))));
+		await expect(new Set(lefts).size).toBe(1);
+		const total = canvas.getByText("Every page");
+		await expect(textLeft(total)).toBeGreaterThanOrEqual(lefts[0] ?? 0);
+		await expect(total.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+		const [first, second] = canvas.getAllByRole("rowheader") as HTMLElement[];
+		await expect(second?.getBoundingClientRect().top).toBeGreaterThan(
+			first?.getBoundingClientRect().bottom ?? 0,
+		);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * A heading can link to where its measure is defined, opening a new tab a
+ * screen reader is told of, and an abbreviated heading spells itself out on
+ * hover. Each heading is still named by its label alone.
+ */
+export const HeadingLinks: Story = {
+	args: { columns: pageColumns, rows: pageRows },
+	play: async ({ canvas, step }) => {
+		await step("the linked heading opens its page in a new tab, and says so", async () => {
+			const link = canvas.getByRole("link", { name: "Calls, opens in a new tab" });
+			await expect(link).toHaveAttribute("href", "https://example.com/terms#calls");
+			await expect(link).toHaveAttribute("target", "_blank");
+			await expect(link).toHaveAttribute("rel", "noopener");
+			await expect(canvas.getByRole("columnheader", { name: "Calls" })).toContainElement(link);
+		});
+		await step("the abbreviation spells itself out on hover", async () => {
+			const abbreviation = canvas.getByTitle("month over month");
+			await expect(abbreviation).toHaveTextContent("MoM");
+			await expect(canvas.getByRole("columnheader", { name: "MoM" })).toContainElement(
+				abbreviation,
+			);
+		});
+	},
+};
+
+/** The column the table is about is set heavier and a size up than its neighbors. */
+export const Emphasis: Story = {
+	args: { columns: pageColumns, rows: pageRows },
+	play: async ({ canvas }) => {
+		const style = (text: string) => getComputedStyle(canvas.getByText(text));
+		await expect(Number(style("1,240").fontWeight)).toBeGreaterThan(Number(style("18").fontWeight));
+		await expect(Number.parseFloat(style("1,240").fontSize)).toBeGreaterThan(
+			Number.parseFloat(style("18").fontSize),
+		);
+	},
+};
+
+const evenColumns: DataTableColumn[] = [
+	{ label: "Page" },
+	{ label: "Sessions", align: "right" },
+	{ label: "Forms sent from the site", align: "right" },
+	{ label: "Directions asked for from the map listing", align: "right" },
+	{ label: "MoM", align: "right", fit: true, title: "month over month" },
+];
+
+/**
+ * Even columns: every figure column takes one width, a fit column a narrower
+ * one, and a heading longer than its column wraps by word, never inside one.
+ */
+export const EvenColumns: Story = {
+	globals: pin("laptop"),
+	args: { columns: evenColumns, rows: pageRows, total: pageTotal, evenColumns: true },
+	play: async ({ canvas, step }) => {
+		const width = (name: string) =>
+			canvas.getByRole("columnheader", { name }).getBoundingClientRect().width;
+		await step("the figure columns share one width", async () => {
+			const widths = ["Sessions", "Forms sent from the site"].map(width);
+			const directions = width("Directions asked for from the map listing");
+			for (const each of widths) await expect(Math.abs(each - directions)).toBeLessThan(1);
+		});
+		await step("the fit column is narrower", async () => {
+			await expect(width("MoM")).toBeLessThan(width("Sessions") / 2);
+		});
+		await step("a long heading wraps by word", async () => {
+			const long = canvas.getByRole("columnheader", {
+				name: "Directions asked for from the map listing",
+			});
+			await expect(lines(long)).toBeGreaterThan(1);
+			await expect(brokenWords(long)).toEqual([]);
+		});
+	},
+};
+
+const longName = "Order ahead for a weekend pickup at the Alder Street counter";
+
+/**
+ * Top aligned rows: a figure reads across from the first line of a name that
+ * runs to several.
+ */
+export const TopAligned: Story = {
+	args: {
+		columns: evenColumns.slice(0, 3),
+		rows: [{ cells: [longName, "640", "31"] }, ...pageRows.slice(1)],
+		evenColumns: true,
+		topAligned: true,
+	},
+	play: async ({ canvas }) => {
+		const name = canvas.getByText(longName);
+		await expect(lines(name)).toBeGreaterThan(1);
+		await expect(Math.abs(textTop(canvas.getByText("640")) - textTop(name))).toBeLessThan(2);
+	},
+};
+
+/**
+ * A heading's hint at the right edge of a table that scrolls sideways: the
+ * bubble slides left to stay inside the table's box rather than running past
+ * it, where the box would cut it off.
+ */
+export const HintInsideScrollingTable: Story = {
+	globals: pin("tablet"),
+	decorators: [
+		(Story) => (
+			<div style={{ maxWidth: 420 }}>
+				<Story />
+			</div>
+		),
+	],
+	args: {
+		columns: [
+			...wideColumns.slice(0, -1),
+			{
+				...(wideColumns.at(-1) as DataTableColumn),
+				hint: "Where the bakery sat in the map pack for this search, read on the month's last day.",
+			},
+		],
+		rows: wideRows,
+	},
+	play: async ({ canvas, userEvent }) => {
+		const box = canvas.getByRole("table").parentElement as HTMLElement;
+		box.scrollTo({ left: box.scrollWidth, behavior: "instant" });
+		await waitFor(() => expect(box.scrollLeft).toBeGreaterThan(0));
+		await userEvent.click(canvas.getByRole("button", { name: "About Dec place" }));
+		const bubble = canvas.getByRole("tooltip");
+		await expect(bubble).toBeVisible();
+		const edges = box.getBoundingClientRect();
+		await waitFor(async () => {
+			const rect = bubble.getBoundingClientRect();
+			await expect(rect.right).toBeLessThanOrEqual(edges.right + 0.5);
+			await expect(rect.left).toBeGreaterThanOrEqual(edges.left - 0.5);
+		});
 	},
 };

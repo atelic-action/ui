@@ -2,6 +2,26 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.8.0
+
+A Table With a Total, Ranked Rows, and Linked Headings, a Chart That Compares Two Years, and a Comparison on Its Own (ATE-741).
+
+### What Every Site Sees
+
+1. A `StatRow` stat's label now sits right under its figure and above its comparisons, where it used to close the stat. It holds one line: a label longer than its column ends in an ellipsis on a screen that can hover and shows its full words on hover (a plain text label is its own `title`, period included), and on paper, on a phone, and on a touch screen it wraps. Every stat's comparisons now start at one height across the row.
+2. A `Hint` bubble stays inside any box above it that clips what runs past it sideways, such as a `DataTable` that scrolls, as well as inside the screen. It used to slide only to stay on screen, so a hint at the right edge of a scrolling table was cut off by the table's own box.
+
+### New
+
+1. `Delta` draws one comparison on its own, the line a `StatRow` draws under a figure: the earlier figure, the arrow, the change in its tone, and the basis. `bare` sets it for a table cell, with no space above it and in the cell's own type size.
+2. `ColumnChart` takes `compare` in place of `groups`: two series over the same periods (`ColumnChartComparison`, its `points` each a `ColumnChartPoint`), drawn as a pair of touching bars a period, the earlier then the current, under the period's name. The legend names the two series unless the page gives its own, and the picture's name reads both figures a period. It draws the trailing six periods unless `last` says otherwise (0 draws them all). `comparisonGroups` is the same work as a function, returning the groups and the legend.
+3. `DataTable` takes `total`, a row that sums the rest, drawn in the table's foot under a rule and a tint and never moved by a sort; on a phone it stacks as a row of its own.
+4. `DataTable` takes `numbered`, which leads each row's name with its place in the order drawn, for a ranked list no reader sorts.
+5. `DataTable` takes `evenColumns`, which gives every figure column one width and wraps a long heading by word. The name column's share is `--data-table-name-width` (22%) and a fit column's is `--data-table-fit-width` (8%).
+6. `DataTable` takes `topAligned`, which sets every row's cells against their top edge, so a figure reads across from the first line of a name that runs to several. The root wears `is-top`.
+7. A `DataTable` column takes `emphasis`, setting its cells heavier and a size up; `href`, linking its heading to where the measure is defined in a new tab a screen reader is told of (`newTabLabel`, "opens in a new tab"), ignored on a sortable column; and `title`, spelling out an abbreviated heading on hover.
+8. Left out, every new prop leaves a component rendering as it did.
+
 ## 10.7.0
 
 Nothing to do for a site; left out, the new prop leaves every `ExpandableText` as it was (ATE-882).
