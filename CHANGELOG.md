@@ -2,6 +2,10 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.7.1
+
+Nothing to do for a site. On a dark or primary ground, `ExpandableText`'s Show more control draws its keyboard focus ring in the ground's own text color. It was drawn in the brand color, which vanished on the primary fill (ATE-882).
+
 ## 10.7.0
 
 Nothing to do for a site; left out, the new prop leaves every `ExpandableText` as it was (ATE-882).
