@@ -907,7 +907,7 @@
 	   one text. */
 	.atelic-ui .expandable-text.is-paragraphs .expandable-text-body > * + *,
 	.atelic-ui .expandable-text.is-paragraphs .expandable-text-more:not([hidden]) > * {
-		margin-top: var(--expandable-gap, 0.75em);
+		margin-top: var(--expandable-gap);
 	}
 	/* inline (8.5.0). Closed, the control is out of the flow from the first
 	   paint, over the end of the last line, so measuring the text never moves
