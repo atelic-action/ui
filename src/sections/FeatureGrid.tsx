@@ -11,8 +11,8 @@ interface FeatureCardBase {
 	num?: string;
 	/**
 	 * An icon for what the card is about, picked by name from the package's
-	 * icon set (the names a menu's icon rows take), drawn above the title in
-	 * the primary color (10.8.0). Left out, the card draws none.
+	 * icon set (the names a menu's icon rows take), drawn to the left of the
+	 * title in the primary color (10.8.0). Left out, the card draws none.
 	 */
 	icon?: NavIcon;
 	title: string;
@@ -87,13 +87,17 @@ export function FeatureGrid({
 						const Icon = item.icon ? navIcons[item.icon] : null;
 						const inner = (
 							<>
-								{Icon && (
-									<span className="feature-icon" aria-hidden="true">
-										<Icon size={28} strokeWidth={1.75} />
-									</span>
-								)}
 								{item.num && <span className="feature-num">{item.num}</span>}
-								<h3>{item.title}</h3>
+								{Icon ? (
+									<div className="feature-title-row">
+										<span className="feature-icon" aria-hidden="true">
+											<Icon size={28} strokeWidth={1.75} />
+										</span>
+										<h3>{item.title}</h3>
+									</div>
+								) : (
+									<h3>{item.title}</h3>
+								)}
 								<p>{item.description}</p>
 								{item.href && item.linkLabel && (
 									<span className="feature-link">

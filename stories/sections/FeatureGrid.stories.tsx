@@ -194,7 +194,7 @@ export const ExternalCard: Story = {
 	},
 };
 
-/** A card names an icon from the package's set, drawn above its title and hidden from a screen reader (10.8.0). */
+/** A card names an icon from the package's set, drawn to the left of its title and hidden from a screen reader (10.8.0). */
 export const WithIcons: Story = {
 	args: {
 		columns: 3,
@@ -210,6 +210,13 @@ export const WithIcons: Story = {
 		for (const icon of icons) {
 			await expect(icon).toHaveAttribute("aria-hidden", "true");
 			await expect(icon.querySelector("svg")).not.toBeNull();
+			const title = icon.parentElement?.querySelector("h3") as HTMLElement;
+			const mark = icon.getBoundingClientRect();
+			const words = title.getBoundingClientRect();
+			await expect(mark.right).toBeLessThanOrEqual(words.left);
+			await expect(
+				Math.abs(mark.top + mark.height / 2 - (words.top + words.height / 2)),
+			).toBeLessThan(words.height / 2);
 		}
 	},
 };

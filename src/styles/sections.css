@@ -1829,15 +1829,25 @@
 		color: var(--primary-ink, var(--primary));
 		letter-spacing: 0.1em;
 	}
-	/* A card's icon (10.8.0), above its title in the primary ink. */
+	/* A card's icon (10.8.0), to the left of its title in the primary ink,
+	   the row taking the title's own spacing. */
+	.atelic-ui .feature-title-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 14px 0 10px;
+	}
 	.atelic-ui .feature-icon {
-		display: block;
+		flex: none;
 		line-height: 0;
 		color: var(--primary-ink, var(--primary));
 	}
 	.atelic-ui .feature-card h3 {
 		margin: 14px 0 10px;
 		color: var(--card-title-color);
+	}
+	.atelic-ui .feature-card .feature-title-row h3 {
+		margin: 0;
 	}
 	.atelic-ui .feature-card p {
 		color: var(--ink-soft);
