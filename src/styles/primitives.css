@@ -956,6 +956,13 @@
 		outline-offset: 2px;
 		border-radius: 2px;
 	}
+	/* On a dark or primary ground the focus ring is drawn in the ground's own
+	   words, as the control is; the brand color would vanish there. */
+	.atelic-ui
+		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark)
+		.expandable-text-toggle:focus-visible {
+		outline-color: currentColor;
+	}
 
 	/* Spinner, the loading animation for sites built from this package: a
 	   ring in the primary color turning on a faint track of it, in three

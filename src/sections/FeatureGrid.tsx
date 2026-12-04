@@ -1,12 +1,20 @@
 import type { CSSProperties, ReactNode } from "react";
+import { navIcons } from "../chrome/icons";
 import { newTabProps } from "../lib/newTabProps";
 import { SectionHeading } from "../primitives";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { NavIcon } from "../types";
 import type { Surface } from "./siteConfig";
 
 interface FeatureCardBase {
 	/** Small mono index label, e.g. "01". */
 	num?: string;
+	/**
+	 * An icon for what the card is about, picked by name from the package's
+	 * icon set (the names a menu's icon rows take), drawn to the left of the
+	 * title in the primary color (10.9.0). Left out, the card draws none.
+	 */
+	icon?: NavIcon;
 	title: string;
 }
 
@@ -76,10 +84,20 @@ export function FeatureGrid({
 				<SectionHeading eyebrow={eyebrow} title={title} lead={lead} />
 				<div className="feature-grid" style={gridStyle}>
 					{items.map((item) => {
+						const Icon = item.icon ? navIcons[item.icon] : null;
 						const inner = (
 							<>
 								{item.num && <span className="feature-num">{item.num}</span>}
-								<h3>{item.title}</h3>
+								{Icon ? (
+									<div className="feature-title-row">
+										<span className="feature-icon" aria-hidden="true">
+											<Icon size={28} strokeWidth={1.75} />
+										</span>
+										<h3>{item.title}</h3>
+									</div>
+								) : (
+									<h3>{item.title}</h3>
+								)}
 								<p>{item.description}</p>
 								{item.href && item.linkLabel && (
 									<span className="feature-link">

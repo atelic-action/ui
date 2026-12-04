@@ -249,3 +249,103 @@ export const TwoThreeLongWordsSmallPhone: Story = {
 	...TwoThreeLongWords,
 	globals: pin("smallPhone"),
 };
+
+/**
+ * A SectionHeading with an eyebrow, set straight in the left column, beside
+ * the paragraphs it opens: the paragraphs start level with the heading, not
+ * the eyebrow (10.9.0).
+ */
+export const HeadingBesideParagraphs: Story = {
+	args: {
+		ratio: "two-three",
+		left: <SectionHeading eyebrow="Wholesale" title="Bread for the cafes before they open" />,
+		right: paragraphs,
+	},
+	play: async ({ canvas }) => {
+		const heading = canvas.getByRole("heading", { level: 2 });
+		const eyebrow = canvas.getByText("Wholesale");
+		const right = canvas.getByRole("region", { name: "The paragraphs" }).getBoundingClientRect();
+		await expect(Math.round(right.top)).toBe(Math.round(heading.getBoundingClientRect().top));
+		await expect(eyebrow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			heading.getBoundingClientRect().top,
+		);
+	},
+};
+
+/** Below 920px the eyebrow, the heading, and the paragraphs stack in that order. */
+export const HeadingBesideParagraphsTablet: Story = {
+	...HeadingBesideParagraphs,
+	globals: pin("tablet"),
+	play: async ({ canvas }) => {
+		const heading = canvas.getByRole("heading", { level: 2 }).getBoundingClientRect();
+		const right = canvas.getByRole("region", { name: "The paragraphs" }).getBoundingClientRect();
+		await expect(right.top).toBeGreaterThanOrEqual(heading.bottom);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The two columns' tops, for the states that keep the plain layout. */
+const topsLevel = async (canvas: ReturnType<typeof within>) => {
+	const left = canvas.getByText("Wholesale").closest(".section-head") as HTMLElement;
+	const right = canvas.getByRole("region", { name: "The paragraphs" });
+	await expect(Math.round(right.getBoundingClientRect().top)).toBe(
+		Math.round(left.getBoundingClientRect().top),
+	);
+};
+
+/** A centered split keeps the plain layout: both columns start at their tops. */
+export const HeadingBesideParagraphsCentered: Story = {
+	...HeadingBesideParagraphs,
+	args: { ...HeadingBesideParagraphs.args, align: "center" },
+	play: async ({ canvas }) => {
+		const left = canvas.getByText("Wholesale").closest(".split > *") as HTMLElement;
+		await expect(getComputedStyle(left).display).not.toBe("contents");
+	},
+};
+
+/** A heading with no eyebrow keeps the plain layout, its top level with the paragraphs'. */
+export const HeadingWithoutEyebrow: Story = {
+	args: {
+		ratio: "two-three",
+		left: <SectionHeading title="Bread for the cafes before they open" />,
+		right: paragraphs,
+	},
+	play: async ({ canvas }) => {
+		const heading = canvas.getByRole("heading", { level: 2 });
+		const right = canvas.getByRole("region", { name: "The paragraphs" });
+		await expect(Math.round(right.getBoundingClientRect().top)).toBe(
+			Math.round(heading.getBoundingClientRect().top),
+		);
+	},
+};
+
+/** A left column holding more than the heading keeps the plain layout. */
+export const HeadingWithMoreInColumn: Story = {
+	args: {
+		ratio: "two-three",
+		left: (
+			<>
+				<SectionHeading eyebrow="Wholesale" title="Bread for the cafes before they open" />
+				<p>Orders by noon.</p>
+			</>
+		),
+		right: paragraphs,
+	},
+	play: async ({ canvas }) => {
+		await topsLevel(canvas);
+	},
+};
+
+/** A centered heading keeps the plain layout. */
+export const HeadingCentered: Story = {
+	args: {
+		ratio: "two-three",
+		left: (
+			<SectionHeading eyebrow="Wholesale" title="Bread for the cafes before they open" center />
+		),
+		right: paragraphs,
+	},
+	play: async ({ canvas }) => {
+		await topsLevel(canvas);
+	},
+};

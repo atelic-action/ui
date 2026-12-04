@@ -2,6 +2,14 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.9.0
+
+What every site sees: a `SplitSection` whose left column is a `SectionHeading` with an eyebrow, set straight in the column, now starts its right column level with the heading rather than the eyebrow from 920px up (the region page's intro band among them). Nothing else moves for a site that adds nothing (ATE-882).
+
+1. A `FeatureGrid` card takes `icon`, a name from the package's icon set, drawn to the left of its title in the primary ink.
+2. The icon set (`NavIcon`) adds `award`, `handshake`, and `mountain`, for a card or a menu's icon row alike.
+3. On a dark or primary ground, `ExpandableText`'s Show more control draws its keyboard focus ring in the ground's own text color. It was drawn in the brand color, which vanished on the primary fill.
+
 ## 10.8.0
 
 A Table With a Total, Ranked Rows, and Linked Headings, a Chart That Compares Two Years, and a Comparison on Its Own (ATE-741).

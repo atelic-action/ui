@@ -1829,9 +1829,27 @@
 		color: var(--primary-ink, var(--primary));
 		letter-spacing: 0.1em;
 	}
+	/* A card's icon (10.9.0), to the left of its title in the primary ink,
+	   the row taking the title's own spacing. */
+	.atelic-ui .feature-title-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 12px;
+		margin: 14px 0 10px;
+	}
+	.atelic-ui .feature-icon {
+		flex: none;
+		line-height: 0;
+		color: var(--primary-ink, var(--primary));
+	}
 	.atelic-ui .feature-card h3 {
 		margin: 14px 0 10px;
 		color: var(--card-title-color);
+	}
+	.atelic-ui .feature-card .feature-title-row h3 {
+		margin: 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.atelic-ui .feature-card p {
 		color: var(--ink-soft);
@@ -3929,6 +3947,103 @@
 		.atelic-ui .split.ratio-two-three {
 			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 			gap: 56px;
+		}
+		/* When the left column is only a SectionHeading with an eyebrow, the
+		   paragraphs start level with the heading, not the eyebrow (10.9.0):
+		   the heading's parts join the grid, the eyebrow in a row of its own
+		   above both columns' first lines. A centered heading, a centered
+		   split, or a column holding anything else keeps the plain layout.
+		   The split is the container the title's size fits, since the heading
+		   no longer is: its column is under two fifths of the width, so the
+		   theme's own fit (--heading-fit, of the whole split here) is scaled
+		   by 0.36. */
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			) {
+			container-type: inline-size;
+			grid-template-rows: auto auto 1fr;
+			row-gap: 0;
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child,
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head {
+			display: contents;
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> .eyebrow {
+			grid-column: 1;
+			grid-row: 1;
+			justify-self: start;
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> :is(h1, h2, h3) {
+			grid-column: 1;
+			grid-row: 2;
+			margin-top: 0;
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> h1 {
+			font-size: min(clamp(2.6rem, 8vw, 5rem), calc(var(--heading-fit) * 0.36));
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> h2 {
+			font-size: min(clamp(2rem, 5.5vw, 3.4rem), calc(var(--heading-fit) * 0.36));
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> h3 {
+			font-size: min(clamp(1.35rem, 3vw, 1.85rem), calc(var(--heading-fit) * 0.36));
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :first-child
+			> .section-head
+			> .section-head-lead {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		.atelic-ui
+			.split.ratio-two-three:not(.align-center):has(
+				> :first-child > .section-head:only-child:not(.center) > .eyebrow
+			)
+			> :last-child {
+			grid-column: 2;
+			grid-row: 2 / -1;
 		}
 	}
 	/* Two columns from 761px, where a card row does, so the photo lines up. */
