@@ -66,7 +66,9 @@ export interface StatRowProps {
 	 * How loud the row is. `loud`, the default, is a report's headline figures:
 	 * heavy, large, in the accent. `quiet` is a glance row for a working page:
 	 * a light figure in the text color over a small capitalized label, the
-	 * stats divided by a hairline. A tone still colors a quiet figure.
+	 * stats divided by a hairline. It wraps to as many columns as hold a
+	 * figure whole (two for four stats on a phone), and a stat that opens a
+	 * line has no hairline before it. A tone still colors a quiet figure.
 	 */
 	variant?: "loud" | "quiet";
 	className?: string;

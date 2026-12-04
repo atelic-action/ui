@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { StatRow } from "../../src/components";
+import { type StatDelta, type StatDirection, type StatItem, StatRow } from "../../src/components";
 import { longWord, stats } from "../fixtures/primitives";
 import { inWrap } from "../primitives/support";
-import { expectNoSidewaysScroll, lines } from "../support/geometry";
+import { brokenWords, expectNoSidewaysScroll, lines } from "../support/geometry";
 import { pin } from "../support/viewports";
 
 /**
@@ -98,6 +98,128 @@ export const QuietOnPhone: Story = {
 	args: { variant: "quiet" },
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** A month's comparisons for a stat: the month before, then the year before. */
+const monthly = (
+	month: [string, StatDirection, string],
+	year: [string, StatDirection, string],
+): StatDelta[] => [
+	{
+		was: month[0],
+		direction: month[1],
+		change: month[2],
+		basis: "MoM",
+		basisTitle: "month over month",
+		tone: month[1] === "up" ? "good" : "bad",
+	},
+	{
+		was: year[0],
+		direction: year[1],
+		change: year[2],
+		basis: "YoY",
+		basisTitle: "year over year",
+		tone: year[1] === "up" ? "good" : "bad",
+	},
+];
+
+const fourMonthly: StatItem[] = [
+	{
+		value: "6,318",
+		label: "Views",
+		deltas: monthly(["7,102", "down", "11%"], ["3,904", "up", "62%"]),
+	},
+	{
+		value: "248",
+		label: "Directions",
+		deltas: monthly(["291", "down", "15%"], ["302", "down", "18%"]),
+	},
+	{ value: "41", label: "Calls", deltas: monthly(["52", "down", "21%"], ["37", "up", "11%"]) },
+	{
+		value: "127",
+		label: "Website clicks",
+		deltas: monthly(["139", "down", "9%"], ["108", "up", "18%"]),
+	},
+];
+
+const threeMonthly: StatItem[] = [
+	{
+		value: "132,406",
+		label: "Impressions",
+		deltas: monthly(["141,870", "down", "7%"], ["109,512", "up", "21%"]),
+	},
+	{
+		value: "912",
+		label: "Clicks",
+		deltas: monthly(["1,046", "down", "13%"], ["1,170", "down", "22%"]),
+	},
+	{
+		value: "0.69%",
+		label: "Click rate",
+		deltas: monthly(["0.74%", "down", "7%"], ["1.07%", "down", "36%"]),
+	},
+];
+
+/**
+ * Proves a row on a phone holds every figure, label, and comparison whole:
+ * no word broken across two lines, and the page never sideways.
+ */
+async function expectNothingBroken(row: HTMLElement) {
+	await expect(brokenWords(row)).toEqual([]);
+	await expectNoSidewaysScroll();
+}
+
+/**
+ * Four stats, each with both comparisons, on a phone: the quiet row wraps to
+ * two columns, so every figure, label, and comparison reads whole, and a stat
+ * that opens a line carries no hairline before it.
+ */
+export const QuietFourOnPhone: Story = {
+	globals: pin("phone"),
+	args: { variant: "quiet", stats: fourMonthly },
+	play: async ({ canvas, canvasElement, step }) => {
+		const top = (figure: string) => canvas.getByText(figure).getBoundingClientRect().top;
+		const left = (figure: string) => canvas.getByText(figure).getBoundingClientRect().left;
+		await step("no figure, label, or comparison breaks inside itself", async () => {
+			await expectNothingBroken(canvasElement);
+		});
+		await step("the four stats sit two to a line", async () => {
+			await expect(top("248")).toBe(top("6,318"));
+			await expect(top("41")).toBeGreaterThan(top("6,318"));
+			await expect(top("127")).toBe(top("41"));
+			await expect(left("41")).toBe(left("6,318"));
+		});
+	},
+};
+
+/**
+ * Three stats with six figure counts on a phone: three across would break
+ * the largest, so the row wraps, and nothing breaks inside itself.
+ */
+export const QuietThreeOnPhone: Story = {
+	globals: pin("phone"),
+	args: { variant: "quiet", stats: threeMonthly },
+	play: async ({ canvasElement }) => {
+		await expectNothingBroken(canvasElement);
+	},
+};
+
+/** The loud row with the same four stats on a phone holds every word whole too. */
+export const LoudFourOnPhone: Story = {
+	globals: pin("phone"),
+	args: { stats: fourMonthly },
+	play: async ({ canvasElement }) => {
+		await expectNothingBroken(canvasElement);
+	},
+};
+
+/** The loud row with six figure counts on a phone holds every word whole too. */
+export const LoudThreeOnPhone: Story = {
+	globals: pin("phone"),
+	args: { stats: threeMonthly },
+	play: async ({ canvasElement }) => {
+		await expectNothingBroken(canvasElement);
 	},
 };
 

@@ -7,7 +7,10 @@ import {
 	checkWall,
 	classifyWall,
 	firstFile,
+	main,
 	type Probe,
+	reportMonthsIn,
+	routeNames,
 	signinProbes,
 	toOrigin,
 	type WallAnswer,
@@ -96,12 +99,34 @@ describe("wallProbes", () => {
 			"/the-read",
 			"/the-read.pdf",
 		]);
-		expect(wallProbes({ hasRoute: () => true }).map((p) => p.path)).toEqual([
+		const carried = new Set(["report", "proposal"]);
+		expect(wallProbes({ hasRoute: (name) => carried.has(name) }).map((p) => p.path)).toEqual([
 			"/the-read",
 			"/report",
 			"/proposal",
 			"/the-read.pdf",
 		]);
+	});
+
+	it("asks for the monthly page at /reports and at each month's own address", () => {
+		const carried = new Set(["reports", "proposal"]);
+		const probes = wallProbes({
+			hasRoute: (name) => carried.has(name),
+			reportMonths: ["2026-11", "2026-10"],
+		});
+		expect(probes.filter((p) => p.kind === "document").map((p) => p.path)).toEqual([
+			"/the-read",
+			"/reports",
+			"/reports/2026-11",
+			"/reports/2026-10",
+			"/proposal",
+		]);
+	});
+
+	it("asks for /reports with no month when the content folder holds none, and never /report", () => {
+		const paths = wallProbes({ hasRoute: (name) => name === "reports" }).map((p) => p.path);
+		expect(paths).toContain("/reports");
+		expect(paths).not.toContain("/report");
 	});
 
 	it("asks for a real screenshot and a content chunk as files when there are some", () => {
@@ -318,5 +343,89 @@ describe("checkWall", () => {
 			expect(new Headers(init.headers).has("cookie")).toBe(false);
 		}
 		expect(results.map((r) => r.ok)).toEqual([true, true, true]);
+	});
+});
+
+/**
+ * The monthly page moved from /report to /reports, one address a month, and
+ * the artifact folders move forward one at a time, so the check finds the
+ * page by whichever route file a folder carries.
+ */
+describe("finding the monthly page in a folder", () => {
+	let sites: string;
+	beforeAll(() => {
+		sites = mkdtempSync(join(tmpdir(), "check-wall-routes-"));
+	});
+	afterAll(() => rmSync(sites, { recursive: true, force: true }));
+
+	/** A folder with these route files and these files in its monthly content. */
+	function site(name: string, routes: string[], months: string[] = []): string {
+		const root = join(sites, name);
+		mkdirSync(join(root, "src", "routes"), { recursive: true });
+		for (const route of routes) writeFileSync(join(root, "src", "routes", route), "");
+		if (months.length) {
+			mkdirSync(join(root, "src", "content", "reports"), { recursive: true });
+			for (const month of months)
+				writeFileSync(join(root, "src", "content", "reports", month), "{}");
+		}
+		return root;
+	}
+
+	it("names a route by the first part of its file name, so reports is not report", () => {
+		const moved = site("names-moved", ["reports.{-$month}.tsx", "the-read.tsx", "__root.tsx"]);
+		const names = routeNames(join(moved, "src", "routes"));
+		expect(names.has("reports")).toBe(true);
+		expect(names.has("report")).toBe(false);
+		expect(names.has("the-read")).toBe(true);
+
+		const old = site("names-old", ["report.tsx"]);
+		const oldNames = routeNames(join(old, "src", "routes"));
+		expect(oldNames.has("report")).toBe(true);
+		expect(oldNames.has("reports")).toBe(false);
+		expect(routeNames(join(sites, "no-such-site")).size).toBe(0);
+	});
+
+	it("reads the months from the content folder, newest first, and nothing else", () => {
+		const root = site("months", [], ["2026-10.json", "2026-11.json", "notes.json", ".gitkeep"]);
+		expect(reportMonthsIn(join(root, "src", "content", "reports"))).toEqual(["2026-11", "2026-10"]);
+		expect(reportMonthsIn(join(sites, "no-such-site"))).toEqual([]);
+	});
+
+	/** Runs the command in a folder against a host that answers as a sound wall does. */
+	async function asked(root: string): Promise<string[]> {
+		const urls: string[] = [];
+		vi.stubGlobal("fetch", async (url: string) => {
+			urls.push(url);
+			if (url.endsWith("/api/auth/request-link")) return answer(200);
+			if (url.includes("/api/auth/verify")) return answer(302, { location: "/login?e=expired" });
+			return answer(302, { location: "/login?next=/" });
+		});
+		const quiet = [
+			vi.spyOn(console, "log").mockImplementation(() => {}),
+			vi.spyOn(console, "warn").mockImplementation(() => {}),
+			vi.spyOn(console, "error").mockImplementation(() => {}),
+		];
+		try {
+			await main(["summit.atelic.me"], root);
+		} finally {
+			vi.unstubAllGlobals();
+			for (const spy of quiet) spy.mockRestore();
+		}
+		return urls.map((url) => new URL(url).pathname);
+	}
+
+	it("asks a folder carrying the reports route for /reports and every month, never /report", async () => {
+		const root = site("moved", ["reports.{-$month}.tsx"], ["2026-10.json", "2026-11.json"]);
+		const paths = await asked(root);
+		expect(paths).toEqual(
+			expect.arrayContaining(["/reports", "/reports/2026-11", "/reports/2026-10"]),
+		);
+		expect(paths).not.toContain("/report");
+	});
+
+	it("still asks a folder carrying the old report route for /report", async () => {
+		const paths = await asked(site("old", ["report.tsx"]));
+		expect(paths).toContain("/report");
+		expect(paths).not.toContain("/reports");
 	});
 });
