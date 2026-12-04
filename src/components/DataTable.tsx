@@ -146,8 +146,10 @@ function compare(a: number | string, b: number | string): number {
  * A table whose first column names each row. A reader sorts it by any
  * sortable column: a click on the heading on a wide screen, a dropdown on a
  * phone, where each row stacks and every fact wears its column's label so
- * nothing scrolls sideways. It renders sorted by `defaultSort` on the server
- * and sorts in place once the page is live.
+ * nothing scrolls sideways. Stacked, a label keeps its words whole, and a
+ * fact too long to share its label's line drops under it, breaking inside a
+ * word only when it is wider than a line. It renders sorted by `defaultSort`
+ * on the server and sorts in place once the page is live.
  *
  * A formatted number in a string (`"$12,047"`, `"0.24%"`) sorts as a number.
  * A column's hint sits after its label, or before it when the column is

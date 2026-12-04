@@ -1234,13 +1234,24 @@
 		text-align: left;
 		font-weight: var(--weight-regular);
 	}
+	/* A fact and its label share a line while both fit. When they do not,
+	   the fact drops under its label before it breaks a word, and breaks
+	   inside a word only when it is wider than a line of its own. */
 	.atelic-ui .data-table td {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
+		gap: 2px 6px;
 		font-variant-numeric: tabular-nums;
 	}
+	/* The label keeps its words whole and never gives its room to the fact
+	   beside it: it holds one line, and a label of several words wraps only
+	   between them, only when the row is too narrow for it. */
 	.atelic-ui .data-table td::before {
+		flex: none;
+		max-width: 100%;
+		overflow-wrap: normal;
+		white-space: normal;
 		content: attr(data-label);
 		font-family: var(--font-mono);
 		font-size: 0.7rem;

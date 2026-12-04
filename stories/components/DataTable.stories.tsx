@@ -294,6 +294,89 @@ function textTop(element: Element) {
 	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.top));
 }
 
+/** The bakery's shops, the address each one's page answers at, and its visits. */
+const hostColumns: DataTableColumn[] = [
+	{ label: "Shop" },
+	{ label: "Host" },
+	{ label: "Visits", align: "right" },
+];
+
+/** A stand in the play test lengthens until it is too long to sit beside its label, yet fits a line of its own. */
+const fitsAlone = "wholesale.example.com";
+
+/** An address longer than a whole line on a phone, with nowhere to break but inside itself. */
+const longerThanALine =
+	"seasonal-tarts-loaves-and-buns-for-saturday.kestrelhollowbakehouse.example.com";
+
+/** How tall a stacked cell's label is drawn, read from the label itself. */
+function labelHeight(cell: Element) {
+	return Number.parseFloat(getComputedStyle(cell, "::before").height);
+}
+
+/**
+ * Lengthen a cell's text, measured against its row, one letter at a time until it no longer fits beside
+ * the cell's label, so the check does not depend on the font a machine
+ * draws. It never has a break to take, and stops with the room a line of its
+ * own still holds.
+ */
+function lengthenPastLabel(cell: Element) {
+	const room = (cell.parentElement as Element).getBoundingClientRect().width;
+	const taken = Number.parseFloat(getComputedStyle(cell, "::before").width) + 6;
+	const range = document.createRange();
+	let text = "w";
+	do {
+		text += "w";
+		cell.textContent = text;
+		range.selectNodeContents(cell);
+	} while (range.getBoundingClientRect().width <= room - taken);
+}
+
+/**
+ * Long addresses on a phone: every label holds one line, whole, beside or
+ * over its fact. An address that fits beside its label sits there; one that
+ * does not drops under its label whole; and one wider than a line breaks
+ * inside its own box, never the page's.
+ */
+export const StackedLabelsOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: hostColumns,
+		rows: [
+			{ cells: ["Alder Street", "alder.example.com", "1,240"] },
+			{ cells: ["Wholesale", fitsAlone, "190"] },
+			{ cells: ["Seasonal", longerThanALine, "86"] },
+		],
+	},
+	play: async ({ canvas, step }) => {
+		const ordinary = canvas.getByRole("cell", { name: "alder.example.com" });
+		const alone = canvas.getByRole("cell", { name: fitsAlone });
+		const longest = canvas.getByRole("cell", { name: longerThanALine });
+		lengthenPastLabel(alone);
+		const oneLine = labelHeight(ordinary);
+		await step("every label holds one line, however long the fact beside it", async () => {
+			for (const cell of canvas.getAllByRole("cell")) {
+				await expect(labelHeight(cell)).toBeCloseTo(oneLine, 1);
+			}
+		});
+		await step("an address that fits beside its label sits there", async () => {
+			await expect(textTop(ordinary) - ordinary.getBoundingClientRect().top).toBeLessThan(oneLine);
+		});
+		await step("an address that does not drops under its label, whole", async () => {
+			await expect(textTop(alone) - alone.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+				oneLine,
+			);
+			await expect(lines(alone)).toBe(1);
+			await expect(brokenWords(alone)).toEqual([]);
+		});
+		await step("an address wider than a line breaks inside the table", async () => {
+			await expect(lines(longest)).toBeGreaterThan(1);
+			const table = canvas.getByRole("table").getBoundingClientRect();
+			await expect(longest.getBoundingClientRect().right).toBeLessThanOrEqual(table.right + 0.5);
+			await expectNoSidewaysScroll();
+		});
+	},
+};
+
 /** The bakery site's pages over a month, and the visits, forms, and calls each drew. */
 const pageColumns: DataTableColumn[] = [
 	{ label: "Page" },
