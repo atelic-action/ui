@@ -136,8 +136,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* Paper cannot be hovered, so a printed label wraps to show every word. */
-	@media print {
+	/* Paper cannot be hovered, and neither can a phone, so on both a label
+	   wraps to show every word and its period. */
+	@media print, screen and (width < 721px) {
 		.atelic-ui .stat .lbl {
 			white-space: normal;
 			overflow: visible;
@@ -1324,6 +1325,13 @@
 	}
 	.atelic-ui .column-chart.is-paired .column-chart-group + .column-chart-group {
 		margin-left: 12px;
+	}
+	/* On a phone the pair's columns are narrower than their figures, so the
+	   second figure sits a line higher and the two read apart. */
+	@media screen and (width < 721px) {
+		.atelic-ui .column-chart.is-paired .column-chart-col + .column-chart-col .column-chart-value {
+			margin-bottom: 1.1em;
+		}
 	}
 	/* An empty cell's dash: a short gray rule, never a typed character. A
 	   document may wear the class for its own neutral mark. Drawn as a
