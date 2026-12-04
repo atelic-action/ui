@@ -3954,7 +3954,9 @@
 		   above both columns' first lines. A centered heading, a centered
 		   split, or a column holding anything else keeps the plain layout.
 		   The split is the container the title's size fits, since the heading
-		   no longer is: its column is two fifths of the width less the gap. */
+		   no longer is: its column is under two fifths of the width, so the
+		   theme's own fit (--heading-fit, of the whole split here) is scaled
+		   by 0.36. */
 		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) {
 			container-type: inline-size;
 			grid-template-rows: auto auto 1fr;
@@ -3972,8 +3974,16 @@
 		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > :is(h1, h2, h3) {
 			grid-column: 1;
 			grid-row: 2;
-			margin-top: 0 !important;
-			--heading-fit: calc((100cqi - 56px) * 0.4 / 11);
+			margin-top: 0;
+		}
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > h1 {
+			font-size: min(clamp(2.6rem, 8vw, 5rem), calc(var(--heading-fit) * 0.36));
+		}
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > h2 {
+			font-size: min(clamp(2rem, 5.5vw, 3.4rem), calc(var(--heading-fit) * 0.36));
+		}
+		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > h3 {
+			font-size: min(clamp(1.35rem, 3vw, 1.85rem), calc(var(--heading-fit) * 0.36));
 		}
 		.atelic-ui .split.ratio-two-three:not(.align-center):has(> :first-child > .section-head:only-child:not(.center) > .eyebrow) > :first-child > .section-head > .section-head-lead {
 			grid-column: 1;

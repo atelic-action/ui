@@ -7,7 +7,7 @@ export interface SplitSectionProps {
 	/**
 	 * Column proportions from 920px up (`media` from 761px, where a card row splits); below that every ratio stacks.
 	 * "even" (1/1); "narrow-first" (0.9/1.1, a looser media plus copy);
-	 * "two-three" (2/3, a heading beside the paragraphs it opens);
+	 * "two-three" (2/3, a heading beside the paragraphs it opens; when the left is only an uncentered SectionHeading with an eyebrow, the paragraphs start level with the heading, not the eyebrow, unless align is "center");
 	 * or "media", a fixed 420px media column and the gap a card row uses,
 	 * so a photo beside copy lines up with a case study entry above it,
 	 * with an `ImageFrame` in it held to the column's left edge.
