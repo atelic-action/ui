@@ -136,9 +136,9 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	/* Paper cannot be hovered, and neither can a phone, so on both a label
+	/* Paper cannot be hovered, and neither can a phone or a touch screen, so on each a label
 	   wraps to show every word and its period. */
-	@media print, screen and (width < 721px) {
+	@media print, (hover: none), screen and (width < 721px) {
 		.atelic-ui .stat .lbl {
 			white-space: normal;
 			overflow: visible;

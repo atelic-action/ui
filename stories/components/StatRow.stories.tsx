@@ -159,7 +159,7 @@ export const LongLabel: Story = {
 		],
 	},
 	play: async ({ canvas, step }) => {
-		const label = canvas.getByTitle(longLabel);
+		const label = canvas.getByTitle(`${longLabel} Nov`);
 		await step("the long label holds one line and keeps its words as its title", async () => {
 			await expect(lines(label)).toBe(1);
 			await expect(label).toHaveTextContent(longLabel);
