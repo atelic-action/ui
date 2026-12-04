@@ -151,15 +151,18 @@ export interface NavPictureSection {
 
 /** The icons a nav row can lead with, each a lucide icon. */
 export type NavIcon =
+	| "award"
 	| "calculator"
 	| "calendar"
 	| "card"
 	| "chat"
 	| "document"
+	| "handshake"
 	| "help"
 	| "home"
 	| "mail"
 	| "map"
+	| "mountain"
 	| "phone"
 	| "pin"
 	| "play"

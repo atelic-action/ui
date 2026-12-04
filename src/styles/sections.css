@@ -1829,6 +1829,12 @@
 		color: var(--primary-ink, var(--primary));
 		letter-spacing: 0.1em;
 	}
+	/* A card's icon (10.8.0), above its title in the primary ink. */
+	.atelic-ui .feature-icon {
+		display: block;
+		line-height: 0;
+		color: var(--primary-ink, var(--primary));
+	}
 	.atelic-ui .feature-card h3 {
 		margin: 14px 0 10px;
 		color: var(--card-title-color);
@@ -3929,6 +3935,39 @@
 		.atelic-ui .split.ratio-two-three {
 			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 			gap: 56px;
+		}
+		/* When the left column is a SectionHeading with an eyebrow, the
+		   paragraphs start level with the heading, not the eyebrow (10.8.0):
+		   the heading's parts join the grid, the eyebrow in a row of its own
+		   above both columns' first lines. */
+		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) {
+			grid-template-rows: auto auto 1fr;
+			row-gap: 0;
+		}
+		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) > :first-child,
+		.atelic-ui
+			.split.ratio-two-three:has(> :first-child > .section-head > .eyebrow)
+			> :first-child
+			> .section-head {
+			display: contents;
+		}
+		.atelic-ui .split.ratio-two-three > :first-child > .section-head > .eyebrow {
+			grid-column: 1;
+			grid-row: 1;
+			justify-self: start;
+		}
+		.atelic-ui .split.ratio-two-three > :first-child > .section-head > :is(h1, h2, h3) {
+			grid-column: 1;
+			grid-row: 2;
+			margin-top: 0;
+		}
+		.atelic-ui .split.ratio-two-three > :first-child > .section-head > .section-head-lead {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		.atelic-ui .split.ratio-two-three:has(> :first-child > .section-head > .eyebrow) > :last-child {
+			grid-column: 2;
+			grid-row: 2 / -1;
 		}
 	}
 	/* Two columns from 761px, where a card row does, so the photo lines up. */

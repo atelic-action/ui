@@ -193,3 +193,23 @@ export const ExternalCard: Story = {
 		await expect(own).not.toHaveAccessibleName(/new tab/);
 	},
 };
+
+/** A card names an icon from the package's set, drawn above its title and hidden from a screen reader (10.8.0). */
+export const WithIcons: Story = {
+	args: {
+		columns: 3,
+		items: [
+			{ icon: "mountain", title: "Local flour", description: "Milled two valleys over." },
+			{ icon: "handshake", title: "Standing orders", description: "Held behind the counter." },
+			{ icon: "award", title: "Prize rye", description: "Three county fair ribbons." },
+		],
+	},
+	play: async ({ canvasElement }) => {
+		const icons = canvasElement.querySelectorAll(".feature-card .feature-icon");
+		await expect(icons).toHaveLength(3);
+		for (const icon of icons) {
+			await expect(icon).toHaveAttribute("aria-hidden", "true");
+			await expect(icon.querySelector("svg")).not.toBeNull();
+		}
+	},
+};
