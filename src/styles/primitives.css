@@ -887,9 +887,9 @@
 		text-decoration: underline;
 	}
 	/* On a dark or primary ground the control reads in the ground's own
-	   words, as its text does; the brand color would vanish there (10.7.0). */
+	   words, as its text does; the brand color would vanish there (10.7.0). Inline mode keeps the brand color: its fade is a light surface. */
 	.atelic-ui
-		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark)
+		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark) .expandable-text:not(.is-inline)
 		.expandable-text-toggle-label {
 		color: currentColor;
 	}
