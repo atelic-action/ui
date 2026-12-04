@@ -222,3 +222,74 @@ export const InlineCut: Story = {
 		await expect(getComputedStyle(more, "::before").content).not.toBe("none");
 	},
 };
+
+const threeParagraphs = [
+	<p key="1">This is a ballpark, not a quote.</p>,
+	<p key="2">
+		Bread is priced by the loaf, and the shelf does not know your order until it is placed.
+	</p>,
+	<p key="3">Before we bake a standing order, we confirm it with you by phone.</p>,
+];
+
+/**
+ * With `paragraphs`, that many whole paragraphs show and the rest fold
+ * behind Show more, hidden and out of the tab order until opened (10.7.0).
+ */
+export const Paragraphs: Story = {
+	args: { children: threeParagraphs, paragraphs: 1 },
+	play: async ({ canvas, userEvent, step }) => {
+		const more = canvas.getByRole("button", { name: "Show more" });
+		await step("closed, only the first paragraph shows", async () => {
+			await expect(canvas.getByText("This is a ballpark, not a quote.")).toBeVisible();
+			await expect(canvas.getByText(/Bread is priced by the loaf/)).not.toBeVisible();
+			await expect(more).toHaveAttribute("aria-expanded", "false");
+		});
+		await step("Show more opens the rest, whole", async () => {
+			await userEvent.click(more);
+			await expect(canvas.getByText(/Bread is priced by the loaf/)).toBeVisible();
+			await expect(canvas.getByText(/we confirm it with you/)).toBeVisible();
+			await expect(more).toHaveAccessibleName("Show less");
+		});
+		await step("Show less folds them again", async () => {
+			await userEvent.click(more);
+			await expect(canvas.getByText(/we confirm it with you/)).not.toBeVisible();
+		});
+	},
+};
+
+/** With no more paragraphs than it shows, nothing is folded and no control is drawn. */
+export const ParagraphsAllShown: Story = {
+	args: { children: threeParagraphs, paragraphs: 3 },
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("button")).toBeNull();
+		await expect(canvas.getByText(/we confirm it with you/)).toBeVisible();
+	},
+};
+
+/**
+ * On the primary fill the control reads in the ground's own words, as the
+ * text does, where the brand color would vanish (10.7.0).
+ */
+export const OnPrimaryGround: Story = {
+	args: { children: threeParagraphs, paragraphs: 1 },
+	decorators: [
+		(Story) => (
+			<div
+				data-ground="primary"
+				className="on-primary"
+				style={{
+					background: "var(--primary-fill, var(--primary))",
+					color: "var(--on-primary)",
+					padding: 24,
+				}}
+			>
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvas }) => {
+		const label = canvas.getByText("Show more");
+		const text = canvas.getByText("This is a ballpark, not a quote.");
+		await expect(getComputedStyle(label).color).toBe(getComputedStyle(text).color);
+	},
+};

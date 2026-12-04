@@ -2,6 +2,13 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.7.0
+
+Nothing to do for a site; left out, the new prop leaves every `ExpandableText` as it was (ATE-882).
+
+1. `ExpandableText` takes `paragraphs`: give it one child per paragraph and a count, and that many whole paragraphs show while the rest fold behind Show more, hidden and out of the tab order until opened. It defaults to 0, the three line clamp as before. `lines` and `inline` have no effect while it is set.
+2. On a dark or primary ground (`data-ground="dark"` or `"primary"`, `.on-primary`, `.on-dark`), the Show more control reads in the ground's own text color. It was drawn in the brand color, which vanished on the primary fill.
+
 ## 10.6.1
 
 Nothing to do for a site. The search on `ResourceBrowser`, and so on `FAQBrowser` and `BlogBrowser`, reads words, not a phrase (ATE-790): an item matches when every word typed is found somewhere in the text `searchText` gives for it, in any order and across its fields together, so a question holding one word and its answer the other is a match. One word matches exactly as it did. The search now ignores accents as well as case, so "creme" finds "crème". Spaces before, after, or between the words change nothing, and the search a page is handed back in `children`, `underSearch`, and `empty` is trimmed with each run of spaces made one.
