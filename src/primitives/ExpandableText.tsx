@@ -1,4 +1,5 @@
 import {
+	Children,
 	type CSSProperties,
 	type ReactNode,
 	type RefObject,
@@ -13,10 +14,21 @@ import {
 const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export interface ExpandableTextProps {
-	/** The text: prose only, since all of it stays in the page while clamped. */
+	/**
+	 * The text: prose only, since all of it stays in the page while clamped.
+	 * With `paragraphs` set, one child per paragraph.
+	 */
 	children: ReactNode;
-	/** The lines shown while closed. Defaults to 3. */
+	/** The lines shown while closed. Defaults to 3. Ignored when `paragraphs` is set. */
 	lines?: number;
+	/**
+	 * Shows this many whole paragraphs while closed, in place of the line
+	 * clamp: the first `paragraphs` children show in full and the rest fold
+	 * behind Show more, hidden and `inert` like `more` (10.7.0). Defaults to
+	 * 0, which leaves the text clamped to `lines`. `inline` has no effect
+	 * here, since a whole paragraph has no cut line to sit at the end of.
+	 */
+	paragraphs?: number;
 	/**
 	 * What shows only once opened, under the text: links, say, the terms and
 	 * the privacy policy a consent line points to. It stays in the page while
@@ -61,6 +73,7 @@ export interface ExpandableTextProps {
 export function ExpandableText({
 	children,
 	lines = 3,
+	paragraphs = 0,
 	more,
 	moreLabel = "Show more",
 	lessLabel = "Show less",
@@ -74,6 +87,155 @@ export function ExpandableText({
 	const moreId = `${minted}-more`;
 	const bodyRef = useRef<HTMLElement>(null);
 	const [open, setOpen] = useState(defaultExpanded);
+	if (paragraphs > 0) {
+		return (
+			<ParagraphFold
+				paragraphs={paragraphs}
+				more={more}
+				moreLabel={moreLabel}
+				lessLabel={lessLabel}
+				open={open}
+				onToggle={() => setOpen((was) => !was)}
+				bodyId={bodyId}
+				moreId={moreId}
+				className={className}
+			>
+				{children}
+			</ParagraphFold>
+		);
+	}
+	return (
+		<LineClamp
+			lines={lines}
+			more={more}
+			moreLabel={moreLabel}
+			lessLabel={lessLabel}
+			labelFor={labelFor}
+			inline={inline}
+			open={open}
+			onToggle={() => setOpen((was) => !was)}
+			bodyId={bodyId}
+			moreId={moreId}
+			bodyRef={bodyRef}
+			className={className}
+		>
+			{children}
+		</LineClamp>
+	);
+}
+
+/** What both folds share from `ExpandableText`: its state and its ids. */
+interface FoldState {
+	children: ReactNode;
+	more?: ReactNode;
+	moreLabel: string;
+	lessLabel: string;
+	open: boolean;
+	onToggle: () => void;
+	bodyId: string;
+	moreId: string;
+	className?: string;
+}
+
+/** The control both folds draw: Show more while closed, Show less while open. */
+function Toggle({
+	open,
+	onToggle,
+	controls,
+	moreLabel,
+	lessLabel,
+	unseen = false,
+}: {
+	open: boolean;
+	onToggle: () => void;
+	controls: string;
+	moreLabel: string;
+	lessLabel: string;
+	unseen?: boolean;
+}) {
+	return (
+		<button
+			type="button"
+			className="expandable-text-toggle"
+			aria-expanded={open}
+			aria-controls={controls}
+			// Unseen until measured: out of the accessibility tree and the tab order.
+			aria-hidden={unseen || undefined}
+			tabIndex={unseen ? -1 : undefined}
+			onClick={onToggle}
+		>
+			<span className="expandable-text-toggle-label">{open ? lessLabel : moreLabel}</span>
+		</button>
+	);
+}
+
+/**
+ * The paragraph fold: the first paragraphs in full, the rest and `more`
+ * folded together behind the control, which shows only when something is
+ * folded. Nothing is measured, so a prerendered page is already right.
+ */
+function ParagraphFold({
+	children,
+	paragraphs,
+	more,
+	moreLabel,
+	lessLabel,
+	open,
+	onToggle,
+	bodyId,
+	moreId,
+	className,
+}: FoldState & { paragraphs: number }) {
+	const items = Children.toArray(children);
+	const shown = items.slice(0, paragraphs);
+	const folded = items.slice(paragraphs);
+	const hasMore = more != null && more !== false;
+	const hasFold = folded.length > 0 || hasMore;
+	return (
+		<div className={["expandable-text", "is-paragraphs", className].filter(Boolean).join(" ")}>
+			<div id={bodyId} className="expandable-text-body">
+				{shown}
+			</div>
+			{hasFold && (
+				<div id={moreId} className="expandable-text-more" hidden={!open} inert={!open}>
+					{folded}
+					{hasMore && more}
+				</div>
+			)}
+			{hasFold && (
+				<Toggle
+					open={open}
+					onToggle={onToggle}
+					controls={moreId}
+					moreLabel={moreLabel}
+					lessLabel={lessLabel}
+				/>
+			)}
+		</div>
+	);
+}
+
+/** The line clamp, as `ExpandableText` has always drawn it. */
+function LineClamp({
+	children,
+	lines,
+	more,
+	moreLabel,
+	lessLabel,
+	labelFor,
+	inline,
+	open,
+	onToggle,
+	bodyId,
+	moreId,
+	bodyRef,
+	className,
+}: FoldState & {
+	lines: number;
+	labelFor?: string;
+	inline: boolean;
+	bodyRef: RefObject<HTMLElement | null>;
+}) {
 	// Whether the text runs past its lines; unknown until measured.
 	const [overflows, setOverflows] = useState<boolean | null>(null);
 
@@ -111,18 +273,14 @@ export function ExpandableText({
 		.join(" ");
 
 	const control = showControl && (
-		<button
-			type="button"
-			className="expandable-text-toggle"
-			aria-expanded={open}
-			aria-controls={hasMore ? `${bodyId} ${moreId}` : bodyId}
-			// Unseen until measured: out of the accessibility tree and the tab order.
-			aria-hidden={unmeasuredInline || undefined}
-			tabIndex={unmeasuredInline ? -1 : undefined}
-			onClick={() => setOpen((was) => !was)}
-		>
-			<span className="expandable-text-toggle-label">{open ? lessLabel : moreLabel}</span>
-		</button>
+		<Toggle
+			open={open}
+			onToggle={onToggle}
+			controls={hasMore ? `${bodyId} ${moreId}` : bodyId}
+			moreLabel={moreLabel}
+			lessLabel={lessLabel}
+			unseen={unmeasuredInline}
+		/>
 	);
 
 	return (

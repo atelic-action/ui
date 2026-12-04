@@ -886,6 +886,29 @@
 		color: var(--primary-ink, var(--primary));
 		text-decoration: underline;
 	}
+	/* On a dark or primary ground the control reads in the ground's own
+	   words, as its text does; the brand color would vanish there (10.7.0).
+	   A closed inline control is left as it was: its fade paints
+	   --expandable-ground, a light surface unless the site sets it. */
+	.atelic-ui
+		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark)
+		.expandable-text:not(.is-inline)
+		.expandable-text-toggle-label,
+	.atelic-ui
+		:is([data-ground="dark"], [data-ground="primary"], .on-primary, .on-dark)
+		.expandable-text.is-inline
+		.expandable-text-body:not(.is-clamped)
+		+ .expandable-text-toggle
+		.expandable-text-toggle-label {
+		color: currentColor;
+	}
+	/* The paragraph fold: paragraphs carry no margin of their own, so the
+	   fold gives each a gap, folded ones included, and opening it reads as
+	   one text. */
+	.atelic-ui .expandable-text.is-paragraphs .expandable-text-body > * + *,
+	.atelic-ui .expandable-text.is-paragraphs .expandable-text-more:not([hidden]) > * {
+		margin-top: var(--expandable-gap);
+	}
 	/* inline (8.5.0). Closed, the control is out of the flow from the first
 	   paint, over the end of the last line, so measuring the text never moves
 	   the page (8.6.0): unseen until the text is measured as cut (.is-cut),

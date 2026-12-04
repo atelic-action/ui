@@ -1407,6 +1407,11 @@
 	.atelic-ui .page-hero .lead {
 		margin-top: 22px;
 	}
+	/* A paragraph fold under the lead keeps the lead's gap between its
+	   paragraphs, so opening it reads as more of the same lead (10.7.0). */
+	.atelic-ui .page-hero {
+		--expandable-gap: 22px;
+	}
 	/* The kicker, at the eyebrow primitive's own look (its private
 	   properties, primitives.css) unless a theme sets the page hero's kicker
 	   tokens, as the hero's are set (8.5.0). */

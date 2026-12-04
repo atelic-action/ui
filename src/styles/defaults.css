@@ -168,6 +168,8 @@
 		--callout-transform: none;
 		--callout-sub-transform: none;
 		--callout-sub-tracking: normal;
+		/* The gap between an ExpandableText's paragraphs when it folds by paragraph. */
+		--expandable-gap: 0.75em;
 		/* The least a LinkColumns column narrows to. */
 		--link-columns-min: 170px;
 		/* The footer lockup's mark, and the line its links take on hover. */

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect } from "storybook/test";
+import { ExpandableText, Lead } from "../../src/primitives";
 import { PageHero } from "../../src/sections";
 import { unbroken } from "../fixtures/sections";
 import { resolvedColor } from "../support/color";
@@ -208,5 +209,28 @@ export const Tokens: Story = {
 		await expect(getComputedStyle(title).fontSize).toBe("40px");
 		await expect(band.paddingTop).toBe("36px");
 		await expect(band.paddingBottom).toBe("36px");
+	},
+};
+
+/**
+ * A paragraph fold under the lead (`ExpandableText` with `paragraphs`, as a
+ * disclaimer before a tool): opened, its paragraphs keep the lead's own gap
+ * (10.7.0).
+ */
+export const WithParagraphFold: Story = {
+	args: {
+		surface: "primary",
+		children: (
+			<ExpandableText paragraphs={1} defaultExpanded>
+				<Lead>Every price here is a starting point, not a quote.</Lead>
+				<Lead>A tiered cake is priced by its tiers and the work on each.</Lead>
+			</ExpandableText>
+		),
+	},
+	play: async ({ canvas }) => {
+		const lead = canvas.getByText(/Two days for a round cake/);
+		const folded = canvas.getByText(/priced by its tiers/);
+		await expect(folded).toBeVisible();
+		await expect(getComputedStyle(folded).marginTop).toBe(getComputedStyle(lead).marginTop);
 	},
 };
