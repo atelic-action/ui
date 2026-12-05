@@ -248,6 +248,11 @@
 		max-width: 52ch;
 		margin-inline: auto;
 	}
+	/* The small print under the actions; .muted sets its color. */
+	.atelic-ui .final-cta .cta-footnote {
+		margin-top: 16px;
+		font-size: 0.85rem;
+	}
 
 	/* ---- ComparisonTable (comparison-table.css) ---- */
 	/* ComparisonTable: a graded before and after.
