@@ -2,6 +2,12 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.12.0
+
+Nothing to do for a site; left out, the new props leave the wall as it was (ATE-792).
+
+1. `ReviewWall` takes `rows`, to show a few rows at a time behind Load more. The first view is `rows` full rows at whatever width the wall is drawn (three across on a desktop, two on a tablet), and each press of the Load more button shows as many again until every review is out, when the button goes. A phone's first view is `phoneRows` cards, five by default, and each press shows as many more. `moreLabel` sets the button's words and `shownLabel` what a screen reader hears after a press. A press moves focus to the first card it showed, and a new filter or sort starts the result at its first view. Every card still ships in the prerendered HTML, and with JavaScript off the whole wall shows with no button. To page a reviews page: `<ReviewWall band items={reviews} rows={3} />`.
+
 ## 10.11.0
 
 Nothing to do for a site; left out, each new prop leaves its section as it was (ATE-792).

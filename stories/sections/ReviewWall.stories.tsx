@@ -1,15 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { ReviewCarousel, ReviewWall } from "../../src/sections";
-import { longestReview, reviews, unbroken } from "../fixtures/sections";
+import { longestReview, manyReviews, reviews, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
 /**
- * Shows every review on a page of its own, filterable and sortable; use
- * `ReviewCarousel` for a highlight on another page. The reviews page: a
+ * Shows every review on a page of its own, filterable, sortable, and a few
+ * rows at a time behind Load more when asked; use `ReviewCarousel` for a
+ * highlight on another page. The reviews page: a
  * heading, a tag filter and a date sort when the data can drive them, and a
- * grid of cards, a long quote clamped behind Read more.
+ * grid of cards, a long quote clamped behind Read more. Given `rows`, it
+ * shows that many full rows and a Load more button that shows as many again.
  */
 const meta = {
 	title: "Sections/ReviewWall",
@@ -49,7 +51,9 @@ const names = (canvas: Canvas) =>
 		.getAllByRole("figure")
 		.map(
 			(card: HTMLElement) =>
-				reviews.concat(longestReview).find((review) => within(card).queryByText(review.by))?.by,
+				manyReviews
+					.concat(longestReview)
+					.find((review) => within(card).queryByText(review.by, { exact: true }))?.by,
 		);
 
 /** Newest first, each card's date linking out to the review at its source. The data arrives oldest first, so the sort has work to do. */
@@ -288,6 +292,235 @@ export const AfterTheCarousel: Story = {
 		);
 		await expect(getComputedStyle(wall).backgroundColor).not.toBe(
 			getComputedStyle(carousel).backgroundColor,
+		);
+	},
+};
+
+/** The cards a reader sees: a card waiting behind Load more is out of the page. */
+const cards = (canvas: Canvas): HTMLElement[] => canvas.getAllByRole("figure");
+
+/** The top of each card a reader sees, rounded, so a row is the cards sharing one. */
+const rowsOf = (canvas: Canvas) => {
+	const tops = cards(canvas).map((card) => Math.round(card.getBoundingClientRect().top));
+	return [...new Set(tops)].map((top) => tops.filter((each) => each === top).length);
+};
+
+const loadMore = (canvas: Canvas) => canvas.queryByRole("button", { name: "Load more reviews" });
+
+/**
+ * Twenty six reviews shown three rows at a time: three full rows of three
+ * on a desktop, then a Load more button under them that shows three rows
+ * more on each press and goes once every review is out.
+ */
+export const LoadMore: Story = {
+	args: { items: manyReviews, rows: 3 },
+	play: async ({ canvas, userEvent, step }) => {
+		await step("the first view is three full rows of three", async () => {
+			await expect(rowsOf(canvas)).toEqual([3, 3, 3]);
+		});
+		await step("a waiting card is out of the tab order: its link refuses focus", async () => {
+			const waiting = canvas.getByRole("link", {
+				name: "Read the 2026-08-22 review from Cal D. at its source",
+				hidden: true,
+			});
+			waiting.focus();
+			await expect(waiting).not.toHaveFocus();
+			await expect(waiting).not.toBeVisible();
+		});
+		await step("a press shows three rows more and moves focus to the first of them", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(rowsOf(canvas)).toEqual([3, 3, 3, 3, 3, 3]);
+			await waitFor(() => expect(cards(canvas)[9]).toHaveFocus());
+			await expect(cards(canvas)[9]).toHaveTextContent("Cal D.");
+			await expect(canvas.getByText("Showing 18 of 26 reviews")).toBeInTheDocument();
+		});
+		await step("the card's link is a stop now", async () => {
+			const link = canvas.getByRole("link", {
+				name: "Read the 2026-08-22 review from Cal D. at its source",
+			});
+			link.focus();
+			await expect(link).toHaveFocus();
+		});
+		await step("the last press shows the rest, and the button goes", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(26);
+			await expect(rowsOf(canvas)).toEqual([3, 3, 3, 3, 3, 3, 3, 3, 2]);
+			await expect(loadMore(canvas)).toBeNull();
+			await waitFor(() => expect(cards(canvas)[18]).toHaveFocus());
+			await expect(canvas.getByText("Showing 26 of 26 reviews")).toBeInTheDocument();
+		});
+	},
+};
+
+/** On a tablet the same rows are two across: six cards, then six more by the keyboard. */
+export const LoadMoreTablet: Story = {
+	globals: pin("tablet"),
+	args: { items: manyReviews, rows: 3 },
+	play: async ({ canvas, userEvent, step }) => {
+		await step("the first view is three full rows of two", async () => {
+			await expect(rowsOf(canvas)).toEqual([2, 2, 2]);
+		});
+		await step("Enter on the button shows three rows more", async () => {
+			loadMore(canvas)?.focus();
+			await userEvent.keyboard("{Enter}");
+			await expect(rowsOf(canvas)).toEqual([2, 2, 2, 2, 2, 2]);
+			await waitFor(() => expect(cards(canvas)[6]).toHaveFocus());
+		});
+		await step("two more presses still leave two waiting, and the fourth shows them", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(24);
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(26);
+			await expect(loadMore(canvas)).toBeNull();
+		});
+	},
+};
+
+/**
+ * On a phone, one card to a row, the first view is five cards whatever
+ * `rows` is, a screenful or two, and each press shows five more.
+ */
+export const LoadMorePhone: Story = {
+	globals: pin("phone"),
+	args: { items: manyReviews, rows: 3 },
+	play: async ({ canvas, userEvent, step }) => {
+		await step("five cards, one to a row, and the button under them", async () => {
+			await expect(rowsOf(canvas)).toEqual([1, 1, 1, 1, 1]);
+			const button = (loadMore(canvas) as HTMLElement).getBoundingClientRect();
+			await expect(button.top).toBeGreaterThan(
+				cards(canvas)[4]?.getBoundingClientRect().bottom ?? 0,
+			);
+		});
+		await step("a press shows five more", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(10);
+			await waitFor(() => expect(cards(canvas)[5]).toHaveFocus());
+			await expectNoSidewaysScroll();
+		});
+	},
+};
+
+/** Seven reviews on a phone: five show, and the button waits under them for the other two. */
+export const LoadMoreSevenOnPhone: Story = {
+	globals: pin("phone"),
+	args: { items: manyReviews.slice(0, 7), rows: 3 },
+	play: async ({ canvas, userEvent }) => {
+		await expect(cards(canvas)).toHaveLength(5);
+		await userEvent.click(loadMore(canvas) as HTMLElement);
+		await expect(cards(canvas)).toHaveLength(7);
+		await expect(loadMore(canvas)).toBeNull();
+	},
+};
+
+/** The same seven on a desktop fit in three rows of three: every one shows and the button is hidden. */
+export const LoadMoreSevenOnDesktop: Story = {
+	args: { items: manyReviews.slice(0, 7), rows: 3 },
+	play: async ({ canvas }) => {
+		await expect(cards(canvas)).toHaveLength(7);
+		await expect(loadMore(canvas)).toBeNull();
+	},
+};
+
+/** The button sits centered under the grid, on the quiet ghost look. */
+export const LoadMoreCentered: Story = {
+	args: { items: manyReviews, rows: 2 },
+	play: async ({ canvas }) => {
+		const button = (loadMore(canvas) as HTMLElement).getBoundingClientRect();
+		const grid = (
+			(cards(canvas)[0] as HTMLElement).parentElement as HTMLElement
+		).getBoundingClientRect();
+		await expect(
+			Math.abs(button.left + button.width / 2 - (grid.left + grid.width / 2)),
+		).toBeLessThanOrEqual(1);
+		await expect(button.top).toBeGreaterThan(grid.bottom);
+	},
+};
+
+/**
+ * A new filter or sort starts its result at the first view again, and a
+ * result that fits in the first view gets no button.
+ */
+export const LoadMoreFilter: Story = {
+	args: { items: manyReviews, rows: 3 },
+	play: async ({ canvas, userEvent, step }) => {
+		const filter = canvas.getByRole("combobox", { name: "Filter reviews by tag" });
+		const sort = canvas.getByRole("combobox", { name: "Sort reviews by date" });
+		await step("Bread's ten reviews show nine, with the button", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await userEvent.selectOptions(filter, "Bread");
+			await expect(cards(canvas)).toHaveLength(9);
+			await expect(loadMore(canvas)).toBeVisible();
+		});
+		await step("a press shows the tenth, and the button goes", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(10);
+			await expect(loadMore(canvas)).toBeNull();
+		});
+		await step("Cakes' three fit in the first view: no button", async () => {
+			await userEvent.selectOptions(filter, "Cakes");
+			await expect(names(canvas)).toEqual(["Yara P.", "Marcus T.", "Juno T."]);
+			await expect(loadMore(canvas)).toBeNull();
+		});
+		await step("back to everything, the first view again", async () => {
+			await userEvent.selectOptions(filter, "");
+			await expect(cards(canvas)).toHaveLength(9);
+		});
+		await step("a new sort starts at the first view too", async () => {
+			await userEvent.click(loadMore(canvas) as HTMLElement);
+			await expect(cards(canvas)).toHaveLength(18);
+			await userEvent.selectOptions(sort, "oldest");
+			await expect(cards(canvas)).toHaveLength(9);
+			await expect(names(canvas)[0]).toBe("Vera K.");
+		});
+	},
+};
+
+/** The four reviews fit in three rows: every one shows and no button is drawn. */
+export const LoadMoreFits: Story = {
+	args: { rows: 3 },
+	play: async ({ canvas }) => {
+		await expect(cards(canvas)).toHaveLength(4);
+		await expect(loadMore(canvas)).toBeNull();
+	},
+};
+
+/**
+ * The reviews page as a site sets it: the carousel on the alternate band,
+ * then the wall on its own band, three rows at a time.
+ */
+export const LoadMoreAfterTheCarousel: Story = {
+	args: {
+		band: true,
+		eyebrow: undefined,
+		title: "Every review",
+		lead: undefined,
+		items: manyReviews,
+		rows: 3,
+	},
+	render: (args) => (
+		<>
+			<ReviewCarousel
+				eyebrow="What the line says"
+				score="4.9"
+				rating={5}
+				caption="from 200+ Google reviews"
+				items={reviews}
+				autoAdvance={false}
+				surface="alt"
+			/>
+			<ReviewWall {...args} />
+		</>
+	),
+	play: async ({ canvas }) => {
+		const wall = canvas
+			.getByRole("heading", { name: "Every review" })
+			.closest("section") as HTMLElement;
+		const button = loadMore(canvas) as HTMLElement;
+		await expect(within(wall).getAllByRole("figure")).toHaveLength(9);
+		await expect(wall).toContainElement(button);
+		await expect(button.getBoundingClientRect().bottom).toBeLessThan(
+			wall.getBoundingClientRect().bottom,
 		);
 	},
 };

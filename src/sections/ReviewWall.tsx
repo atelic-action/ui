@@ -1,7 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { newTabProps } from "../lib/newTabProps";
 import { SectionHeading } from "../primitives";
+import { Button } from "../primitives/Button";
 import { StarRow } from "../primitives/StarRow";
 import type { Surface } from "./siteConfig";
 
@@ -66,6 +67,33 @@ export interface ReviewWallProps {
 	 * then has no band to color. Defaults to `"default"`.
 	 */
 	surface?: Surface;
+	/**
+	 * Shows the wall this many rows at a time, behind a Load more button
+	 * under the grid (10.12.0). The first view is `rows` full rows at
+	 * whatever width the wall is drawn: three cards across on a desktop, two
+	 * on a tablet, so `rows={3}` shows nine and six. Each press shows as many
+	 * rows again, and once every review is out the button goes. A phone,
+	 * one card to a row, shows `phoneRows` cards at a time instead, five by
+	 * default. Every card still
+	 * ships in the prerendered HTML. Defaults to none, and 0 is the same:
+	 * every review shows at once and there is no button.
+	 */
+	rows?: number;
+	/**
+	 * The cards a phone shows at a time with `rows` set, where the wall is
+	 * one card across, whatever `rows` is. Defaults to 5, since a phone's row
+	 * is one card and five is a screenful or two. It has no effect without
+	 * `rows`.
+	 */
+	phoneRows?: number;
+	/** The Load more button's words. Defaults to "Load more reviews". */
+	moreLabel?: string;
+	/**
+	 * What a screen reader hears after a press, given how many reviews now
+	 * show and how many the wall holds under its filter. Defaults to
+	 * "Showing 18 of 42 reviews".
+	 */
+	shownLabel?: (shown: number, total: number) => string;
 	/** The outermost element's id: the band's with `band`, the wall's otherwise. Defaults to none. */
 	id?: string;
 	/** Added to the outermost element: the band with `band`, the wall otherwise. Defaults to none. */
@@ -81,11 +109,38 @@ function initials(by: string): string {
 		.toUpperCase();
 }
 
-function ReviewCard({ item, clampAt }: { item: ReviewItem; clampAt: number }) {
+/**
+ * The columns the wall's grid draws at each width (sections.css): one card
+ * across under 680, two to 1019, three from 1020. The rows of a paged wall
+ * are counted against each, so the last row shown is full at every width.
+ */
+const COLUMNS = [1, 2, 3] as const;
+type Columns = (typeof COLUMNS)[number];
+
+/** How many cards the wall shows now: the ones its sheet has not taken out of the page. */
+function cardsShown(grid: HTMLElement): number {
+	return Array.from(grid.children).filter((card) => getComputedStyle(card).display !== "none")
+		.length;
+}
+
+function ReviewCard({
+	item,
+	clampAt,
+	held,
+}: {
+	item: ReviewItem;
+	clampAt: number;
+	/** The column counts at which the card waits behind Load more; null when the wall is not paged. */
+	held: Columns[] | null;
+}) {
 	const clampable = item.quote.length > clampAt;
 	const [expanded, setExpanded] = useState(false);
 	return (
-		<figure className="rw-card">
+		<figure
+			className={["rw-card", ...(held ?? []).map((columns) => `rw-held-${columns}`)].join(" ")}
+			// A paged wall moves focus to the first card a press shows.
+			tabIndex={held ? -1 : undefined}
+		>
 			{(item.rating != null || item.date) && (
 				<div className="rw-top">
 					{item.rating != null && <StarRow rating={item.rating} />}
@@ -160,6 +215,20 @@ function ReviewCard({ item, clampAt }: { item: ReviewItem; clampAt: number }) {
  * its own section. Given `band`, it draws its own section band on its `surface`
  * background, like the other sections, for a page assembled from sections
  * alone.
+ *
+ * Given `rows`, the wall shows that many full rows and a Load more button
+ * under them, each press showing as many rows again (10.12.0). Which cards
+ * wait is drawn by the sheet, never by measuring: every card is in the
+ * HTML, and each one past the first view at a column count carries a class
+ * the sheet hides at the widths drawing that many columns, out of the page,
+ * the accessibility tree, and the tab order alike. So the prerendered page
+ * already shows the right first view at every width, and nothing moves when
+ * the page wakes. The hiding and the button both sit behind the
+ * `scripting` media feature, so a reader with JavaScript off, or a browser
+ * too old to know the feature, gets the whole wall and no button. A press
+ * moves focus to the first card it showed and says in a polite live region
+ * how many now show; changing the filter or the sort starts the new result
+ * at its first view again, and a result that fits in it gets no button.
  */
 export function ReviewWall({
 	items,
@@ -172,6 +241,10 @@ export function ReviewWall({
 	clampAt = 220,
 	band = false,
 	surface = "default",
+	rows,
+	phoneRows,
+	moreLabel = "Load more reviews",
+	shownLabel = (shown, total) => `Showing ${shown} of ${total} reviews`,
 	id,
 	className,
 }: ReviewWallProps) {
@@ -187,6 +260,12 @@ export function ReviewWall({
 
 	const [tag, setTag] = useState("");
 	const [order, setOrder] = useState<"newest" | "oldest">("newest");
+	// How many first views a paged wall shows: one, and one more per press.
+	const [views, setViews] = useState(1);
+	const [announcement, setAnnouncement] = useState("");
+	const gridRef = useRef<HTMLDivElement>(null);
+	// The cards shown before a press, until the effect after it moves focus.
+	const shownBefore = useRef<number | null>(null);
 
 	const shown = useMemo(() => {
 		const kept = tag ? items.filter((item) => item.tags?.includes(tag)) : [...items];
@@ -198,6 +277,39 @@ export function ReviewWall({
 			return order === "newest" ? right.localeCompare(left) : left.localeCompare(right);
 		});
 	}, [items, tag, order, showSort]);
+
+	// The cards one view shows at each column count, or null for a wall that
+	// shows everything. A row is `rows` cards wide only at its own columns.
+	const paged = rows != null && rows > 0;
+	const perView: Record<Columns, number> | null = paged
+		? { 1: phoneRows != null && phoneRows > 0 ? phoneRows : 5, 2: rows * 2, 3: rows * 3 }
+		: null;
+	const limit = (columns: Columns) =>
+		perView ? perView[columns] * views : Number.POSITIVE_INFINITY;
+	// The column counts at which everything already shows, so the button hides there.
+	const done = COLUMNS.filter((columns) => shown.length <= limit(columns));
+
+	/** Starts the wall over at its first view, as a new filter or sort does. */
+	function restart() {
+		setViews(1);
+		setAnnouncement("");
+	}
+
+	function loadMore() {
+		shownBefore.current = gridRef.current ? cardsShown(gridRef.current) : null;
+		setViews((was) => was + 1);
+	}
+
+	// After a press: focus the first card it showed, and say how many show now.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs after each press, which changes `views`.
+	useEffect(() => {
+		const before = shownBefore.current;
+		const grid = gridRef.current;
+		if (before == null || !grid) return;
+		shownBefore.current = null;
+		setAnnouncement(shownLabel(cardsShown(grid), grid.children.length));
+		(grid.children[before] as HTMLElement | undefined)?.focus();
+	}, [views]);
 
 	const wall = (
 		<div
@@ -211,7 +323,13 @@ export function ReviewWall({
 					{showFilter && (
 						<label className="rw-select">
 							<span className="rw-select-label visually-hidden">Filter reviews by tag</span>
-							<select value={tag} onChange={(event) => setTag(event.target.value)}>
+							<select
+								value={tag}
+								onChange={(event) => {
+									setTag(event.target.value);
+									restart();
+								}}
+							>
 								<option value="">{allTagsLabel}</option>
 								{tags.map((option) => (
 									<option key={option} value={option}>
@@ -226,7 +344,10 @@ export function ReviewWall({
 							<span className="rw-select-label visually-hidden">Sort reviews by date</span>
 							<select
 								value={order}
-								onChange={(event) => setOrder(event.target.value as "newest" | "oldest")}
+								onChange={(event) => {
+									setOrder(event.target.value as "newest" | "oldest");
+									restart();
+								}}
 							>
 								<option value="newest">Newest</option>
 								<option value="oldest">Oldest</option>
@@ -236,11 +357,29 @@ export function ReviewWall({
 				</div>
 			)}
 
-			<div className="review-wall">
-				{shown.map((item) => (
-					<ReviewCard key={item.by + item.quote.slice(0, 24)} item={item} clampAt={clampAt} />
+			<div className="review-wall" ref={gridRef}>
+				{shown.map((item, index) => (
+					<ReviewCard
+						key={item.by + item.quote.slice(0, 24)}
+						item={item}
+						clampAt={clampAt}
+						held={paged ? COLUMNS.filter((columns) => index >= limit(columns)) : null}
+					/>
 				))}
 			</div>
+
+			{paged && done.length < COLUMNS.length && (
+				<div className={["rw-load", ...done.map((columns) => `rw-done-${columns}`)].join(" ")}>
+					<Button variant="ghost" onClick={loadMore}>
+						{moreLabel}
+					</Button>
+				</div>
+			)}
+			{paged && (
+				<div className="visually-hidden" aria-live="polite">
+					{announcement}
+				</div>
+			)}
 		</div>
 	);
 

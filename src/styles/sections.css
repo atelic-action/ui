@@ -3582,6 +3582,47 @@
 		color: var(--neutral-500);
 	}
 
+	/* ---- Load more (the wall's rows) ----
+	   A paged wall marks each card by the column counts at which it waits
+	   (rw-held-1 to rw-held-3) and the button's row by those at which nothing
+	   waits (rw-done-1 to rw-done-3); the steps below are the grid's own
+	   (680 and 1020, above). Display none takes a waiting card out of the
+	   accessibility tree and the tab order too. Everything sits behind
+	   scripting: with JavaScript off, or in a browser that does not know the
+	   feature, no card waits and no button shows. */
+	.atelic-ui .rw-card:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 2px;
+	}
+	.atelic-ui .rw-load {
+		display: none;
+		justify-content: center;
+		margin-top: var(--block-gap);
+	}
+	@media (scripting: enabled) {
+		.atelic-ui .rw-load {
+			display: flex;
+		}
+	}
+	@media (scripting: enabled) and (max-width: 679px) {
+		.atelic-ui .rw-card.rw-held-1,
+		.atelic-ui .rw-load.rw-done-1 {
+			display: none;
+		}
+	}
+	@media (scripting: enabled) and (min-width: 680px) and (max-width: 1019px) {
+		.atelic-ui .rw-card.rw-held-2,
+		.atelic-ui .rw-load.rw-done-2 {
+			display: none;
+		}
+	}
+	@media (scripting: enabled) and (min-width: 1020px) {
+		.atelic-ui .rw-card.rw-held-3,
+		.atelic-ui .rw-load.rw-done-3 {
+			display: none;
+		}
+	}
+
 	/* ---- ReviewCarousel (review-carousel.css) ---- */
 	/* =================================================================
 	   REVIEW CAROUSEL — aggregate rating beside one review card at a time
