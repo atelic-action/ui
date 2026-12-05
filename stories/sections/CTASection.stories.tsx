@@ -8,7 +8,9 @@ import { pin } from "../support/viewports";
 /**
  * Closes a page with the site's primary action, the last section on every
  * page. The closing call to action every page ends on: the site's primary
- * action, and a page's own secondary beside it.
+ * action, a page's own secondary beside it, and an optional line of small
+ * print under them. With its own primary and a footnote it is also the block
+ * a page sets before the site's closer, such as an offer or a referral.
  */
 const meta = {
 	title: "Sections/CTASection",

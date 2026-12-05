@@ -157,6 +157,6 @@ describe("CTASection", () => {
 		const { container } = render(<CTASection site={site} title="Close" />);
 		const wrap = container.querySelector(".wrap");
 		expect(wrap?.lastElementChild).toHaveClass("cta-row");
-		expect(container.querySelectorAll("p")).toHaveLength(0);
+		expect(container.querySelector(".cta-footnote")).toBeNull();
 	});
 });

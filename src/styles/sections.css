@@ -248,10 +248,13 @@
 		max-width: 52ch;
 		margin-inline: auto;
 	}
-	/* The small print under the actions; .muted sets its color. */
+	/* The small print under the actions. Its color is set here as well as by
+	   .muted, so it stays quiet in an app that loads this sheet without the
+	   site base. */
 	.atelic-ui .final-cta .cta-footnote {
 		margin-top: 16px;
 		font-size: 0.85rem;
+		color: var(--neutral-600);
 	}
 
 	/* ---- ComparisonTable (comparison-table.css) ---- */
