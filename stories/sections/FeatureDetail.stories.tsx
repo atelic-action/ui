@@ -231,9 +231,9 @@ export const HeadingAbove: Story = {
 	},
 };
 
-/** With `align="center"`, the points sit at the photo's middle, as much room over them as under. */
+/** With `centered`, the points sit at the photo's middle, as much room over them as under. */
 export const HeadingAboveCentered: Story = {
-	args: { ...aboveArgs, align: "center" },
+	args: { ...aboveArgs, centered: true },
 	play: async ({ canvas }) => {
 		const photo = photoBox(canvas);
 		const top = canvas.getByRole("list").getBoundingClientRect().top - photo.top;

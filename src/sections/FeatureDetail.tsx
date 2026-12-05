@@ -45,11 +45,12 @@ export interface FeatureDetailProps {
 	 */
 	heading?: "beside" | "above";
 	/**
-	 * With the heading above, where the points sit against the photo beside
-	 * them. Defaults to `top` (10.10.0): the first point level with the
-	 * photo's top edge. `center` sets them at the photo's middle.
+	 * With the heading above, sets the points at the middle of the photo
+	 * beside them. Defaults to false (10.10.0): the first point starts level
+	 * with the photo's top edge. It does nothing with the heading beside,
+	 * whose copy is always centered against the photo.
 	 */
-	align?: "top" | "center";
+	centered?: boolean;
 }
 
 /**
@@ -70,7 +71,7 @@ export function FeatureDetail({
 	flip = false,
 	link,
 	heading = "beside",
-	align = "top",
+	centered = false,
 }: FeatureDetailProps) {
 	const withBase = useWithBase();
 	const head = (
@@ -128,7 +129,7 @@ export function FeatureDetail({
 					"feature-detail",
 					"heading-above",
 					flip && "flip",
-					align === "center" && "feature-detail-centered",
+					centered && "feature-detail-centered",
 				]
 					.filter(Boolean)
 					.join(" ")}

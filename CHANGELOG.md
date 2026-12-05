@@ -4,7 +4,7 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 ## 10.10.0
 
-What every site sees: a `FeatureDetail` with its heading above now starts its points level with the top of the photo beside them, where it used to center them against the photo (ATE-882). A band that should keep the old look passes `align="center"`. The layout with the heading beside the photo is unchanged.
+What every site sees: a `FeatureDetail` with its heading above now starts its points level with the top of the photo beside them, where it used to center them against the photo (ATE-882). A band that should keep the old look passes `centered`. The layout with the heading beside the photo is unchanged.
 
 ## 10.9.3
 

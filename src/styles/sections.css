@@ -1754,7 +1754,7 @@
 	   whole measure, the title filling each line before it breaks, then the
 	   points and the photo side by side where each has 440px, stacked below
 	   that, as tall as each other, the points starting level with the photo's
-	   top (10.10.0), or at its middle with `align="center"`. */
+	   top (10.10.0), or at its middle with `centered`. */
 	.atelic-ui .feature-detail.heading-above {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
