@@ -21,6 +21,15 @@ const LOC = /<loc>([^<]*)<\/loc>/;
 const FILE = /\/[^/]*\.[a-z0-9]+$/i;
 const TRAILING_SLASH = /^(\w+:\/\/[^/]+\/.*?[^/])\/+$/;
 
+/** The path of a loc, empty when it is not an absolute URL, so an odd loc passes through. */
+function pathOf(loc: string): string {
+	try {
+		return new URL(loc).pathname;
+	} catch {
+		return "";
+	}
+}
+
 export function dedupeSitemap(xml: string): { xml: string; removed: number; files: number } {
 	const seen = new Set<string>();
 	let removed = 0;
@@ -28,8 +37,9 @@ export function dedupeSitemap(xml: string): { xml: string; removed: number; file
 	const cleaned = xml.replace(URL_BLOCK, (block) => {
 		const match = block.match(LOC);
 		if (!match) return block;
-		const loc = match[1].split("#")[0].replace(TRAILING_SLASH, "$1");
-		if (FILE.test(new URL(loc).pathname)) {
+		const raw = match[1].split("#")[0];
+		const loc = raw.replace(TRAILING_SLASH, "$1");
+		if (FILE.test(pathOf(raw))) {
 			files++;
 			return "";
 		}

@@ -72,4 +72,11 @@ describe("dedupeSitemap", () => {
 		expect(files).toBe(2);
 		expect(removed).toBe(0);
 	});
+
+	it("keeps a slashed page whose folder name has a dot, and passes a loc that is not a URL", () => {
+		const input = sitemap("https://x.com/docs/v1.2/", "not a url");
+		const { xml, files } = dedupeSitemap(input);
+		expect(locs(xml)).toEqual(["https://x.com/docs/v1.2", "not a url"]);
+		expect(files).toBe(0);
+	});
 });
