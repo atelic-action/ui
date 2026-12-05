@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { ReviewWall } from "../../src/sections";
+import { ReviewCarousel, ReviewWall } from "../../src/sections";
 import { longestReview, reviews, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -22,13 +22,18 @@ const meta = {
 		allTagsLabel: "Everything we bake",
 	},
 	decorators: [
-		(Story) => (
-			<section className="section">
-				<div className="wrap">
-					<Story />
-				</div>
-			</section>
-		),
+		// The page's own band, as a site sets the wall; a wall given a
+		// surface draws its own band, so it gets none.
+		(Story, { args }) =>
+			args.surface ? (
+				<Story />
+			) : (
+				<section className="section">
+					<div className="wrap">
+						<Story />
+					</div>
+				</section>
+			),
 	],
 	globals: pin("desktop"),
 } satisfies Meta<typeof ReviewWall>;
@@ -216,5 +221,73 @@ export const UnbrokenName: Story = {
 	args: { items: [{ quote: "Best bread in the county.", by: unbroken }] },
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** The band behind a heading: the section it sits in, which has no role to find it by. */
+const bandOf = (canvas: Canvas) =>
+	canvas.getByRole("heading", { name: "What the line says" }).closest("section") as HTMLElement;
+
+/**
+ * Given a surface, the wall draws its own band on it, one band wide as the
+ * page, its cards inside the page's column.
+ */
+export const OwnBand: Story = {
+	args: { surface: "default" },
+	play: async ({ canvas, canvasElement, step }) => {
+		const band = bandOf(canvas);
+		await step("one band, the wall's own", async () => {
+			await expect(canvasElement.querySelectorAll("section")).toHaveLength(1);
+			await expect(band).toContainElement(canvas.getAllByRole("figure")[0] ?? null);
+		});
+		await step("its cards sit inside the band's padding", async () => {
+			const edge = band.getBoundingClientRect();
+			const [first] = canvas.getAllByRole("figure").map((card) => card.getBoundingClientRect());
+			await expect(first?.left).toBeGreaterThan(edge.left);
+			await expect(first?.top).toBeGreaterThan(edge.top);
+		});
+	},
+};
+
+/** The wall's own band on the alternate surface. */
+export const AltBand: Story = {
+	args: { surface: "alt" },
+	play: async ({ canvas }) => {
+		// The page band is see through; the alternate one paints its own ground.
+		await expect(getComputedStyle(bandOf(canvas)).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+	},
+};
+
+/**
+ * The reviews page's order: the carousel on the alternate band, then the
+ * wall on its own band on the page surface, the two meeting edge to edge.
+ */
+export const AfterTheCarousel: Story = {
+	args: { surface: "default", eyebrow: undefined, title: "Every review", lead: undefined },
+	render: (args) => (
+		<>
+			<ReviewCarousel
+				eyebrow="What the line says"
+				score="4.9"
+				rating={5}
+				caption="from 200+ Google reviews"
+				items={reviews}
+				autoAdvance={false}
+				surface="alt"
+			/>
+			<ReviewWall {...args} />
+		</>
+	),
+	play: async ({ canvas }) => {
+		const carousel = canvas.getByText("4.9").closest("section") as HTMLElement;
+		const wall = canvas
+			.getByRole("heading", { name: "Every review" })
+			.closest("section") as HTMLElement;
+		await expect(Math.round(wall.getBoundingClientRect().top)).toBe(
+			Math.round(carousel.getBoundingClientRect().bottom),
+		);
+		await expect(getComputedStyle(wall).backgroundColor).not.toBe(
+			getComputedStyle(carousel).backgroundColor,
+		);
 	},
 };

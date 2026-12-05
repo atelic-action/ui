@@ -3,6 +3,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { newTabProps } from "../lib/newTabProps";
 import { SectionHeading } from "../primitives";
 import { StarRow } from "../primitives/StarRow";
+import type { Surface } from "./siteConfig";
 
 export interface ReviewItem {
 	/** The review text, verbatim. Rendered inside typographic quote marks. */
@@ -52,7 +53,17 @@ export interface ReviewWallProps {
 	 * (the clamp is CSS-only), so crawlers read every word.
 	 */
 	clampAt?: number;
+	/**
+	 * Draws the wall's own section band on this background, the way the
+	 * other sections take `surface`: a `<section class="section">` with the
+	 * page's `.wrap` inside it, and `surface-alt` on the band for `"alt"`.
+	 * Left out, the wall draws no band and sits in whatever section the page
+	 * wraps it in, as it always has. Defaults to no band.
+	 */
+	surface?: Surface;
+	/** The outermost element's id: the band's when `surface` is set, the wall's otherwise. */
 	id?: string;
+	/** Added to the outermost element: the band when `surface` is set, the wall otherwise. */
 	className?: string;
 }
 
@@ -139,6 +150,11 @@ function ReviewCard({ item, clampAt }: { item: ReviewItem; clampAt: number }) {
  * controls appear only when the data can drive them (tags for the filter,
  * dates for the sort), and the unfiltered state is what prerenders, so
  * every quote ships in the static HTML.
+ *
+ * By default the wall draws no band of its own, so a page sets it inside
+ * its own section. Given `surface`, it draws its own section band on that
+ * background, like the other sections, for a page assembled from sections
+ * alone.
  */
 export function ReviewWall({
 	items,
@@ -149,6 +165,7 @@ export function ReviewWall({
 	sortable,
 	allTagsLabel = "All tags",
 	clampAt = 220,
+	surface,
 	id,
 	className,
 }: ReviewWallProps) {
@@ -176,8 +193,12 @@ export function ReviewWall({
 		});
 	}, [items, tag, order, showSort]);
 
-	return (
-		<div className={["review-wall-block", className].filter(Boolean).join(" ")} id={id}>
+	const banded = surface !== undefined;
+	const wall = (
+		<div
+			className={["review-wall-block", !banded && className].filter(Boolean).join(" ")}
+			id={banded ? undefined : id}
+		>
 			{(eyebrow || title) && <SectionHeading eyebrow={eyebrow} title={title ?? ""} lead={lead} />}
 
 			{(showFilter || showSort) && (
@@ -216,5 +237,17 @@ export function ReviewWall({
 				))}
 			</div>
 		</div>
+	);
+
+	if (!banded) return wall;
+	return (
+		<section
+			className={["section", surface === "alt" && "surface-alt", className]
+				.filter(Boolean)
+				.join(" ")}
+			id={id}
+		>
+			<div className="wrap">{wall}</div>
+		</section>
 	);
 }
