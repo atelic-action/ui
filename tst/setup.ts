@@ -14,7 +14,7 @@ if (typeof HTMLDialogElement !== "undefined") {
 
 /*
  * From Node 25 the runtime has a `localStorage` and a `sessionStorage` of its
- * own, and without `--localstorage-file` each reads as undefined. Vitest
+ * own, and without `--localstorage-file` it is missing or cannot be used. Vitest
  * leaves a global Node already defines alone, so jsdom's storage never
  * reaches a test and `localStorage.clear()` throws. Where Node's is unusable,
  * the page's own storage takes its place. Node 24 and earlier have neither
@@ -23,11 +23,14 @@ if (typeof HTMLDialogElement !== "undefined") {
 const page = (globalThis as { jsdom?: { window: Window } }).jsdom?.window;
 if (page) {
 	for (const name of ["localStorage", "sessionStorage"] as const) {
-		if (storageOf(globalThis, name)) continue;
-		const storage = page[name];
+		if (typeof storageOf(globalThis, name)?.getItem === "function") continue;
+		let storage: Storage = page[name];
 		Object.defineProperty(globalThis, name, {
 			configurable: true,
 			get: () => storage,
+			set: (value: Storage) => {
+				storage = value;
+			},
 		});
 	}
 }
