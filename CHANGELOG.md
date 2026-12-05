@@ -2,6 +2,13 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.11.0
+
+Nothing to do for a site; left out, each new prop leaves its section as it was (ATE-792).
+
+1. `ReviewWall` takes `band`: given it, the wall draws its own section band, with the page's column inside it, the way the other sections do, on its `surface` (the page surface by default), and its `id` and `className` move to the band. A site that sets the wall inside its own section passes nothing and gets no second band.
+2. `CTASection` takes `footnote`, a line of small print under the actions in the quiet gray, for the terms an offer is good for. Its `primary` already opened an outside address in a new tab with `rel="noopener"` when given `newTab`; two in a row, one on each surface, now have a story showing the pair.
+
 ## 10.10.0
 
 What every site sees: a `FeatureDetail` with its heading above now starts its points level with the top of the photo beside them, where it used to center them against the photo (ATE-882). A band that should keep the old look passes `centered`. The layout with the heading beside the photo is unchanged.

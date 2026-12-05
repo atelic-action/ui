@@ -124,3 +124,39 @@ describe("Section surfaces", () => {
 		expect(container.querySelector(".final-cta")).not.toHaveClass("surface-alt");
 	});
 });
+
+describe("CTASection", () => {
+	const site = { cta: { label: "Book", href: "/book" } };
+
+	it("opens an outside primary in a new tab with rel noopener, in place of the site's action", () => {
+		render(
+			<CTASection
+				site={site}
+				title="Refer a friend"
+				primary={{ label: "Share your story", href: "https://refer.example.com/", newTab: true }}
+			/>,
+		);
+		const link = screen.getByRole("link", { name: /Share your story/ });
+		expect(link).toHaveAttribute("href", "https://refer.example.com/");
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveAttribute("rel", "noopener");
+		expect(screen.queryByRole("link", { name: /Book/ })).toBeNull();
+	});
+
+	it("draws the footnote after the actions, inside the band", () => {
+		const { container } = render(
+			<CTASection site={site} title="Refer a friend" footnote="Valid for any finished job." />,
+		);
+		const note = screen.getByText("Valid for any finished job.");
+		const link = screen.getByRole("link", { name: /Book/ });
+		expect(link.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(container.querySelector("section")).toContainElement(note);
+	});
+
+	it("renders exactly as before with no footnote", () => {
+		const { container } = render(<CTASection site={site} title="Close" />);
+		const wrap = container.querySelector(".wrap");
+		expect(wrap?.lastElementChild).toHaveClass("cta-row");
+		expect(container.querySelector(".cta-footnote")).toBeNull();
+	});
+});

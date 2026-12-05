@@ -106,3 +106,40 @@ describe("ReviewWall filters", () => {
 		expect(screen.getByText("2026-05-15").tagName).toBe("SPAN");
 	});
 });
+
+describe("ReviewWall band", () => {
+	it("draws no band of its own without a surface, keeping id and class on the wall", () => {
+		const { container } = render(<ReviewWall items={items} id="reviews" className="extra" />);
+		expect(container.querySelector("section")).toBeNull();
+		const wall = container.firstElementChild;
+		expect(wall).toHaveClass("review-wall-block", "extra");
+		expect(wall).toHaveAttribute("id", "reviews");
+	});
+
+	it("draws no band for a surface alone, since surface only colors a band", () => {
+		const { container } = render(<ReviewWall items={items} surface="alt" />);
+		expect(container.querySelector("section")).toBeNull();
+		expect(container.firstElementChild).toHaveClass("review-wall-block");
+	});
+
+	it("draws one section band on the page surface when asked", () => {
+		const { container } = render(<ReviewWall items={items} band />);
+		const bands = container.querySelectorAll("section");
+		expect(bands).toHaveLength(1);
+		expect(bands[0]).toHaveClass("section");
+		expect(bands[0]).not.toHaveClass("surface-alt");
+		expect(bands[0]?.querySelector(".wrap > .review-wall-block")).not.toBeNull();
+	});
+
+	it("puts the alternate surface, the id, and the class on the band", () => {
+		const { container } = render(
+			<ReviewWall items={items} band surface="alt" id="reviews" className="extra" />,
+		);
+		const band = container.querySelector("section");
+		expect(band).toHaveClass("section", "surface-alt", "extra");
+		expect(band).toHaveAttribute("id", "reviews");
+		const wall = container.querySelector(".review-wall-block");
+		expect(wall).not.toHaveAttribute("id");
+		expect(wall).not.toHaveClass("extra");
+	});
+});
