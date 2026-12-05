@@ -41,10 +41,15 @@ export interface FeatureDetailProps {
 	 * lead across the whole measure, the title filling each line before it
 	 * breaks, then the ticks with the link under them in one column and a
 	 * wider photo in the other, side by side where both fit and stacked
-	 * where they do not, as tall as each other, the points centered against
-	 * the photo; `flip` puts the photo first.
+	 * where they do not, as tall as each other; `flip` puts the photo first.
 	 */
 	heading?: "beside" | "above";
+	/**
+	 * With the heading above, where the points sit against the photo beside
+	 * them. Defaults to `top` (10.10.0): the first point level with the
+	 * photo's top edge. `center` sets them at the photo's middle.
+	 */
+	align?: "top" | "center";
 }
 
 /**
@@ -65,6 +70,7 @@ export function FeatureDetail({
 	flip = false,
 	link,
 	heading = "beside",
+	align = "top",
 }: FeatureDetailProps) {
 	const withBase = useWithBase();
 	const head = (
@@ -118,7 +124,14 @@ export function FeatureDetail({
 		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
 		return (
 			<article
-				className={["feature-detail", "heading-above", flip && "flip"].filter(Boolean).join(" ")}
+				className={[
+					"feature-detail",
+					"heading-above",
+					flip && "flip",
+					align === "center" && "points-center",
+				]
+					.filter(Boolean)
+					.join(" ")}
 				id={id}
 			>
 				<div className="feature-detail-head">{head}</div>

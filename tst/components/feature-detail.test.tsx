@@ -14,4 +14,13 @@ describe("FeatureDetail heading above", () => {
 		const { container } = wrap(<FeatureDetail heading="above" title="Roofs" ticks={["One"]} />);
 		expect(container.querySelector(".feature-detail-points")).not.toBeNull();
 	});
+
+	it("sets the points at the top unless asked to center them", () => {
+		const top = wrap(<FeatureDetail heading="above" title="Roofs" ticks={["One"]} />);
+		expect(top.container.querySelector(".points-center")).toBeNull();
+		const centered = wrap(
+			<FeatureDetail heading="above" align="center" title="Roofs" ticks={["One"]} />,
+		);
+		expect(centered.container.querySelector(".heading-above.points-center")).not.toBeNull();
+	});
 });
