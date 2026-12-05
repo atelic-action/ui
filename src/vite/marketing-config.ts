@@ -58,6 +58,16 @@ export interface MarketingConfigOptions {
 	env?: Record<string, string | undefined>;
 }
 
+/**
+ * Whether the crawler may prerender a path: true for a page, false for a
+ * file. A path whose last segment ends in an extension (`/images/scan.webp`,
+ * `/files/guide.pdf`) is a file the site ships from `public/`, never a page.
+ */
+export function isPagePath({ path }: { path: string }): boolean {
+	const last = path.split(/[?#]/)[0].split("/").pop() ?? "";
+	return !/\.[a-z0-9]+$/i.test(last);
+}
+
 /** The 404 page, prerendered and copied to 404.html by the build, never in the sitemap. */
 export const NOT_FOUND_PAGE: MarketingPage = {
 	path: "/404",
@@ -126,7 +136,15 @@ export function marketingConfig({
 		plugins: [
 			tanstackStart({
 				...(basePath ? { router: { basepath: basePath } } : {}),
-				prerender: { enabled: true, crawlLinks: true },
+				prerender: {
+					enabled: true,
+					crawlLinks: true,
+					// The crawler follows every href it finds. A link to a file in
+					// `public/` (a scan, a brochure) would be prerendered as an HTML
+					// page, written over the real file in dist/client, and listed in
+					// the sitemap (found on a client's licenses page, ATE-882).
+					filter: isPagePath,
+				},
 				pages: [NOT_FOUND_PAGE, ...listed],
 				sitemap: {
 					// A based cut is a preview under another project's host, noindex

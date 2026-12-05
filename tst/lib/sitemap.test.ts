@@ -44,7 +44,7 @@ describe("dedupeSitemap", () => {
 
 	it("leaves a sitemap with no duplicates untouched", () => {
 		const input = sitemap("https://x.com/", "https://x.com/about");
-		expect(dedupeSitemap(input)).toEqual({ xml: input, removed: 0 });
+		expect(dedupeSitemap(input)).toEqual({ xml: input, removed: 0, files: 0 });
 	});
 
 	it("keeps the document well formed", () => {
@@ -52,5 +52,31 @@ describe("dedupeSitemap", () => {
 		expect(xml.startsWith("<?xml")).toBe(true);
 		expect(xml.trimEnd().endsWith("</urlset>")).toBe(true);
 		expect(xml.match(/<url>/g)).toHaveLength(1);
+	});
+
+	it("drops a file a page links, which is not a page, and counts it apart from duplicates", () => {
+		const { xml, removed, files } = dedupeSitemap(
+			sitemap(
+				"https://x.com/",
+				"https://x.com/licenses",
+				"https://x.com/images/licenses/denver.webp",
+				"https://x.com/files/guide.pdf",
+				"https://x.com/v1.2/notes",
+			),
+		);
+		expect(locs(xml)).toEqual([
+			"https://x.com/",
+			"https://x.com/licenses",
+			"https://x.com/v1.2/notes",
+		]);
+		expect(files).toBe(2);
+		expect(removed).toBe(0);
+	});
+
+	it("keeps a slashed page whose folder name has a dot, and passes a loc that is not a URL", () => {
+		const input = sitemap("https://x.com/docs/v1.2/", "not a url");
+		const { xml, files } = dedupeSitemap(input);
+		expect(locs(xml)).toEqual(["https://x.com/docs/v1.2", "not a url"]);
+		expect(files).toBe(0);
 	});
 });

@@ -2,6 +2,10 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.9.3
+
+Nothing to do for a site beyond the update (ATE-882). `marketingConfig` keeps the build's link crawler off any path that ends in a file extension. A page that linked a file in `public/` (a scan, a brochure) had that file prerendered as an HTML page, written over the real file in the build, and listed in the sitemap. `artifactConfig` already kept the crawler out of `/images/`. `atelic-clean-sitemap` drops any such file from the sitemap too, since the crawler lists every link it finds whether or not it prerenders it.
+
 ## 10.9.2
 
 Nothing to do for a site (ATE-741). On a phone, where a `DataTable` stacks each row, a fact's label no longer breaks inside a word to make room for a long value beside it. The label holds one line, and a label of several words wraps only between them, only when the row is too narrow for it. A value too long to share the line drops under its label whole, and breaks inside a word only when it is wider than a line of its own, still inside the screen. A value that fits beside its label sits there as before.
