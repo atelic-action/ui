@@ -54,16 +54,21 @@ export interface ReviewWallProps {
 	 */
 	clampAt?: number;
 	/**
-	 * Draws the wall's own section band on this background, the way the
-	 * other sections take `surface`: a `<section class="section">` with the
-	 * page's `.wrap` inside it, and `surface-alt` on the band for `"alt"`.
-	 * Left out, the wall draws no band and sits in whatever section the page
-	 * wraps it in, as it always has. Defaults to no band.
+	 * Draws the wall's own section band, the way the other sections do: a
+	 * `<section class="section">` with the page's `.wrap` inside it. Left
+	 * out, the wall draws no band and sits in whatever section the page
+	 * wraps it in, as it always has. Defaults to false.
+	 */
+	band?: boolean;
+	/**
+	 * The band's background, as on every other section: `surface-alt` on
+	 * the band for `"alt"`. It has no effect without `band`, since the wall
+	 * then has no band to color. Defaults to `"default"`.
 	 */
 	surface?: Surface;
-	/** The outermost element's id: the band's when `surface` is set, the wall's otherwise. */
+	/** The outermost element's id: the band's with `band`, the wall's otherwise. Defaults to none. */
 	id?: string;
-	/** Added to the outermost element: the band when `surface` is set, the wall otherwise. */
+	/** Added to the outermost element: the band with `band`, the wall otherwise. Defaults to none. */
 	className?: string;
 }
 
@@ -152,7 +157,7 @@ function ReviewCard({ item, clampAt }: { item: ReviewItem; clampAt: number }) {
  * every quote ships in the static HTML.
  *
  * By default the wall draws no band of its own, so a page sets it inside
- * its own section. Given `surface`, it draws its own section band on that
+ * its own section. Given `band`, it draws its own section band on its `surface`
  * background, like the other sections, for a page assembled from sections
  * alone.
  */
@@ -165,7 +170,8 @@ export function ReviewWall({
 	sortable,
 	allTagsLabel = "All tags",
 	clampAt = 220,
-	surface,
+	band = false,
+	surface = "default",
 	id,
 	className,
 }: ReviewWallProps) {
@@ -193,11 +199,10 @@ export function ReviewWall({
 		});
 	}, [items, tag, order, showSort]);
 
-	const banded = surface !== undefined;
 	const wall = (
 		<div
-			className={["review-wall-block", !banded && className].filter(Boolean).join(" ")}
-			id={banded ? undefined : id}
+			className={["review-wall-block", !band && className].filter(Boolean).join(" ")}
+			id={band ? undefined : id}
 		>
 			{(eyebrow || title) && <SectionHeading eyebrow={eyebrow} title={title ?? ""} lead={lead} />}
 
@@ -239,7 +244,7 @@ export function ReviewWall({
 		</div>
 	);
 
-	if (!banded) return wall;
+	if (!band) return wall;
 	return (
 		<section
 			className={["section", surface === "alt" && "surface-alt", className]

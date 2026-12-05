@@ -116,8 +116,14 @@ describe("ReviewWall band", () => {
 		expect(wall).toHaveAttribute("id", "reviews");
 	});
 
+	it("draws no band for a surface alone, since surface only colors a band", () => {
+		const { container } = render(<ReviewWall items={items} surface="alt" />);
+		expect(container.querySelector("section")).toBeNull();
+		expect(container.firstElementChild).toHaveClass("review-wall-block");
+	});
+
 	it("draws one section band on the page surface when asked", () => {
-		const { container } = render(<ReviewWall items={items} surface="default" />);
+		const { container } = render(<ReviewWall items={items} band />);
 		const bands = container.querySelectorAll("section");
 		expect(bands).toHaveLength(1);
 		expect(bands[0]).toHaveClass("section");
@@ -127,7 +133,7 @@ describe("ReviewWall band", () => {
 
 	it("puts the alternate surface, the id, and the class on the band", () => {
 		const { container } = render(
-			<ReviewWall items={items} surface="alt" id="reviews" className="extra" />,
+			<ReviewWall items={items} band surface="alt" id="reviews" className="extra" />,
 		);
 		const band = container.querySelector("section");
 		expect(band).toHaveClass("section", "surface-alt", "extra");

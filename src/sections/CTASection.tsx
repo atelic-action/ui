@@ -75,7 +75,7 @@ export function CTASection({
 						</SecondaryButton>
 					)}
 				</div>
-				{footnote != null && footnote !== false && footnote !== "" && (
+				{footnote != null && typeof footnote !== "boolean" && footnote !== "" && (
 					<p className="muted cta-footnote">{footnote}</p>
 				)}
 			</div>

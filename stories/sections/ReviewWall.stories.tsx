@@ -23,9 +23,9 @@ const meta = {
 	},
 	decorators: [
 		// The page's own band, as a site sets the wall; a wall given a
-		// surface draws its own band, so it gets none.
+		// band draws its own band, so it gets none.
 		(Story, { args }) =>
-			args.surface ? (
+			args.band ? (
 				<Story />
 			) : (
 				<section className="section">
@@ -229,11 +229,11 @@ const bandOf = (canvas: Canvas) =>
 	canvas.getByRole("heading", { name: "What the line says" }).closest("section") as HTMLElement;
 
 /**
- * Given a surface, the wall draws its own band on it, one band wide as the
+ * Given `band`, the wall draws its own band, one band wide as the
  * page, its cards inside the page's column.
  */
 export const OwnBand: Story = {
-	args: { surface: "default" },
+	args: { band: true },
 	play: async ({ canvas, canvasElement, step }) => {
 		const band = bandOf(canvas);
 		await step("one band, the wall's own", async () => {
@@ -251,7 +251,7 @@ export const OwnBand: Story = {
 
 /** The wall's own band on the alternate surface. */
 export const AltBand: Story = {
-	args: { surface: "alt" },
+	args: { band: true, surface: "alt" },
 	play: async ({ canvas }) => {
 		// The page band is see through; the alternate one paints its own ground.
 		await expect(getComputedStyle(bandOf(canvas)).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
@@ -263,7 +263,7 @@ export const AltBand: Story = {
  * wall on its own band on the page surface, the two meeting edge to edge.
  */
 export const AfterTheCarousel: Story = {
-	args: { surface: "default", eyebrow: undefined, title: "Every review", lead: undefined },
+	args: { band: true, eyebrow: undefined, title: "Every review", lead: undefined },
 	render: (args) => (
 		<>
 			<ReviewCarousel

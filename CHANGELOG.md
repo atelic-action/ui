@@ -6,7 +6,7 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 Nothing to do for a site; left out, each new prop leaves its section as it was (ATE-792).
 
-1. `ReviewWall` takes `surface`: given one, the wall draws its own section band on that background, with the page's column inside it, the way the other sections do, and its `id` and `className` move to the band. A site that sets the wall inside its own section passes nothing and gets no second band.
+1. `ReviewWall` takes `band`: given it, the wall draws its own section band, with the page's column inside it, the way the other sections do, on its `surface` (the page surface by default), and its `id` and `className` move to the band. A site that sets the wall inside its own section passes nothing and gets no second band.
 2. `CTASection` takes `footnote`, a line of small print under the actions in the quiet gray, for the terms an offer is good for. Its `primary` already opened an outside address in a new tab with `rel="noopener"` when given `newTab`; two in a row, one on each surface, now have a story showing the pair.
 
 ## 10.10.0
