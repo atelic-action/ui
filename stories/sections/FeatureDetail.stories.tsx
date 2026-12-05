@@ -194,7 +194,7 @@ const aboveArgs = {
 /**
  * The heading above: the eyebrow, title, and lead across the whole measure,
  * then the ticks and the link beside the photo, side by side and as tall as
- * each other, the points centered against the photo.
+ * each other, the points starting level with the photo's top.
  */
 export const HeadingAbove: Story = {
 	args: aboveArgs,
@@ -215,17 +215,31 @@ export const HeadingAbove: Story = {
 			await expect(Math.round(photo.left - ticks.right)).toBeGreaterThanOrEqual(40);
 			await expect(photo.width / photo.height).toBeCloseTo(1.6, 1);
 		});
-		await step("the points are centered against the photo, the link 16px under them", async () => {
-			const top = ticks.top - photo.top;
-			const bottom = photo.bottom - link.bottom;
-			await expect(Math.abs(top - bottom)).toBeLessThan(3);
-			await expect(Math.round(link.top - ticks.bottom)).toBe(16);
-		});
+		await step(
+			"the points start level with the photo's top, the link 16px under them",
+			async () => {
+				await expect(Math.abs(ticks.top - photo.top)).toBeLessThan(1);
+				await expect(photo.bottom - link.bottom).toBeGreaterThan(40);
+				await expect(Math.round(link.top - ticks.bottom)).toBe(16);
+			},
+		);
 		await step("the title fills each line before it breaks", async () => {
 			await expect(getComputedStyle(canvas.getByRole("heading", { level: 2 })).textWrap).toContain(
 				"pretty",
 			);
 		});
+	},
+};
+
+/** With `centered`, the points sit at the photo's middle, as much room over them as under. */
+export const HeadingAboveCentered: Story = {
+	args: { ...aboveArgs, centered: true },
+	play: async ({ canvas }) => {
+		const photo = photoBox(canvas);
+		const top = canvas.getByRole("list").getBoundingClientRect().top - photo.top;
+		const bottom = photo.bottom - linkBox(canvas).bottom;
+		await expect(top).toBeGreaterThan(40);
+		await expect(Math.abs(top - bottom)).toBeLessThan(3);
 	},
 };
 

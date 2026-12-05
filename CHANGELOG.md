@@ -2,6 +2,10 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.10.0
+
+What every site sees: a `FeatureDetail` with its heading above now starts its points level with the top of the photo beside them, where it used to center them against the photo (ATE-882). A band that should keep the old look passes `centered`. The layout with the heading beside the photo is unchanged.
+
 ## 10.9.3
 
 Nothing to do for a site beyond the update (ATE-882). `marketingConfig` keeps the build's link crawler off any path that ends in a file extension. A page that linked a file in `public/` (a scan, a brochure) had that file prerendered as an HTML page, written over the real file in the build, and listed in the sitemap. `artifactConfig` already kept the crawler out of `/images/`. `atelic-clean-sitemap` drops any such file from the sitemap too, since the crawler lists every link it finds whether or not it prerenders it.
