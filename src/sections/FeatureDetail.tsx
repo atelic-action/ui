@@ -128,7 +128,7 @@ export function FeatureDetail({
 					"feature-detail",
 					"heading-above",
 					flip && "flip",
-					align === "center" && "points-center",
+					align === "center" && "feature-detail-centered",
 				]
 					.filter(Boolean)
 					.join(" ")}

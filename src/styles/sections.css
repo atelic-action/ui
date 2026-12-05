@@ -1779,7 +1779,7 @@
 		justify-content: flex-start;
 		gap: 16px;
 	}
-	.atelic-ui .points-center .feature-detail-points {
+	.atelic-ui .feature-detail-centered .feature-detail-points {
 		justify-content: center;
 	}
 	.atelic-ui .feature-detail-points .detail-ticks,
