@@ -4,17 +4,18 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 ## 10.12.0
 
-A Stacked Table's Value Wraps Beside Its Label, and Its Parts Stay Together (ATE-741).
+A Stacked Table's Value Wraps Beside Its Label, Level With It (ATE-741).
 
-No prop, class, token, or export changes, so this is a minor release; the one markup change is a box added inside each figure cell, below.
+No prop, token, or export changes, so this is a minor release; the one markup change is a box added inside each figure cell, below, which wears `is-single` when the value is one element.
 
 ### What Every Site Sees
 
 1. On a phone, where a `DataTable` stacks each row, a value of several words takes the room beside its label and wraps between its words there, every line starting past the label. 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen.
 2. A cell of several parts (an icon beside a figure, a figure with a small unit, a `DataTableValueCell` whose `display` draws more than one element) reads as one run of words, its parts no longer landing on different lines of the cell.
-3. A label sits on the baseline of its value's first line, where it was centered on the value.
-4. A column label of one word wider than the whole row breaks inside the word rather than run past the screen. A label that fits the row holds its words whole, as before.
-5. On a wide screen and in print nothing moves: the table stories, a total row, a ranked column, linked and hinted headings, and an emphasized column among them, draw the same pixels as in 10.9.2.
+3. A label sits level with the first line of its value, where it was centered on the whole value, so beside a value of several lines it stays on the first.
+4. A value that is one element, such as a `Delta`, a `Rank`, or an icon, is a box a line tall and centered on that line, so its icon or arrow sits level with the label rather than lifted above it or dropped below it. A taller one starts at the label's line.
+5. A column label of one word wider than the whole row breaks inside the word rather than run past the screen. A label that fits the row holds its words whole, as before.
+6. On a wide screen and in print nothing moves: the table stories, a total row, a ranked column, linked and hinted headings, and an emphasized column among them, draw the same pixels as in 10.9.2.
 
 ### What a Site Must Do
 
