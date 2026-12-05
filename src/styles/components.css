@@ -16,6 +16,15 @@
    `--card`. A site sets neither and nothing changes. An app whose own
    `--primary` and `--card` hold something else (shadcn keeps bare HSL
    channels there) sets the `--ui-` names and leaves its own alone. */
+/* A stacked DataTable cell's line, the height of one line of its value,
+   computed on the cell itself. Registered as a length so the label, which
+   is set a size down, reads the cell's line rather than its own. A
+   registration sits outside any layer. */
+@property --_data-table-line {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
 @layer atelic-ui {
 	/* The opener's padding is a share of the section spacing (base.css), with
 	   the spacing it had before 8.0.0 where no base sheet sets the token. */
@@ -1237,11 +1246,13 @@
 	/* A stacked cell is two pieces on a wrapping line: its label, drawn
 	   from the column, and its value, the one box (.data-table-value) that
 	   holds whatever the cell holds. Both start at the line's top, and the
-	   label sits level with the first line of its value whatever the value
-	   is: plain words, an icon before a figure, or a box of its own. No
-	   baseline is shared, since a value led by an icon has none but the
-	   icon's bottom edge. */
+	   label sits level with the first line of its value. No baseline is
+	   shared: the label is set a size down, so on one baseline its words
+	   sit low beside the figure's, and a value led by a mark has no
+	   baseline but the mark's bottom edge. The cell's line is kept, as a
+	   length, for the label to center on. */
 	.atelic-ui .data-table td {
+		--_data-table-line: 1lh;
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: flex-start;
@@ -1252,13 +1263,13 @@
 	   beside it: it holds one line, a label of several words wraps only
 	   between them when the row is too narrow for it, and a label of one
 	   word wider than the whole row breaks inside it rather than run past
-	   the screen. Its line is as tall as a line of the value (1lh here reads
-	   the cell's own line height, set in the value's type), so its smaller
-	   words sit centered on the value's first line. */
+	   the screen. Half the difference between the cell's line and its own
+	   sits above it, so its first line is centered on the value's first
+	   line, and a label that wraps keeps its own type's line spacing. */
 	.atelic-ui .data-table td::before {
 		flex: none;
 		max-width: 100%;
-		line-height: 1lh;
+		padding-top: max(0px, (var(--_data-table-line) - 1lh) / 2);
 		overflow-wrap: break-word;
 		white-space: normal;
 		content: attr(data-label);
@@ -1280,21 +1291,21 @@
 		max-width: 100%;
 		overflow-wrap: break-word;
 	}
-	/* A value that is one element (a figure led by its arrow, a badge and
-	   its figure, an icon alone) is a box of its own, as 10.9.2 set it: at
-	   least a line tall and centered on it, so an icon that leads it sits
-	   level with the label, not on a line of words it has no baseline in.
-	   Taller than a line, it starts at the label's line. It may narrow to
-	   the value's width, its words wrapping inside it. Stacked alone: wide
-	   and in print the value is a plain block, its element inline as ever. */
+	/* Stacked, an icon in the value is set in its line of words, centered
+	   on it, where the base sheet draws every icon as a block: an icon
+	   before a figure sits beside it, and an icon alone still gives the
+	   value a line, level with the label. A box a site sets with an icon
+	   first (a mark and its words, some heard and not seen) is centered on
+	   the line the same way, since with no words of its own showing its
+	   only baseline is the icon's bottom edge and it would sit high. Wide
+	   and in print the base sheet's block stands, as it always has. */
 	@media screen and (width < 721px) {
-		.atelic-ui .data-table-value.is-single {
-			display: flex;
-			align-items: center;
-			min-height: 1lh;
+		.atelic-ui .data-table-value svg,
+		.atelic-ui .data-table-value > :has(> svg:first-child) {
+			vertical-align: middle;
 		}
-		.atelic-ui .data-table-value.is-single > * {
-			min-width: 0;
+		.atelic-ui .data-table-value svg {
+			display: inline-block;
 		}
 	}
 	/* The total: the last row, in the table's foot, set apart from the rows

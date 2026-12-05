@@ -6,20 +6,25 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 A Stacked Table's Value Wraps Beside Its Label, Level With It (ATE-741).
 
-No prop, token, or export changes, so this is a minor release; the one markup change is a box added inside each figure cell, below, which wears `is-single` when the value is one element.
+No prop, token, or export changes, so this is a minor release. The one markup change is a plain box, `div.data-table-value`, added inside each figure cell to hold whatever the cell holds; the table judges nothing about what that is.
 
 ### What Every Site Sees
 
-1. On a phone, where a `DataTable` stacks each row, a value of several words takes the room beside its label and wraps between its words there, every line starting past the label. 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen.
-2. A cell of several parts (an icon beside a figure, a figure with a small unit, a `DataTableValueCell` whose `display` draws more than one element) reads as one run of words, its parts no longer landing on different lines of the cell.
-3. A label sits level with the first line of its value, where it was centered on the whole value, so beside a value of several lines it stays on the first.
-4. A value that is one element, such as a `Delta`, a `Rank`, or an icon, is a box a line tall and centered on that line, so its icon or arrow sits level with the label rather than lifted above it or dropped below it. A taller one starts at the label's line.
-5. A column label of one word wider than the whole row breaks inside the word rather than run past the screen. A label that fits the row holds its words whole, as before.
-6. On a wide screen and in print nothing moves: the table stories, a total row, a ranked column, linked and hinted headings, and an emphasized column among them, draw the same pixels as in 10.9.2.
+The stacked layout last changed in 10.9.2; these are the changes from 10.10.0, all on a phone, where a `DataTable` stacks each row.
+
+1. A value of several words takes the room beside its label and wraps between its words there, every line starting past the label, where 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen.
+2. A cell of several parts reads as one run of words in one line: an icon and its figure, a figure and its unit, and whatever a site's own component draws, with the spaces between them kept as written. 10.10.0 laid each part out on its own, so a fixed gap stood in for the space between two parts and a long part could land on a line of its own.
+3. An icon in a value sits in its line, centered on it and beside its words, where the base sheet draws every icon as a block. An icon alone, or a box a site sets with an icon first (a mark and its words), sits level with the label.
+4. A label sits level with the first line of its value, where it was centered on the whole value, so beside a value of several lines it stays on the first.
+5. A column label of one word wider than the whole row breaks inside the word rather than run past the screen, its lines as close as a label's own type sets them. A label that fits the row holds its words whole, as before.
+6. A cell whose component draws nothing shows its label alone, with no blank line beside it and no dash; a cell that is empty should be given `null`, which draws the dash and is heard as the column's empty label.
+7. On a wide screen and in print nothing moves: every table draws the same pixels as in 10.10.0.
 
 ### What a Site Must Do
 
-Each figure cell's content now sits in one box, `div.data-table-value`, inside its `td`; the first column's `th`, the row's name, is unchanged. A site rule written against the cell's own children (`.data-table td > *`, `td > svg`, `td > strong`) now meets that box instead of the content, and moves to `.data-table-value > *`. A site test that finds a cell's words with `getByText` gets the box rather than the `td`, which is its `closest("td")`, or the cell found by its role. An icon set in a line of words in a cell is still drawn as a block by the base sheet, as before, unless the site sets it inline.
+Nothing, unless a site styles or tests a cell's direct children, and none of the practice's sites or packages do (checked 2026-12-05 against `main` of artifact, marketing, artifacts, template-marketing, template-application, and atelic-me).
+
+A site that does: a rule written against a figure cell's own children (`.data-table td > *`, `td > svg`, `td > strong`) now meets the value box instead of the content, so it moves to `.data-table-value > *`. A test that finds a cell's words with `getByText` and expects the `td` gets the box, or the element inside it; reach the cell with `closest("td")`, or find it by its role. The first column's `th`, the row's name, has no box and is unchanged.
 
 ## 10.11.0
 

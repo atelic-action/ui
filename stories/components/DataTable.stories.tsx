@@ -11,7 +11,14 @@ import {
 } from "../../src/components";
 import { longURL, queryColumns, queryRows } from "../fixtures/primitives";
 import { inWrap } from "../primitives/support";
-import { brokenWords, expectNoSidewaysScroll, lines, textLeft } from "../support/geometry";
+import {
+	brokenWords,
+	expectNoSidewaysScroll,
+	lines,
+	textLeft,
+	textRects,
+	textTop,
+} from "../support/geometry";
 import { pin } from "../support/viewports";
 
 /** The body's rows, by role: every row that a row header names (the heading row has none). */
@@ -295,13 +302,6 @@ export const LongestOnPhone: Story = {
 	},
 };
 
-/** Where an element's words begin, top to bottom: the top of their first line. */
-function textTop(element: Element) {
-	const range = document.createRange();
-	range.selectNodeContents(element);
-	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.top));
-}
-
 /** How tall a stacked cell's label is drawn, read from the label itself. */
 function labelHeight(cell: Element) {
 	return Number.parseFloat(getComputedStyle(cell, "::before").height);
@@ -321,13 +321,6 @@ function besideLabel(cell: Element) {
 	);
 }
 
-/** Every line box of an element's words, read from its text alone (a label drawn in CSS is not text). */
-function textRects(element: Element) {
-	const range = document.createRange();
-	range.selectNodeContents(element);
-	return Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
-}
-
 /** Two boxes share a line when their heights overlap. */
 function shareALine(a: DOMRect, b: DOMRect) {
 	return a.top < b.bottom && b.top < a.bottom;
@@ -338,8 +331,8 @@ function shareALine(a: DOMRect, b: DOMRect) {
  * canvas, so a story can size a fixture to the font this machine draws
  * without writing into the DOM React rendered.
  */
-function drawnWidth(text: string, like: Element) {
-	const style = getComputedStyle(like);
+function drawnWidth(text: string, like: Element | CSSStyleDeclaration) {
+	const style = like instanceof Element ? getComputedStyle(like) : like;
 	const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
 	context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 	if (style.letterSpacing !== "normal") context.letterSpacing = style.letterSpacing;
@@ -531,8 +524,7 @@ const trendRows: DataTableRow[] = [
 			{
 				display: (
 					<>
-						{/* The base sheet draws an svg as a block; an icon set in a line of words says so. */}
-						<ArrowUp size={14} role="img" aria-label="Up" style={{ display: "inline" }} />
+						<ArrowUp size={14} role="img" aria-label="Up" />
 						<strong>1,240</strong>{" "}
 						<small>visits, up from 1,180 the month before and the most since the spring menu</small>
 					</>
@@ -615,9 +607,31 @@ const longLabel =
 	"Wholesaleandcafereordersplacedthroughthecounterportalfortheautumnmenuandthewintermenu";
 
 /**
+ * How many lines a stacked cell's label of one unbroken word runs to: the
+ * word broken letter by letter wherever the next letter would pass the
+ * label's width, measured in the label's own type.
+ */
+function labelLines(cell: Element) {
+	const style = getComputedStyle(cell, "::before");
+	const width = Number.parseFloat(style.width);
+	let count = 1;
+	let line = "";
+	for (const letter of (cell.getAttribute("data-label") ?? "").toUpperCase()) {
+		if (line && drawnWidth(line + letter, style) > width) {
+			count += 1;
+			line = letter;
+		} else {
+			line += letter;
+		}
+	}
+	return count;
+}
+
+/**
  * A column label of one word wider than the whole row breaks inside the
- * word rather than run past the screen. The labels beside it, which fit,
- * still hold one line whole.
+ * word rather than run past the screen, its lines as close as a label's
+ * own type sets them, never a figure's line apart. The labels beside it,
+ * which fit, still hold one line whole.
  */
 export const LongLabelWordOnPhone: Story = {
 	globals: pin("phone"),
@@ -629,7 +643,14 @@ export const LongLabelWordOnPhone: Story = {
 		const long = cellOf(canvasElement, "Wholesale", 1);
 		const short = cellOf(canvasElement, "Wholesale", 2);
 		const table = canvas.getByRole("table");
-		await expect(labelHeight(long)).toBeGreaterThan(labelHeight(short) * 1.5);
+		const count = labelLines(long);
+		await expect(count).toBeGreaterThan(1);
+		// Each line past the first adds one line of the label's own type, a
+		// little more than its letters are tall, never the taller line of the
+		// figure beside it.
+		const pitch = (labelHeight(long) - labelHeight(short)) / (count - 1);
+		const letters = Number.parseFloat(getComputedStyle(long, "::before").fontSize);
+		await expect(pitch).toBeLessThan(letters * 1.5);
 		await expect(labelWidth(long)).toBeLessThanOrEqual(rowRoom(long) + 0.5);
 		await expect(long.getBoundingClientRect().right).toBeLessThanOrEqual(
 			table.getBoundingClientRect().right + 0.5,
@@ -950,11 +971,13 @@ function labelBox(cell: Element) {
 	return box;
 }
 
-/** The middle of a stacked cell's label's first line, top to bottom. */
+/** The middle of a stacked cell's label's first line, top to bottom, past any room above it. */
 function labelMiddle(cell: Element) {
 	const box = labelBox(cell);
-	const line = Number.parseFloat(getComputedStyle(cell, "::before").lineHeight);
-	return box.top + Math.min(box.height, line) / 2;
+	const style = getComputedStyle(cell, "::before");
+	const above = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.borderTopWidth);
+	const line = Number.parseFloat(style.lineHeight);
+	return box.top + above + Math.min(box.height - above, line) / 2;
 }
 
 /** The middle of a box, top to bottom. */
@@ -976,12 +999,16 @@ const levelColumns: DataTableColumn[] = [
 	{ label: "Listing", align: "center" },
 ];
 
-/** An icon alone in a cell, its words heard and not seen, set the way a document's mark cell is. */
-function checkedMark(words: string) {
+/**
+ * An icon in a cell set the way a document's mark cell is: a box of its own
+ * holding the icon and its words, the words heard and not seen unless
+ * `shown`.
+ */
+function checkedMark(words: string, shown = false) {
 	return (
 		<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
 			<CircleCheck size={17} aria-hidden="true" style={{ flex: "none" }} />
-			<span className="visually-hidden">{words}</span>
+			<span className={shown ? undefined : "visually-hidden"}>{words}</span>
 		</span>
 	);
 }
@@ -1125,4 +1152,149 @@ export const TotalLevelWithLabelOnPhone: Story = {
 export const TotalLevelWithLabelOnSmallPhone: Story = {
 	...TotalLevelWithLabelOnPhone,
 	globals: pin("smallPhone"),
+};
+
+/** A figure and its unit, drawn by a component of a site's own: two elements and the space between them. */
+function VisitsFigure() {
+	return (
+		<>
+			<strong>1,240</strong> <small>visits</small>
+		</>
+	);
+}
+
+/** A component of a site's own that draws nothing for its row. */
+function NotYetCounted() {
+	return null;
+}
+
+/**
+ * Cells a site fills as it likes, none of them setting how its icons are
+ * drawn: an icon before a figure, a component of its own drawing a figure
+ * and its unit, one drawing nothing, an icon alone, and a plain figure.
+ */
+const partsRows: DataTableRow[] = [
+	{
+		cells: [
+			"Home",
+			{
+				display: (
+					<>
+						<ArrowUp size={14} role="img" aria-label="Up" /> <strong>1,240</strong>
+					</>
+				),
+				sort: 1240,
+			},
+		],
+	},
+	{ cells: ["Menu", { display: <VisitsFigure />, sort: 1240 }] },
+	{ cells: ["Order ahead", { display: <NotYetCounted />, sort: 0 }] },
+	{
+		cells: ["Wholesale", <CircleCheck key="wholesale" size={17} role="img" aria-label="Checked" />],
+	},
+	{ cells: ["Visit us", "420"] },
+	{ cells: ["Gift cards", checkedMark("Since 11-04", true)] },
+];
+
+const partsArgs = { columns: trendColumns, rows: partsRows };
+
+/**
+ * An icon before a figure, the icon drawn as the base sheet draws every
+ * icon: on a phone the two sit on one line, the icon first and level with
+ * the figure, and the label level with both.
+ */
+export const IconBesideFigureOnPhone: Story = {
+	globals: pin("phone"),
+	args: partsArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 1);
+		const icon = within(cell).getByRole("img", { name: "Up" }).getBoundingClientRect();
+		const figure = textRects(within(cell).getByText("1,240"))[0] as DOMRect;
+		await expect(shareALine(icon, figure)).toBe(true);
+		await expect(icon.right).toBeLessThanOrEqual(figure.left + 0.5);
+		await expect(Math.abs(middle(icon) - middle(figure))).toBeLessThanOrEqual(2);
+		await expect(Math.abs(labelMiddle(cell) - middle(figure))).toBeLessThanOrEqual(level);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same cell on the narrowest phone a site still meets. */
+export const IconBesideFigureOnSmallPhone: Story = {
+	...IconBesideFigureOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/**
+ * A component of a site's own that draws a figure and its unit: on a phone
+ * the two keep the space between them and read as one line, level with the
+ * label.
+ */
+export const ComponentPartsTogetherOnPhone: Story = {
+	globals: pin("phone"),
+	args: partsArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Menu", 1);
+		await expect(cell).toHaveTextContent("1,240 visits");
+		const figure = textRects(within(cell).getByText("1,240"))[0] as DOMRect;
+		const unit = textRects(within(cell).getByText("visits"))[0] as DOMRect;
+		await expect(shareALine(figure, unit)).toBe(true);
+		// A space apart, as the words are written, not run together.
+		await expect(unit.left - figure.right).toBeGreaterThanOrEqual(2);
+		await expect(Math.abs(labelMiddle(cell) - middle(figure))).toBeLessThanOrEqual(level);
+	},
+};
+
+/**
+ * A component of a site's own that draws nothing: on a phone the cell is
+ * its label alone, with no blank box beside it, and the row is no taller
+ * than a row with a figure. It draws no dash, since the table cannot know
+ * ahead of the page that the component will draw nothing.
+ */
+export const ComponentDrawingNothingOnPhone: Story = {
+	globals: pin("phone"),
+	args: partsArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Order ahead", 1);
+		const figure = cellOf(canvasElement, "Visit us", 1);
+		await expect(cell).toHaveTextContent("");
+		const value = cell.querySelector(".data-table-value") as HTMLElement;
+		await expect(value.getBoundingClientRect().height).toBe(0);
+		await expect(cell.getBoundingClientRect().height).toBeLessThanOrEqual(
+			figure.getBoundingClientRect().height,
+		);
+	},
+};
+
+/** An icon alone, drawn as the base sheet draws every icon: the label sits level with it. */
+export const BareIconLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: partsArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Wholesale", 1);
+		const icon = within(cell).getByRole("img", { name: "Checked" }).getBoundingClientRect();
+		await expect(Math.abs(labelMiddle(cell) - middle(icon))).toBeLessThanOrEqual(2);
+		await expect(icon.left).toBeGreaterThanOrEqual(besideLabel(cell) - 0.5);
+	},
+};
+
+/** The same icon on the narrowest phone a site still meets. */
+export const BareIconLevelWithLabelOnSmallPhone: Story = {
+	...BareIconLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/**
+ * A mark with its words shown, set the way a document's mark cell is: the
+ * label sits level with the words, and the icon with them.
+ */
+export const ShownMarkLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: partsArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Gift cards", 1);
+		const words = within(cell).getByText("Since 11-04");
+		const icon = (cell.querySelector("svg") as SVGElement).getBoundingClientRect();
+		await expect(Math.abs(labelMiddle(cell) - firstLineMiddle(words))).toBeLessThanOrEqual(level);
+		await expect(Math.abs(middle(icon) - firstLineMiddle(words))).toBeLessThanOrEqual(2);
+	},
 };

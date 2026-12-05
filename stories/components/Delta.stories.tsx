@@ -54,8 +54,12 @@ function apart(a: Element, b: Element) {
 	return Math.abs(one.top + one.height / 2 - (two.top + two.height / 2));
 }
 
-/** Bare, alone in each cell of a table's change column, on one line with its row. */
+/**
+ * Bare, alone in each cell of a table's change column on a wide screen, on
+ * one line with its row and at the right aligned column's edge.
+ */
 export const BareInATable: Story = {
+	globals: pin("desktop"),
 	args: { bare: true },
 	render: (args) => (
 		<DataTable
@@ -89,12 +93,13 @@ export const BareInATable: Story = {
 		for (const part of parts) {
 			await expect(apart(part, within(home).getByText("1,240"))).toBeLessThan(4);
 		}
-		// The change column is right aligned, so the comparison ends at its cell's edge.
-		const edge =
-			change.getBoundingClientRect().right -
-			Number.parseFloat(getComputedStyle(change).paddingRight);
-		await expect(within(change).getByText("YoY").getBoundingClientRect().right).toBeGreaterThan(
-			edge - 1,
-		);
+		// Pinned to a wide screen, where the change column is the last and right
+		// aligned, so the comparison ends where the table's own right edge less
+		// the cell's padding does. Stacked on a phone it follows its label
+		// instead, short of that edge.
+		const table = canvas.getByRole("table").getBoundingClientRect();
+		const edge = table.right - Number.parseFloat(getComputedStyle(change).paddingRight);
+		const end = within(change).getByText("YoY").getBoundingClientRect().right;
+		await expect(Math.abs(end - edge)).toBeLessThanOrEqual(1);
 	},
 };

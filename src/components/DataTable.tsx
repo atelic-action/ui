@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { Fragment, isValidElement, type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { newTabProps } from "../lib/newTabProps";
 import { useScrollsSideways } from "../lib/useScrollsSideways";
 import { Hint } from "./Hint";
@@ -122,14 +122,6 @@ function isValueCell(cell: DataTableCell): cell is DataTableValueCell {
 	return typeof cell === "object" && cell !== null && "sort" in cell && "display" in cell;
 }
 
-/**
- * The cell's content is one element and nothing beside it: no words, no
- * second node. A fragment may hold several, so it is never one.
- */
-function isOneElement(body: ReactNode): boolean {
-	return isValidElement(body) && body.type !== Fragment;
-}
-
 /** No value to show. The first cell names the row, so it is never empty. */
 function isEmpty(cell: DataTableCell, column: number): boolean {
 	return column !== 0 && (cell === null || cell === undefined);
@@ -163,18 +155,16 @@ function compare(a: number | string, b: number | string): number {
  * wider than a line. It renders sorted by `defaultSort` on the server and
  * sorts in place once the page is live.
  *
- * Stacked, a label sits level with the first line of its value, whatever
- * the value is. A value that is one element (a `Delta`, a `Rank`, an icon
- * with words only a screen reader hears) is set as a box of its own, at
- * least a line tall and centered on that line, so an icon that leads it sits
- * level with the label rather than on the line's baseline; its box wears
- * `is-single`.
+ * Stacked, a label sits level with the first line of its value, and an
+ * icon in the value is set in that line beside its words, never on a line
+ * of its own; the table judges nothing about what a cell holds.
  *
  * Each figure cell holds its content in one `.data-table-value` box inside
- * the `td`. On a wide screen and in print the box is a plain block filling
- * its cell, so a cell lays out as if its content sat in the `td` directly;
- * a site rule written against the `td`'s own children meets the box
- * instead. The first column's `th`, the row's name, has no box.
+ * the `td`, a plain block of whatever the cell holds. On a wide screen and
+ * in print it fills its cell, so a cell lays out as if its content sat in
+ * the `td` directly; a site rule written against the `td`'s own children
+ * meets the box instead. The first column's `th`, the row's name, has no
+ * box.
  *
  * A formatted number in a string (`"$12,047"`, `"0.24%"`) sorts as a number.
  * A column's hint sits after its label, or before it when the column is
@@ -272,12 +262,8 @@ export function DataTable({
 				// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
 				<td key={c} {...shape} data-label={columns[c]?.label}>
 					{/* One box for the cell's content, so a stacked cell is two pieces,
-					    its label and its value, however many nodes the value holds. A
-					    value that is one element is marked, so the stacked cell can
-					    set that element as a box of its own (components.css). */}
-					<div className={isOneElement(body) ? "data-table-value is-single" : "data-table-value"}>
-						{body}
-					</div>
+					    its label and its value, however many nodes the value holds. */}
+					<div className="data-table-value">{body}</div>
 				</td>
 			);
 		});
