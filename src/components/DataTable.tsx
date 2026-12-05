@@ -146,10 +146,26 @@ function compare(a: number | string, b: number | string): number {
  * A table whose first column names each row. A reader sorts it by any
  * sortable column: a click on the heading on a wide screen, a dropdown on a
  * phone, where each row stacks and every fact wears its column's label so
- * nothing scrolls sideways. Stacked, a label keeps its words whole, and a
- * fact too long to share its label's line drops under it, breaking inside a
- * word only when it is wider than a line. It renders sorted by `defaultSort`
- * on the server and sorts in place once the page is live.
+ * nothing scrolls sideways. Stacked, a label keeps its words whole, breaking
+ * inside one only when the label alone is wider than the row. A fact takes
+ * the rest of its label's line and wraps between its own words beside it,
+ * its parts (an icon and a figure, a figure and its unit) held together as
+ * one run of words; it drops under its label only when its longest word
+ * cannot fit beside it, and breaks inside a word only when that word is
+ * wider than a line. A word set inside an element of the value breaks
+ * beside the label instead, so a box of a site's own narrows to the line. It renders sorted by `defaultSort` on the server and
+ * sorts in place once the page is live.
+ *
+ * Stacked, a label sits level with the first line of its value, and an
+ * icon in the value is set in that line beside its words, never on a line
+ * of its own; the table judges nothing about what a cell holds.
+ *
+ * Each figure cell holds its content in one `.data-table-value` box inside
+ * the `td`, a plain block of whatever the cell holds. On a wide screen and
+ * in print it fills its cell, so a cell lays out as if its content sat in
+ * the `td` directly; a site rule written against the `td`'s own children
+ * meets the box instead. The first column's `th`, the row's name, has no
+ * box.
  *
  * A formatted number in a string (`"$12,047"`, `"0.24%"`) sorts as a number.
  * A column's hint sits after its label, or before it when the column is
@@ -246,7 +262,9 @@ export function DataTable({
 			) : (
 				// biome-ignore lint/suspicious/noArrayIndexKey: cells sit in column order
 				<td key={c} {...shape} data-label={columns[c]?.label}>
-					{body}
+					{/* One box for the cell's content, so a stacked cell is two pieces,
+					    its label and its value, however many nodes the value holds. */}
+					<div className="data-table-value">{body}</div>
 				</td>
 			);
 		});

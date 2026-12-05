@@ -1,17 +1,34 @@
 import { expect } from "storybook/test";
 
-/** Where an element's words begin on screen, whatever padding its box carries. */
-export function textLeft(element: Element) {
+/** Every box the browser draws an element's words in, empty ones included. */
+function rangeRects(element: Element) {
 	const range = document.createRange();
 	range.selectNodeContents(element);
-	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.left));
+	return Array.from(range.getClientRects());
+}
+
+/** Where an element's words begin on screen, whatever padding its box carries. */
+export function textLeft(element: Element) {
+	return Math.min(...rangeRects(element).map((rect) => rect.left));
 }
 
 /** How many lines an element's words run to. */
 export function lines(element: Element) {
-	const range = document.createRange();
-	range.selectNodeContents(element);
-	return new Set(Array.from(range.getClientRects()).map((rect) => Math.round(rect.top))).size;
+	return new Set(rangeRects(element).map((rect) => Math.round(rect.top))).size;
+}
+
+/**
+ * Every drawn box of an element's words, read from its text alone, so a
+ * label drawn in CSS is not counted; the empty boxes a line break leaves are
+ * dropped.
+ */
+export function textRects(element: Element) {
+	return rangeRects(element).filter((rect) => rect.width > 0);
+}
+
+/** Where an element's words begin, top to bottom: the top of their first line. */
+export function textTop(element: Element) {
+	return Math.min(...rangeRects(element).map((rect) => rect.top));
 }
 
 /** The page never scrolls sideways: the check every phone story ends on. */
