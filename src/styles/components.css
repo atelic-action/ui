@@ -16,6 +16,15 @@
    `--card`. A site sets neither and nothing changes. An app whose own
    `--primary` and `--card` hold something else (shadcn keeps bare HSL
    channels there) sets the `--ui-` names and leaves its own alone. */
+/* A stacked DataTable cell's line, the height of one line of its value,
+   computed on the cell itself. Registered as a length so the label, which
+   is set a size down, reads the cell's line rather than its own. A
+   registration sits outside any layer. */
+@property --_data-table-line {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 0px;
+}
 @layer atelic-ui {
 	/* The opener's padding is a share of the section spacing (base.css), with
 	   the spacing it had before 8.0.0 where no base sheet sets the token. */
@@ -1234,23 +1243,34 @@
 		text-align: left;
 		font-weight: var(--weight-regular);
 	}
-	/* A fact and its label share a line while both fit. When they do not,
-	   the fact drops under its label before it breaks a word, and breaks
-	   inside a word only when it is wider than a line of its own. */
+	/* A stacked cell is two pieces on a wrapping line: its label, drawn
+	   from the column, and its value, the one box (.data-table-value) that
+	   holds whatever the cell holds. Both start at the line's top, and the
+	   label sits level with the first line of its value. No baseline is
+	   shared: the label is set a size down, so on one baseline its words
+	   sit low beside the figure's, and a value led by a mark has no
+	   baseline but the mark's bottom edge. The cell's line is kept, as a
+	   length, for the label to center on. */
 	.atelic-ui .data-table td {
+		--_data-table-line: 1lh;
 		display: inline-flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: flex-start;
 		gap: 2px 6px;
 		font-variant-numeric: tabular-nums;
 	}
-	/* The label keeps its words whole and never gives its room to the fact
-	   beside it: it holds one line, and a label of several words wraps only
-	   between them, only when the row is too narrow for it. */
+	/* The label keeps its words whole and never gives its room to the value
+	   beside it: it holds one line, a label of several words wraps only
+	   between them when the row is too narrow for it, and a label of one
+	   word wider than the whole row breaks inside it rather than run past
+	   the screen. Half the difference between the cell's line and its own
+	   sits above it, so its first line is centered on the value's first
+	   line, and a label that wraps keeps its own type's line spacing. */
 	.atelic-ui .data-table td::before {
 		flex: none;
 		max-width: 100%;
-		overflow-wrap: normal;
+		padding-top: max(0px, (var(--_data-table-line) - 1lh) / 2);
+		overflow-wrap: break-word;
 		white-space: normal;
 		content: attr(data-label);
 		font-family: var(--font-mono);
@@ -1258,6 +1278,45 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--neutral-500);
+	}
+	/* The value takes the rest of its label's line and wraps between its own
+	   words there, its child nodes running together as ordinary inline
+	   content. Its least width is its longest word (break-word leaves that
+	   width alone, where the table's anywhere would shrink it to a letter),
+	   so it drops under its label only when that word cannot fit beside it;
+	   held to the cell's width, a word wider than a whole line breaks inside
+	   itself and stays on the screen (Component Rule 5). */
+	.atelic-ui .data-table-value {
+		flex: 1 1 0px;
+		max-width: 100%;
+		overflow-wrap: break-word;
+	}
+	/* Each element in the value may break a word anywhere, so a box a site
+	   sets as a flex or grid box of its own (a link set as a chip) narrows to
+	   the line rather than hold its longest word whole and run past the
+	   screen (Component Rule 5). The cost: a word too long to sit beside the
+	   label breaks there when it is set in an element, where plain words in
+	   the value drop under the label first. A component's own rule wins over
+	   this one, which has no weight past the root. */
+	.atelic-ui :where(.data-table-value > *) {
+		overflow-wrap: anywhere;
+	}
+	/* Stacked, an icon in the value is set in its line of words, centered
+	   on it, where the base sheet draws every icon as a block: an icon
+	   before a figure sits beside it, and an icon alone still gives the
+	   value a line, level with the label. A box a site sets with an icon
+	   first (a mark and its words, some heard and not seen) is centered on
+	   the line the same way, since with no words of its own showing its
+	   only baseline is the icon's bottom edge and it would sit high. Wide
+	   and in print the base sheet's block stands, as it always has. */
+	@media screen and (width < 721px) {
+		.atelic-ui .data-table-value svg,
+		.atelic-ui .data-table-value > :has(> svg:first-child) {
+			vertical-align: middle;
+		}
+		.atelic-ui .data-table-value svg {
+			display: inline-block;
+		}
 	}
 	/* The total: the last row, in the table's foot, set apart from the rows
 	   it sums by a rule over it and a tint. Stacked, it is a row like the
@@ -1408,6 +1467,15 @@
 		}
 		.atelic-ui .data-table td::before {
 			content: none;
+		}
+		/* Wide and in print, the value's box is a plain block filling its
+		   cell, which lays out as if its content sat in the td: the td's
+		   alignment, wrap, and type reach it unchanged, and it keeps a box a
+		   test can measure. */
+		.atelic-ui .data-table-value {
+			display: block;
+			max-width: none;
+			overflow-wrap: inherit;
 		}
 		.atelic-ui .data-table th:last-child,
 		.atelic-ui .data-table td:last-child {

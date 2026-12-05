@@ -82,7 +82,7 @@ describe("DataTable", () => {
 		render(<DataTable columns={columns} rows={[{ cells: ["a", "1", "2", "x"], tone: "bad" }]} />);
 		const row = screen.getAllByRole("row")[1] as HTMLElement;
 		expect(row).toHaveAttribute("data-tone", "bad");
-		expect(within(row).getByText("1")).toHaveAttribute("data-label", "Times shown");
+		expect(within(row).getByText("1").closest("td")).toHaveAttribute("data-label", "Times shown");
 	});
 
 	it("draws an empty cell as a gray rule a screen reader hears as None", () => {
