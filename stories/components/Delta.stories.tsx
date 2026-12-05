@@ -89,5 +89,12 @@ export const BareInATable: Story = {
 		for (const part of parts) {
 			await expect(apart(part, within(home).getByText("1,240"))).toBeLessThan(4);
 		}
+		// The change column is right aligned, so the comparison ends at its cell's edge.
+		const edge =
+			change.getBoundingClientRect().right -
+			Number.parseFloat(getComputedStyle(change).paddingRight);
+		await expect(within(change).getByText("YoY").getBoundingClientRect().right).toBeGreaterThan(
+			edge - 1,
+		);
 	},
 };

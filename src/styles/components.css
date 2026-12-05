@@ -1236,12 +1236,15 @@
 	}
 	/* A stacked cell is two pieces on a wrapping line: its label, drawn
 	   from the column, and its value, the one box (.data-table-value) that
-	   holds whatever the cell holds. The label's first line and the value's
-	   share a baseline, as words in a sentence do. */
+	   holds whatever the cell holds. Both start at the line's top, and the
+	   label sits level with the first line of its value whatever the value
+	   is: plain words, an icon before a figure, or a box of its own. No
+	   baseline is shared, since a value led by an icon has none but the
+	   icon's bottom edge. */
 	.atelic-ui .data-table td {
 		display: inline-flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: flex-start;
 		gap: 2px 6px;
 		font-variant-numeric: tabular-nums;
 	}
@@ -1249,10 +1252,13 @@
 	   beside it: it holds one line, a label of several words wraps only
 	   between them when the row is too narrow for it, and a label of one
 	   word wider than the whole row breaks inside it rather than run past
-	   the screen. */
+	   the screen. Its line is as tall as a line of the value (1lh here reads
+	   the cell's own line height, set in the value's type), so its smaller
+	   words sit centered on the value's first line. */
 	.atelic-ui .data-table td::before {
 		flex: none;
 		max-width: 100%;
+		line-height: 1lh;
 		overflow-wrap: break-word;
 		white-space: normal;
 		content: attr(data-label);
@@ -1273,6 +1279,23 @@
 		flex: 1 1 0px;
 		max-width: 100%;
 		overflow-wrap: break-word;
+	}
+	/* A value that is one element (a figure led by its arrow, a badge and
+	   its figure, an icon alone) is a box of its own, as 10.9.2 set it: at
+	   least a line tall and centered on it, so an icon that leads it sits
+	   level with the label, not on a line of words it has no baseline in.
+	   Taller than a line, it starts at the label's line. It may narrow to
+	   the value's width, its words wrapping inside it. Stacked alone: wide
+	   and in print the value is a plain block, its element inline as ever. */
+	@media screen and (width < 721px) {
+		.atelic-ui .data-table-value.is-single {
+			display: flex;
+			align-items: center;
+			min-height: 1lh;
+		}
+		.atelic-ui .data-table-value.is-single > * {
+			min-width: 0;
+		}
 	}
 	/* The total: the last row, in the table's foot, set apart from the rows
 	   it sums by a rule over it and a tint. Stacked, it is a row like the

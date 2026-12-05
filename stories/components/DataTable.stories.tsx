@@ -1,8 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, CircleCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
-import { DataTable, type DataTableColumn, type DataTableRow } from "../../src/components";
+import {
+	DataTable,
+	type DataTableColumn,
+	type DataTableRow,
+	Delta,
+	Rank,
+} from "../../src/components";
 import { longURL, queryColumns, queryRows } from "../fixtures/primitives";
 import { inWrap } from "../primitives/support";
 import { brokenWords, expectNoSidewaysScroll, lines, textLeft } from "../support/geometry";
@@ -908,4 +914,215 @@ export const HintInsideScrollingTable: Story = {
 			await expect(rect.left).toBeGreaterThanOrEqual(edges.left - 0.5);
 		});
 	},
+};
+
+/** A selector for one element by its place among its siblings, from the root down. */
+function pathTo(element: Element) {
+	const steps: string[] = [];
+	for (let node: Element | null = element; node && node !== document.documentElement; ) {
+		const parent: Element | null = node.parentElement;
+		const place = parent ? Array.from(parent.children).indexOf(node) + 1 : 1;
+		steps.unshift(`${node.tagName.toLowerCase()}:nth-child(${place})`);
+		node = parent;
+	}
+	return `html > ${steps.join(" > ")}`;
+}
+
+/**
+ * The box a stacked cell's label is drawn in. The label is the cell's
+ * `::before`, which no script can measure, so a sheet of the test's own
+ * names it as an anchor and a probe outside the table takes its exact box.
+ * Nothing React rendered is written to, and the sheet and the probe are
+ * gone before the result is read.
+ */
+function labelBox(cell: Element) {
+	const name = `--data-table-label-probe-${Math.random().toString(36).slice(2)}`;
+	const sheet = document.createElement("style");
+	sheet.textContent = `${pathTo(cell)}::before { anchor-name: ${name}; }
+[data-probe="${name}"] { position: absolute; position-anchor: ${name}; top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height); }`;
+	document.head.append(sheet);
+	const probe = document.createElement("div");
+	probe.dataset.probe = name;
+	document.body.append(probe);
+	const box = probe.getBoundingClientRect();
+	probe.remove();
+	sheet.remove();
+	return box;
+}
+
+/** The middle of a stacked cell's label's first line, top to bottom. */
+function labelMiddle(cell: Element) {
+	const box = labelBox(cell);
+	const line = Number.parseFloat(getComputedStyle(cell, "::before").lineHeight);
+	return box.top + Math.min(box.height, line) / 2;
+}
+
+/** The middle of a box, top to bottom. */
+function middle(rect: DOMRect) {
+	return rect.top + rect.height / 2;
+}
+
+/** The middle of the first line of an element's words. */
+function firstLineMiddle(element: Element) {
+	return middle(textRects(element)[0] as DOMRect);
+}
+
+/** The bakery's pages: the figure the table is about, its change, its map place, and whether the listing was checked. */
+const levelColumns: DataTableColumn[] = [
+	{ label: "Page" },
+	{ label: "Sessions", align: "right", emphasis: true },
+	{ label: "Change", align: "right" },
+	{ label: "Map place", align: "right" },
+	{ label: "Listing", align: "center" },
+];
+
+/** An icon alone in a cell, its words heard and not seen, set the way a document's mark cell is. */
+function checkedMark(words: string) {
+	return (
+		<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+			<CircleCheck size={17} aria-hidden="true" style={{ flex: "none" }} />
+			<span className="visually-hidden">{words}</span>
+		</span>
+	);
+}
+
+const levelRows: DataTableRow[] = [
+	{
+		cells: [
+			"Home",
+			"1,240",
+			<Delta
+				key="home"
+				bare
+				delta={{ direction: "down", change: "5%", basis: "YoY", was: "$23,244", tone: "bad" }}
+			/>,
+			<Rank key="home" figure="3" tone="good" meaning="Top three" />,
+			checkedMark("Checked"),
+		],
+	},
+	{
+		cells: [
+			"Menu",
+			"860",
+			<Delta
+				key="menu"
+				bare
+				delta={{ direction: "up", change: "2%", basis: "MoM", tone: "good" }}
+			/>,
+			<Rank key="menu" figure="12" tone="warn" meaning="Past the top ten" />,
+			checkedMark("Checked"),
+		],
+	},
+];
+
+const levelTotal: DataTableRow = { cells: ["Every page", "2,100", "+4%", null, null] };
+
+/**
+ * A stacked table on a phone whose values are not plain words: a change
+ * led by its arrow, a map place led by its swatch, an icon alone, the
+ * emphasized figure a size up, and a bold total. Each label sits level with
+ * the first line of its value.
+ */
+const levelArgs = { columns: levelColumns, rows: levelRows, total: levelTotal };
+
+/** A label and the first line of its value, middle to middle, may differ by this many pixels. */
+const level = 1;
+
+/** A change led by its arrow: the label sits level with the change, and the arrow with its figure. */
+export const DeltaLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: levelArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 2);
+		const figure = within(cell).getByText("5%");
+		const arrow = within(cell).getByRole("img", { name: "Down" });
+		await expect(Math.abs(labelMiddle(cell) - firstLineMiddle(figure))).toBeLessThanOrEqual(level);
+		await expect(
+			Math.abs(middle(arrow.getBoundingClientRect()) - firstLineMiddle(figure)),
+		).toBeLessThanOrEqual(2);
+	},
+};
+
+/** The same change on the narrowest phone a site still meets. */
+export const DeltaLevelWithLabelOnSmallPhone: Story = {
+	...DeltaLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** A map place led by its swatch: the label sits level with the place, and the swatch with its figure. */
+export const RankLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: levelArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 3);
+		const figure = within(cell).getByText("3");
+		const swatch = within(cell).getByRole("img", { name: "Top three" });
+		await expect(Math.abs(labelMiddle(cell) - firstLineMiddle(figure))).toBeLessThanOrEqual(level);
+		await expect(
+			Math.abs(middle(swatch.getBoundingClientRect()) - firstLineMiddle(figure)),
+		).toBeLessThanOrEqual(2);
+	},
+};
+
+/** The same place on the narrowest phone a site still meets. */
+export const RankLevelWithLabelOnSmallPhone: Story = {
+	...RankLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/**
+ * An icon alone, its words heard and not seen: the label sits level with
+ * the icon, which has no line of words to match.
+ */
+export const IconAloneLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: levelArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 4);
+		await expect(cell).toHaveTextContent("Checked");
+		const icon = cell.querySelector("svg") as SVGElement;
+		await expect(
+			Math.abs(labelMiddle(cell) - middle(icon.getBoundingClientRect())),
+		).toBeLessThanOrEqual(2);
+	},
+};
+
+/** The same icon on the narrowest phone a site still meets. */
+export const IconAloneLevelWithLabelOnSmallPhone: Story = {
+	...IconAloneLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** The emphasized figure, a size up: its label, a size down, sits level with it. */
+export const EmphasisLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: levelArgs,
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 1);
+		await expect(Math.abs(labelMiddle(cell) - firstLineMiddle(cell))).toBeLessThanOrEqual(level);
+	},
+};
+
+/** The same figure on the narrowest phone a site still meets. */
+export const EmphasisLevelWithLabelOnSmallPhone: Story = {
+	...EmphasisLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** The total, set bold in the table's foot: each label sits level with its figure. */
+export const TotalLevelWithLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: levelArgs,
+	play: async ({ canvasElement }) => {
+		for (const column of [1, 2]) {
+			const cell = cellOf(canvasElement, "Every page", column);
+			await expect(Math.abs(labelMiddle(cell) - firstLineMiddle(cell))).toBeLessThanOrEqual(level);
+		}
+	},
+};
+
+/** The same total on the narrowest phone a site still meets. */
+export const TotalLevelWithLabelOnSmallPhone: Story = {
+	...TotalLevelWithLabelOnPhone,
+	globals: pin("smallPhone"),
 };
