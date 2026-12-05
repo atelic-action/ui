@@ -73,16 +73,17 @@ export interface ReviewWallProps {
 	 * whatever width the wall is drawn: three cards across on a desktop, two
 	 * on a tablet, so `rows={3}` shows nine and six. Each press shows as many
 	 * rows again, and once every review is out the button goes. A phone,
-	 * one card to a row, counts by `phoneRows` instead. Every card still
+	 * one card to a row, shows `phoneRows` cards at a time instead, five by
+	 * default. Every card still
 	 * ships in the prerendered HTML. Defaults to none, and 0 is the same:
 	 * every review shows at once and there is no button.
 	 */
 	rows?: number;
 	/**
-	 * The rows a phone shows at a time with `rows` set, where the wall is one
-	 * card across. Defaults to three times `rows`, the same number of cards
-	 * as a desktop's first view, since `rows` single cards is too few to be
-	 * worth a press. It has no effect without `rows`.
+	 * The cards a phone shows at a time with `rows` set, where the wall is
+	 * one card across, whatever `rows` is. Defaults to 5, since a phone's row
+	 * is one card and five is a screenful or two. It has no effect without
+	 * `rows`.
 	 */
 	phoneRows?: number;
 	/** The Load more button's words. Defaults to "Load more reviews". */
@@ -281,7 +282,7 @@ export function ReviewWall({
 	// shows everything. A row is `rows` cards wide only at its own columns.
 	const paged = rows != null && rows > 0;
 	const perView: Record<Columns, number> | null = paged
-		? { 1: phoneRows != null && phoneRows > 0 ? phoneRows : rows * 3, 2: rows * 2, 3: rows * 3 }
+		? { 1: phoneRows != null && phoneRows > 0 ? phoneRows : 5, 2: rows * 2, 3: rows * 3 }
 		: null;
 	const limit = (columns: Columns) =>
 		perView ? perView[columns] * views : Number.POSITIVE_INFINITY;

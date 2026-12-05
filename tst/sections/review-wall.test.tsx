@@ -147,19 +147,24 @@ describe("ReviewWall rows", () => {
 	it("ships every card in the HTML, marking the ones past the first view at each column count", () => {
 		const { container } = render(<ReviewWall items={many} rows={3} />);
 		expect(container.querySelectorAll("figure")).toHaveLength(26);
-		// Three rows of three on a desktop, of two on a tablet, and nine single cards on a phone.
+		// Three rows of three on a desktop, of two on a tablet, and five single cards on a phone.
 		expect(held(container, 3)).toBe(26 - 9);
 		expect(held(container, 2)).toBe(26 - 6);
-		expect(held(container, 1)).toBe(26 - 9);
+		expect(held(container, 1)).toBe(26 - 5);
 		const cards = container.querySelectorAll("figure");
+		expect(cards[4]).not.toHaveClass("rw-held-1");
+		expect(cards[5]).toHaveClass("rw-held-1");
 		expect(cards[5]).not.toHaveClass("rw-held-2");
 		expect(cards[6]).toHaveClass("rw-held-2");
 		expect(cards[8]).not.toHaveClass("rw-held-3");
 		expect(cards[9]).toHaveClass("rw-held-1", "rw-held-2", "rw-held-3");
 	});
 
-	it("counts a phone's view by phoneRows when it is given", () => {
-		const { container } = render(<ReviewWall items={many} rows={3} phoneRows={4} />);
+	it("shows a phone five cards whatever rows is, and phoneRows when it is given", () => {
+		const { container, rerender } = render(<ReviewWall items={many} rows={1} />);
+		expect(held(container, 1)).toBe(26 - 5);
+		expect(held(container, 3)).toBe(26 - 3);
+		rerender(<ReviewWall items={many} rows={3} phoneRows={4} />);
 		expect(held(container, 1)).toBe(26 - 4);
 		expect(held(container, 3)).toBe(26 - 9);
 	});
@@ -176,7 +181,7 @@ describe("ReviewWall rows", () => {
 		fireEvent.click(loadMore() as HTMLElement);
 		expect(held(container, 3)).toBe(26 - 18);
 		expect(held(container, 2)).toBe(26 - 12);
-		expect(held(container, 1)).toBe(26 - 18);
+		expect(held(container, 1)).toBe(26 - 10);
 	});
 
 	it("hides the button at each width once everything shows there, and drops it when everything shows everywhere", () => {
@@ -184,19 +189,38 @@ describe("ReviewWall rows", () => {
 		const row = () => container.querySelector(".rw-load");
 		fireEvent.click(loadMore() as HTMLElement);
 		fireEvent.click(loadMore() as HTMLElement);
-		// Twenty seven places on a desktop and a phone, eighteen on a tablet.
-		expect(row()).toHaveClass("rw-done-1", "rw-done-3");
+		// Three views: twenty seven places on a desktop, eighteen on a tablet, fifteen on a phone.
+		expect(row()).toHaveClass("rw-done-3");
 		expect(row()).not.toHaveClass("rw-done-2");
+		expect(row()).not.toHaveClass("rw-done-1");
 		fireEvent.click(loadMore() as HTMLElement);
 		fireEvent.click(loadMore() as HTMLElement);
+		// Five views: thirty on a tablet, twenty five on a phone, one still waiting there.
 		expect(held(container, 2)).toBe(0);
+		expect(held(container, 1)).toBe(1);
+		expect(row()).toHaveClass("rw-done-2", "rw-done-3");
+		expect(row()).not.toHaveClass("rw-done-1");
+		fireEvent.click(loadMore() as HTMLElement);
+		expect(held(container, 1)).toBe(0);
 		expect(row()).toBeNull();
 		expect(loadMore()).toBeNull();
 	});
 
 	it("draws no button when the result fits in the first view", () => {
-		render(<ReviewWall items={many.slice(0, 6)} rows={3} />);
+		render(<ReviewWall items={many.slice(0, 5)} rows={3} />);
 		expect(loadMore()).toBeNull();
+	});
+
+	it("hides the button only where something waits: seven reviews fill a desktop's view but not a phone's or a tablet's", () => {
+		const { container } = render(<ReviewWall items={many.slice(0, 7)} rows={3} />);
+		expect(held(container, 3)).toBe(0);
+		expect(held(container, 2)).toBe(1);
+		expect(held(container, 1)).toBe(2);
+		const row = container.querySelector(".rw-load");
+		expect(row).toHaveClass("rw-done-3");
+		expect(row).not.toHaveClass("rw-done-2");
+		expect(row).not.toHaveClass("rw-done-1");
+		expect(loadMore()).toBeInTheDocument();
 	});
 
 	it("starts a new filter at its first view", () => {

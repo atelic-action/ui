@@ -378,25 +378,47 @@ export const LoadMoreTablet: Story = {
 };
 
 /**
- * On a phone, one card to a row, the first view is nine cards, the same as
- * a desktop's, since three single cards would be too few for a press.
+ * On a phone, one card to a row, the first view is five cards whatever
+ * `rows` is, a screenful or two, and each press shows five more.
  */
 export const LoadMorePhone: Story = {
 	globals: pin("phone"),
 	args: { items: manyReviews, rows: 3 },
 	play: async ({ canvas, userEvent, step }) => {
-		await step("nine cards, one to a row, and the button under them", async () => {
-			await expect(rowsOf(canvas)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
+		await step("five cards, one to a row, and the button under them", async () => {
+			await expect(rowsOf(canvas)).toEqual([1, 1, 1, 1, 1]);
 			const button = (loadMore(canvas) as HTMLElement).getBoundingClientRect();
 			await expect(button.top).toBeGreaterThan(
-				cards(canvas)[8]?.getBoundingClientRect().bottom ?? 0,
+				cards(canvas)[4]?.getBoundingClientRect().bottom ?? 0,
 			);
 		});
-		await step("a press shows nine more", async () => {
+		await step("a press shows five more", async () => {
 			await userEvent.click(loadMore(canvas) as HTMLElement);
-			await expect(cards(canvas)).toHaveLength(18);
+			await expect(cards(canvas)).toHaveLength(10);
+			await waitFor(() => expect(cards(canvas)[5]).toHaveFocus());
 			await expectNoSidewaysScroll();
 		});
+	},
+};
+
+/** Seven reviews on a phone: five show, and the button waits under them for the other two. */
+export const LoadMoreSevenOnPhone: Story = {
+	globals: pin("phone"),
+	args: { items: manyReviews.slice(0, 7), rows: 3 },
+	play: async ({ canvas, userEvent }) => {
+		await expect(cards(canvas)).toHaveLength(5);
+		await userEvent.click(loadMore(canvas) as HTMLElement);
+		await expect(cards(canvas)).toHaveLength(7);
+		await expect(loadMore(canvas)).toBeNull();
+	},
+};
+
+/** The same seven on a desktop fit in three rows of three: every one shows and the button is hidden. */
+export const LoadMoreSevenOnDesktop: Story = {
+	args: { items: manyReviews.slice(0, 7), rows: 3 },
+	play: async ({ canvas }) => {
+		await expect(cards(canvas)).toHaveLength(7);
+		await expect(loadMore(canvas)).toBeNull();
 	},
 };
 
