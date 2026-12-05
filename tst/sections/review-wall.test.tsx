@@ -107,6 +107,157 @@ describe("ReviewWall filters", () => {
 	});
 });
 
+/**
+ * Twenty six made up reviews, newest first, every tenth one Cakes and the
+ * rest Bread, each with a source so every card holds a link.
+ */
+const many = Array.from({ length: 26 }, (_, i) => ({
+	quote: `Review number ${i + 1}.`,
+	by: `Reader ${i + 1}`,
+	date: `2026-${String(12 - Math.floor(i / 3)).padStart(2, "0")}-${String(28 - (i % 3)).padStart(2, "0")}`,
+	sourceURL: `https://reviews.example.com/${i + 1}`,
+	tags: [i % 10 === 0 ? "Cakes" : "Bread"],
+}));
+
+/** How many cards wait behind Load more at a column count. */
+const held = (container: HTMLElement, columns: 1 | 2 | 3) =>
+	container.querySelectorAll(`.rw-held-${columns}`).length;
+
+const loadMore = () => screen.queryByRole("button", { name: "Load more reviews" });
+
+describe("ReviewWall rows", () => {
+	it("with no rows, holds nothing back: no waiting card, no button, no live region", () => {
+		const { container } = render(<ReviewWall items={many} />);
+		expect(container.querySelectorAll("figure")).toHaveLength(26);
+		for (const card of container.querySelectorAll("figure")) {
+			expect(card.className).toBe("rw-card");
+			expect(card).not.toHaveAttribute("tabindex");
+		}
+		expect(container.querySelector(".rw-load")).toBeNull();
+		expect(container.querySelector("[aria-live]")).toBeNull();
+		expect(loadMore()).toBeNull();
+	});
+
+	it("treats rows of 0 as no rows", () => {
+		const { container } = render(<ReviewWall items={many} rows={0} />);
+		expect(container.querySelector("[class*='rw-held']")).toBeNull();
+		expect(loadMore()).toBeNull();
+	});
+
+	it("ships every card in the HTML, marking the ones past the first view at each column count", () => {
+		const { container } = render(<ReviewWall items={many} rows={3} />);
+		expect(container.querySelectorAll("figure")).toHaveLength(26);
+		// Three rows of three on a desktop, of two on a tablet, and nine single cards on a phone.
+		expect(held(container, 3)).toBe(26 - 9);
+		expect(held(container, 2)).toBe(26 - 6);
+		expect(held(container, 1)).toBe(26 - 9);
+		const cards = container.querySelectorAll("figure");
+		expect(cards[5]).not.toHaveClass("rw-held-2");
+		expect(cards[6]).toHaveClass("rw-held-2");
+		expect(cards[8]).not.toHaveClass("rw-held-3");
+		expect(cards[9]).toHaveClass("rw-held-1", "rw-held-2", "rw-held-3");
+	});
+
+	it("counts a phone's view by phoneRows when it is given", () => {
+		const { container } = render(<ReviewWall items={many} rows={3} phoneRows={4} />);
+		expect(held(container, 1)).toBe(26 - 4);
+		expect(held(container, 3)).toBe(26 - 9);
+	});
+
+	it("labels the button from moreLabel", () => {
+		render(<ReviewWall items={many} rows={2} moreLabel="Show more of what people say" />);
+		expect(
+			screen.getByRole("button", { name: "Show more of what people say" }),
+		).toBeInTheDocument();
+	});
+
+	it("shows as many rows again on each press", () => {
+		const { container } = render(<ReviewWall items={many} rows={3} />);
+		fireEvent.click(loadMore() as HTMLElement);
+		expect(held(container, 3)).toBe(26 - 18);
+		expect(held(container, 2)).toBe(26 - 12);
+		expect(held(container, 1)).toBe(26 - 18);
+	});
+
+	it("hides the button at each width once everything shows there, and drops it when everything shows everywhere", () => {
+		const { container } = render(<ReviewWall items={many} rows={3} />);
+		const row = () => container.querySelector(".rw-load");
+		fireEvent.click(loadMore() as HTMLElement);
+		fireEvent.click(loadMore() as HTMLElement);
+		// Twenty seven places on a desktop and a phone, eighteen on a tablet.
+		expect(row()).toHaveClass("rw-done-1", "rw-done-3");
+		expect(row()).not.toHaveClass("rw-done-2");
+		fireEvent.click(loadMore() as HTMLElement);
+		fireEvent.click(loadMore() as HTMLElement);
+		expect(held(container, 2)).toBe(0);
+		expect(row()).toBeNull();
+		expect(loadMore()).toBeNull();
+	});
+
+	it("draws no button when the result fits in the first view", () => {
+		render(<ReviewWall items={many.slice(0, 6)} rows={3} />);
+		expect(loadMore()).toBeNull();
+	});
+
+	it("starts a new filter at its first view", () => {
+		const { container } = render(<ReviewWall items={many} rows={2} />);
+		fireEvent.click(loadMore() as HTMLElement);
+		expect(held(container, 3)).toBe(26 - 12);
+		fireEvent.change(screen.getByLabelText("Filter reviews by tag"), {
+			target: { value: "Bread" },
+		});
+		expect(container.querySelectorAll("figure")).toHaveLength(23);
+		expect(held(container, 3)).toBe(23 - 6);
+		// The three Cakes reviews fit in the first view: no button.
+		fireEvent.change(screen.getByLabelText("Filter reviews by tag"), {
+			target: { value: "Cakes" },
+		});
+		expect(loadMore()).toBeNull();
+	});
+
+	it("starts a new sort at its first view", () => {
+		const { container } = render(<ReviewWall items={many} rows={2} />);
+		fireEvent.click(loadMore() as HTMLElement);
+		fireEvent.change(screen.getByLabelText("Sort reviews by date"), {
+			target: { value: "oldest" },
+		});
+		expect(held(container, 3)).toBe(26 - 6);
+		expect(container.querySelectorAll("figure")[0]).toHaveTextContent("Reader 26");
+	});
+
+	describe("under the desktop's rule", () => {
+		// jsdom matches no media query, so the desktop's rule is set plain.
+		let sheet: HTMLStyleElement;
+		beforeEach(() => {
+			sheet = document.createElement("style");
+			sheet.textContent = ".rw-held-3 { display: none; }";
+			document.head.append(sheet);
+		});
+		afterEach(() => sheet.remove());
+
+		it("focuses the first card a press shows and says how many show now", () => {
+			const { container } = render(<ReviewWall items={many} rows={3} />);
+			fireEvent.click(loadMore() as HTMLElement);
+			expect(container.querySelectorAll("figure")[9]).toHaveFocus();
+			expect(screen.getByText("Showing 18 of 26 reviews")).toBeInTheDocument();
+		});
+
+		it("says it in the site's words from shownLabel", () => {
+			render(
+				<ReviewWall items={many} rows={3} shownLabel={(shown, total) => `${shown} / ${total}`} />,
+			);
+			fireEvent.click(loadMore() as HTMLElement);
+			expect(screen.getByText("18 / 26")).toBeInTheDocument();
+		});
+
+		it("takes the waiting cards, and their links, out of the page", () => {
+			render(<ReviewWall items={many} rows={3} />);
+			expect(screen.getAllByRole("figure")).toHaveLength(9);
+			expect(screen.getAllByRole("link")).toHaveLength(9);
+		});
+	});
+});
+
 describe("ReviewWall band", () => {
 	it("draws no band of its own without a surface, keeping id and class on the wall", () => {
 		const { container } = render(<ReviewWall items={items} id="reviews" className="extra" />);
