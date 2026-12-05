@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ArrowUp } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { expect, waitFor, within } from "storybook/test";
 import { DataTable, type DataTableColumn, type DataTableRow } from "../../src/components";
 import { longURL, queryColumns, queryRows } from "../fixtures/primitives";
@@ -294,6 +296,59 @@ function textTop(element: Element) {
 	return Math.min(...Array.from(range.getClientRects()).map((rect) => rect.top));
 }
 
+/** How tall a stacked cell's label is drawn, read from the label itself. */
+function labelHeight(cell: Element) {
+	return Number.parseFloat(getComputedStyle(cell, "::before").height);
+}
+
+/** How wide a stacked cell's label is drawn, read from the label itself. */
+function labelWidth(cell: Element) {
+	return Number.parseFloat(getComputedStyle(cell, "::before").width);
+}
+
+/** Where a stacked cell's value may start beside its label: past the label and the gap. */
+function besideLabel(cell: Element) {
+	return (
+		cell.getBoundingClientRect().left +
+		labelWidth(cell) +
+		Number.parseFloat(getComputedStyle(cell).columnGap)
+	);
+}
+
+/** Every line box of an element's words, read from its text alone (a label drawn in CSS is not text). */
+function textRects(element: Element) {
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	return Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+}
+
+/** Two boxes share a line when their heights overlap. */
+function shareALine(a: DOMRect, b: DOMRect) {
+	return a.top < b.bottom && b.top < a.bottom;
+}
+
+/**
+ * How wide a run of text draws in an element's own type. Measured on a
+ * canvas, so a story can size a fixture to the font this machine draws
+ * without writing into the DOM React rendered.
+ */
+function drawnWidth(text: string, like: Element) {
+	const style = getComputedStyle(like);
+	const context = document.createElement("canvas").getContext("2d") as CanvasRenderingContext2D;
+	context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+	if (style.letterSpacing !== "normal") context.letterSpacing = style.letterSpacing;
+	return context.measureText(text).width;
+}
+
+/** The width a stacked row gives its cells, inside its own padding. */
+function rowRoom(cell: Element) {
+	const row = cell.parentElement as HTMLElement;
+	const style = getComputedStyle(row);
+	return (
+		row.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+	);
+}
+
 /** The bakery's shops, the address each one's page answers at, and its visits. */
 const hostColumns: DataTableColumn[] = [
 	{ label: "Shop" },
@@ -301,34 +356,68 @@ const hostColumns: DataTableColumn[] = [
 	{ label: "Visits", align: "right" },
 ];
 
-/** A stand in the play test lengthens until it is too long to sit beside its label, yet fits a line of its own. */
-const fitsAlone = "wholesale.example.com";
+/** The letters a measured address is cut from, with no break in them. */
+const hostLetters = "wholesaleorderskestrelhollowbakehousefairhavencounter".repeat(3);
+
+/**
+ * An address with no break in it, cut by measuring to draw at `target`
+ * pixels in the given cell's type, so the story's lengths come from this
+ * machine's font rather than a string chosen near a boundary.
+ */
+function hostAt(target: number, cell: Element) {
+	for (let n = 1; n <= hostLetters.length; n++) {
+		const host = `${hostLetters.slice(0, n)}.example.com`;
+		if (drawnWidth(host, cell) >= target) return host;
+	}
+	return `${hostLetters}.example.com`;
+}
 
 /** An address longer than a whole line on a phone, with nowhere to break but inside itself. */
 const longerThanALine =
-	"seasonal-tarts-loaves-and-buns-for-saturday.kestrelhollowbakehouse.example.com";
-
-/** How tall a stacked cell's label is drawn, read from the label itself. */
-function labelHeight(cell: Element) {
-	return Number.parseFloat(getComputedStyle(cell, "::before").height);
-}
+	"seasonaltartsloavesandbunsforsaturdaymorningskestrelhollowbakehousefairhaven.example.com";
 
 /**
- * Lengthen a cell's text, measured against its row, one letter at a time until it no longer fits beside
- * the cell's label, so the check does not depend on the font a machine
- * draws. It never has a break to take, and stops with the room a line of its
- * own still holds.
+ * The hosts table, its middle address sized once the fonts are in: halfway
+ * between the room beside its label and the room of a whole line, so it is
+ * too long to sit beside the label by half a label's width and fits a line
+ * of its own by as much. Until then the cell is empty.
  */
-function lengthenPastLabel(cell: Element) {
-	const room = (cell.parentElement as Element).getBoundingClientRect().width;
-	const taken = Number.parseFloat(getComputedStyle(cell, "::before").width) + 6;
-	const range = document.createRange();
-	let text = "w";
-	do {
-		text += "w";
-		cell.textContent = text;
-		range.selectNodeContents(cell);
-	} while (range.getBoundingClientRect().width <= room - taken);
+function MeasuredHosts() {
+	const box = useRef<HTMLDivElement>(null);
+	const [alone, setAlone] = useState("");
+	useEffect(() => {
+		let live = true;
+		void document.fonts.ready.then(() => {
+			const cell = box.current?.querySelector("tbody td");
+			if (!live || !cell) return;
+			const room = rowRoom(cell);
+			const beside = room - labelWidth(cell) - Number.parseFloat(getComputedStyle(cell).columnGap);
+			setAlone(hostAt((beside + room) / 2, cell));
+		});
+		return () => {
+			live = false;
+		};
+	}, []);
+	return (
+		<div ref={box}>
+			<DataTable
+				columns={hostColumns}
+				rows={[
+					{ cells: ["Alder Street", "alder.example.com", "1,240"] },
+					{ cells: ["Wholesale", alone, "190"] },
+					{ cells: ["Seasonal", longerThanALine, "86"] },
+				]}
+			/>
+		</div>
+	);
+}
+
+/** A row's cell under the given column, found by the row's name. */
+function cellOf(root: HTMLElement, rowName: string, column: number) {
+	const row = within(root)
+		.getAllByRole("row")
+		.find((each) => within(each).queryByRole("rowheader", { name: rowName })) as HTMLElement;
+	return within(row).getAllByRole("cell")[column - 1] as HTMLElement;
 }
 
 /**
@@ -339,19 +428,12 @@ function lengthenPastLabel(cell: Element) {
  */
 export const StackedLabelsOnPhone: Story = {
 	globals: pin("phone"),
-	args: {
-		columns: hostColumns,
-		rows: [
-			{ cells: ["Alder Street", "alder.example.com", "1,240"] },
-			{ cells: ["Wholesale", fitsAlone, "190"] },
-			{ cells: ["Seasonal", longerThanALine, "86"] },
-		],
-	},
-	play: async ({ canvas, step }) => {
-		const ordinary = canvas.getByRole("cell", { name: "alder.example.com" });
-		const alone = canvas.getByRole("cell", { name: fitsAlone });
-		const longest = canvas.getByRole("cell", { name: longerThanALine });
-		lengthenPastLabel(alone);
+	render: () => <MeasuredHosts />,
+	play: async ({ canvas, canvasElement, step }) => {
+		const ordinary = cellOf(canvasElement, "Alder Street", 1);
+		const longest = cellOf(canvasElement, "Seasonal", 1);
+		await waitFor(() => expect(cellOf(canvasElement, "Wholesale", 1).textContent).not.toBe(""));
+		const alone = cellOf(canvasElement, "Wholesale", 1);
 		const oneLine = labelHeight(ordinary);
 		await step("every label holds one line, however long the fact beside it", async () => {
 			for (const cell of canvas.getAllByRole("cell")) {
@@ -375,6 +457,187 @@ export const StackedLabelsOnPhone: Story = {
 			await expectNoSidewaysScroll();
 		});
 	},
+};
+
+/** The same addresses on the narrowest phone a site still meets. */
+export const StackedLabelsOnSmallPhone: Story = {
+	...StackedLabelsOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** The bakery's pages, what the month's note says of each, and its visits. */
+const noteColumns: DataTableColumn[] = [
+	{ label: "Page" },
+	{ label: "Note" },
+	{ label: "Visits", align: "right" },
+];
+
+/** A note of many short words, several lines long beside its label at any phone's width. */
+const longNote =
+	"Most visits came from the map listing on Saturday mornings, and the order ahead link drew more taps than the phone number did in every week of the month, the last one most of all.";
+
+/**
+ * A fact of several words on a phone takes the room beside its label and
+ * wraps between its words there, every line starting past the label, never
+ * dropping under it and never breaking a word.
+ */
+export const ValueWrapsBesideLabelOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: noteColumns,
+		rows: [{ cells: ["Order ahead", longNote, "610"] }, { cells: ["Menu", "Steady", "860"] }],
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const note = cellOf(canvasElement, "Order ahead", 1);
+		const rects = textRects(note);
+		await expect(lines(note)).toBeGreaterThan(1);
+		// Its first line is the label's line, not the one under it.
+		await expect(textTop(note) - note.getBoundingClientRect().top).toBeLessThan(labelHeight(note));
+		// Every line starts past the label: the words wrap in a column beside it.
+		for (const rect of rects)
+			await expect(rect.left).toBeGreaterThanOrEqual(besideLabel(note) - 0.5);
+		await expect(brokenWords(note)).toEqual([]);
+		await expect(note.getBoundingClientRect().right).toBeLessThanOrEqual(
+			canvas.getByRole("table").getBoundingClientRect().right + 0.5,
+		);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same note on the narrowest phone a site still meets. */
+export const ValueWrapsBesideLabelOnSmallPhone: Story = {
+	...ValueWrapsBesideLabelOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** The bakery's pages, how their visits moved, and a figure with a small unit. */
+const trendColumns: DataTableColumn[] = [{ label: "Page" }, { label: "Visits" }];
+
+/**
+ * A value cell drawn as several elements: an icon, the figure, and a small
+ * unit long enough to wrap, so a cell whose parts were laid out one by one
+ * would leave the unit on a line of its own.
+ */
+const trendRows: DataTableRow[] = [
+	{
+		cells: [
+			"Home",
+			{
+				display: (
+					<>
+						{/* The base sheet draws an svg as a block; an icon set in a line of words says so. */}
+						<ArrowUp size={14} role="img" aria-label="Up" style={{ display: "inline" }} />
+						<strong>1,240</strong>{" "}
+						<small>visits, up from 1,180 the month before and the most since the spring menu</small>
+					</>
+				),
+				sort: 1240,
+			},
+		],
+	},
+	{ cells: ["Menu", { display: <strong>860</strong>, sort: 860 }] },
+];
+
+/**
+ * A cell of several parts on a phone (an icon, its figure, and the figure's
+ * unit) reads as one run of words beside its label: the three start on one
+ * line, in order, and the unit wraps beside the label after them.
+ */
+export const IconAndFigureTogetherOnPhone: Story = {
+	globals: pin("phone"),
+	args: { columns: trendColumns, rows: trendRows },
+	play: async ({ canvasElement }) => {
+		const cell = cellOf(canvasElement, "Home", 1);
+		const icon = within(cell).getByRole("img", { name: "Up" }).getBoundingClientRect();
+		const figure = textRects(within(cell).getByText("1,240"))[0] as DOMRect;
+		const unit = textRects(within(cell).getByText(/^visits, up from/))[0] as DOMRect;
+		await expect(shareALine(icon, figure)).toBe(true);
+		await expect(shareALine(figure, unit)).toBe(true);
+		await expect(icon.right).toBeLessThanOrEqual(figure.left + 0.5);
+		await expect(figure.right).toBeLessThanOrEqual(unit.left + 0.5);
+		// The run starts on the label's own line, beside it.
+		await expect(icon.left).toBeGreaterThanOrEqual(besideLabel(cell) - 0.5);
+		await expect(icon.top - cell.getBoundingClientRect().top).toBeLessThan(labelHeight(cell));
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same cell on the narrowest phone a site still meets. */
+export const IconAndFigureTogetherOnSmallPhone: Story = {
+	...IconAndFigureTogetherOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/**
+ * An address with no break in it, wider than a whole line on a phone: it
+ * drops under its label and breaks inside itself, staying inside the table
+ * and the screen.
+ */
+export const UnbreakableValueOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: hostColumns,
+		rows: [
+			{ cells: ["Seasonal", longerThanALine, "86"] },
+			{ cells: ["Alder Street", "alder.example.com", "1,240"] },
+		],
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const cell = cellOf(canvasElement, "Seasonal", 1);
+		const table = canvas.getByRole("table");
+		await expect(textTop(cell) - cell.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			labelHeight(cell),
+		);
+		await expect(lines(cell)).toBeGreaterThan(1);
+		for (const rect of textRects(cell)) {
+			await expect(rect.right).toBeLessThanOrEqual(table.getBoundingClientRect().right + 0.5);
+		}
+		const box = table.parentElement as HTMLElement;
+		await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same address on the narrowest phone a site still meets. */
+export const UnbreakableValueOnSmallPhone: Story = {
+	...UnbreakableValueOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** A column label of one word, longer than a whole row on any phone. */
+const longLabel =
+	"Wholesaleandcafereordersplacedthroughthecounterportalfortheautumnmenuandthewintermenu";
+
+/**
+ * A column label of one word wider than the whole row breaks inside the
+ * word rather than run past the screen. The labels beside it, which fit,
+ * still hold one line whole.
+ */
+export const LongLabelWordOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: [{ label: "Page" }, { label: longLabel }, { label: "Visits", align: "right" }],
+		rows: [{ cells: ["Wholesale", "190", "86"] }],
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const long = cellOf(canvasElement, "Wholesale", 1);
+		const short = cellOf(canvasElement, "Wholesale", 2);
+		const table = canvas.getByRole("table");
+		await expect(labelHeight(long)).toBeGreaterThan(labelHeight(short) * 1.5);
+		await expect(labelWidth(long)).toBeLessThanOrEqual(rowRoom(long) + 0.5);
+		await expect(long.getBoundingClientRect().right).toBeLessThanOrEqual(
+			table.getBoundingClientRect().right + 0.5,
+		);
+		const box = table.parentElement as HTMLElement;
+		await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same label on the narrowest phone a site still meets. */
+export const LongLabelWordOnSmallPhone: Story = {
+	...LongLabelWordOnPhone,
+	globals: pin("smallPhone"),
 };
 
 /** The bakery site's pages over a month, and the visits, forms, and calls each drew. */

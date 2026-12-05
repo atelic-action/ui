@@ -1234,23 +1234,26 @@
 		text-align: left;
 		font-weight: var(--weight-regular);
 	}
-	/* A fact and its label share a line while both fit. When they do not,
-	   the fact drops under its label before it breaks a word, and breaks
-	   inside a word only when it is wider than a line of its own. */
+	/* A stacked cell is two pieces on a wrapping line: its label, drawn
+	   from the column, and its value, the one box (.data-table-value) that
+	   holds whatever the cell holds. The label's first line and the value's
+	   share a baseline, as words in a sentence do. */
 	.atelic-ui .data-table td {
 		display: inline-flex;
 		flex-wrap: wrap;
-		align-items: center;
+		align-items: baseline;
 		gap: 2px 6px;
 		font-variant-numeric: tabular-nums;
 	}
-	/* The label keeps its words whole and never gives its room to the fact
-	   beside it: it holds one line, and a label of several words wraps only
-	   between them, only when the row is too narrow for it. */
+	/* The label keeps its words whole and never gives its room to the value
+	   beside it: it holds one line, a label of several words wraps only
+	   between them when the row is too narrow for it, and a label of one
+	   word wider than the whole row breaks inside it rather than run past
+	   the screen. */
 	.atelic-ui .data-table td::before {
 		flex: none;
 		max-width: 100%;
-		overflow-wrap: normal;
+		overflow-wrap: break-word;
 		white-space: normal;
 		content: attr(data-label);
 		font-family: var(--font-mono);
@@ -1258,6 +1261,18 @@
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--neutral-500);
+	}
+	/* The value takes the rest of its label's line and wraps between its own
+	   words there, its child nodes running together as ordinary inline
+	   content. Its least width is its longest word (break-word leaves that
+	   width alone, where the table's anywhere would shrink it to a letter),
+	   so it drops under its label only when that word cannot fit beside it;
+	   held to the cell's width, a word wider than a whole line breaks inside
+	   itself and stays on the screen (Component Rule 5). */
+	.atelic-ui .data-table-value {
+		flex: 1 1 0px;
+		max-width: 100%;
+		overflow-wrap: break-word;
 	}
 	/* The total: the last row, in the table's foot, set apart from the rows
 	   it sums by a rule over it and a tint. Stacked, it is a row like the
@@ -1408,6 +1423,15 @@
 		}
 		.atelic-ui .data-table td::before {
 			content: none;
+		}
+		/* Wide and in print, the value's box is a plain block filling its
+		   cell, which lays out as if its content sat in the td: the td's
+		   alignment, wrap, and type reach it unchanged, and it keeps a box a
+		   test can measure. */
+		.atelic-ui .data-table-value {
+			display: block;
+			max-width: none;
+			overflow-wrap: inherit;
 		}
 		.atelic-ui .data-table th:last-child,
 		.atelic-ui .data-table td:last-child {

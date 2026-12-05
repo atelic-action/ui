@@ -2,6 +2,24 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.12.0
+
+A Stacked Table's Value Wraps Beside Its Label, and Its Parts Stay Together (ATE-741).
+
+No prop, class, token, or export changes, so this is a minor release; the one markup change is a box added inside each figure cell, below.
+
+### What Every Site Sees
+
+1. On a phone, where a `DataTable` stacks each row, a value of several words takes the room beside its label and wraps between its words there, every line starting past the label. 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen.
+2. A cell of several parts (an icon beside a figure, a figure with a small unit, a `DataTableValueCell` whose `display` draws more than one element) reads as one run of words, its parts no longer landing on different lines of the cell.
+3. A label sits on the baseline of its value's first line, where it was centered on the value.
+4. A column label of one word wider than the whole row breaks inside the word rather than run past the screen. A label that fits the row holds its words whole, as before.
+5. On a wide screen and in print nothing moves: the table stories, a total row, a ranked column, linked and hinted headings, and an emphasized column among them, draw the same pixels as in 10.9.2.
+
+### What a Site Must Do
+
+Each figure cell's content now sits in one box, `div.data-table-value`, inside its `td`; the first column's `th`, the row's name, is unchanged. A site rule written against the cell's own children (`.data-table td > *`, `td > svg`, `td > strong`) now meets that box instead of the content, and moves to `.data-table-value > *`. A site test that finds a cell's words with `getByText` gets the box rather than the `td`, which is its `closest("td")`, or the cell found by its role. An icon set in a line of words in a cell is still drawn as a block by the base sheet, as before, unless the site sets it inline.
+
 ## 10.11.0
 
 Nothing to do for a site; left out, each new prop leaves its section as it was (ATE-792).
