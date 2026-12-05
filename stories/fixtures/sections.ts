@@ -119,6 +119,140 @@ export const longestReview: ReviewItem = {
 	tags: ["Bread", "Cakes"],
 };
 
+/** One invented review for the paged wall: a name, a quote, a date, and a tag. */
+const extra = (by: string, quote: string, date: string, tag: string, n?: number): ReviewItem => ({
+	quote,
+	by,
+	rating: 5,
+	date,
+	tags: [tag],
+	...(n ? { sourceURL: `https://reviews.example.com/${n}` } : {}),
+});
+
+/**
+ * Twenty six reviews, the four above and twenty two more, for a wall paged
+ * by rows: three presses on a tablet's two across, two on a desktop's
+ * three. Ten are Bread, eight Pastry, five Wholesale, and three Cakes.
+ */
+export const manyReviews: ReviewItem[] = [
+	...reviews,
+	extra("Lena V.", "The seeded rye toasts like nothing else in town.", "2026-10-28", "Bread", 6),
+	extra(
+		"Theo B.",
+		"Kouign amann on a Sunday is the whole reason I get up.",
+		"2026-10-21",
+		"Pastry",
+		7,
+	),
+	extra(
+		"Ruth A.",
+		"Their focaccia fed a table of twelve and nobody left a crumb.",
+		"2026-10-12",
+		"Bread",
+	),
+	extra(
+		"Sam K.",
+		"We switched our cafe's bread to them and our regulars noticed in a week.",
+		"2026-10-03",
+		"Wholesale",
+		8,
+	),
+	extra("Ines F.", "The pear tart is gone by ten, so I am there by nine.", "2026-09-27", "Pastry"),
+	extra(
+		"Gus M.",
+		"A baguette with a crust that shatters and a crumb that does not.",
+		"2026-09-19",
+		"Bread",
+		9,
+	),
+	extra(
+		"Yara P.",
+		"Our wedding cake was the best thing at the wedding, and the band was good.",
+		"2026-09-08",
+		"Cakes",
+	),
+	extra("Noor H.", "The rye starter they sold me is still alive a year on.", "2026-08-30", "Bread"),
+	extra(
+		"Cal D.",
+		"Croissants that leave flakes all down your coat, as they should.",
+		"2026-08-22",
+		"Pastry",
+		10,
+	),
+	extra("Bea S.", "Standing order every morning, never short a loaf.", "2026-08-14", "Wholesale"),
+	extra(
+		"Ezra L.",
+		"The country loaf keeps three days on the counter and is still good toast.",
+		"2026-07-30",
+		"Bread",
+	),
+	extra(
+		"Mae W.",
+		"Cardamom buns worth the drive from the far side of Fairhaven.",
+		"2026-07-19",
+		"Pastry",
+		11,
+	),
+	extra(
+		"Ollie R.",
+		"Bread so good I stopped baking my own, and I was proud of mine.",
+		"2026-07-07",
+		"Bread",
+	),
+	extra(
+		"Juno T.",
+		"They baked the cake for our shop's tenth year and it said so in icing.",
+		"2026-06-29",
+		"Cakes",
+		12,
+	),
+	extra(
+		"Ravi C.",
+		"The danish are the right amount of sweet, which is not very.",
+		"2026-06-11",
+		"Pastry",
+	),
+	extra(
+		"Ada N.",
+		"Their sandwich loaves hold up to the lunch rush in our deli.",
+		"2026-05-31",
+		"Wholesale",
+		13,
+	),
+	extra(
+		"Milo G.",
+		"The olive loaf is the one I bring to every dinner party.",
+		"2026-05-22",
+		"Bread",
+	),
+	extra(
+		"Tess J.",
+		"Morning buns warm from the oven at seven are worth the alarm.",
+		"2026-05-03",
+		"Pastry",
+	),
+	extra(
+		"Hugo E.",
+		"Our catering orders arrive early and counted right.",
+		"2026-04-26",
+		"Wholesale",
+	),
+	extra(
+		"Iris Q.",
+		"Plain white sandwich bread that tastes like something.",
+		"2026-04-12",
+		"Bread",
+		14,
+	),
+	extra("Abe Z.", "The almond croissant is a meal, and I treat it as one.", "2026-03-28", "Pastry"),
+	extra(
+		"Vera K.",
+		"A sourdough pan loaf that makes the best grilled cheese I know.",
+		"2026-03-09",
+		"Bread",
+	),
+];
+
 export const faqCategories: FAQCategory[] = [
 	{
 		id: "ordering",

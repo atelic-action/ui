@@ -2,7 +2,7 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
-## 10.12.0
+## 10.13.0
 
 A Stacked Table's Value Wraps Beside Its Label, Level With It (ATE-741).
 
@@ -10,21 +10,27 @@ No prop, token, or export changes, so this is a minor release. The one markup ch
 
 ### What Every Site Sees
 
-The stacked layout last changed in 10.9.2; these are the changes from 10.11.0, all on a phone, where a `DataTable` stacks each row.
+The stacked layout last changed in 10.9.2; these are the changes from 10.12.0, all on a phone, where a `DataTable` stacks each row.
 
 1. A value of several words takes the room beside its label and wraps between its words there, every line starting past the label, where 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen. A word set inside an element of the value (a link, a bold figure) breaks beside the label rather than drop under it, so that a box a site sets as a flex or grid box of its own, a link set as a chip, narrows to the line instead of running past the screen.
-2. A cell of several parts reads as one run of words in one line: an icon and its figure, a figure and its unit, and whatever a site's own component draws, with the spaces between them kept as written. 10.11.0 laid each part out on its own, so a fixed gap stood in for the space between two parts and a long part could land on a line of its own.
+2. A cell of several parts reads as one run of words in one line: an icon and its figure, a figure and its unit, and whatever a site's own component draws, with the spaces between them kept as written. 10.12.0 laid each part out on its own, so a fixed gap stood in for the space between two parts and a long part could land on a line of its own.
 3. An icon in a value sits in its line, centered on it and beside its words, where the base sheet draws every icon as a block. An icon alone, or a box a site sets with an icon first (a mark and its words), sits level with the label.
 4. A label sits level with the first line of its value, where it was centered on the whole value, so beside a value of several lines it stays on the first.
 5. A column label of one word wider than the whole row breaks inside the word rather than run past the screen, its lines as close as a label's own type sets them. A label that fits the row holds its words whole, as before.
 6. A cell whose component draws nothing shows its label alone, with no blank line beside it and no dash; a cell that is empty should be given `null`, which draws the dash and is heard as the column's empty label.
-7. On a wide screen and in print nothing moves: every table draws the same pixels as in 10.11.0.
+7. On a wide screen and in print nothing moves: every table draws the same pixels as in 10.12.0.
 
 ### What a Site Must Do
 
 Nothing, unless a site styles or tests a cell's direct children, and none of the practice's sites or packages do (checked 2026-12-05 against `main` of artifact, marketing, artifacts, template-marketing, template-application, and atelic-me).
 
 A site that does: a rule written against a figure cell's own children (`.data-table td > *`, `td > svg`, `td > strong`) now meets the value box instead of the content, so it moves to `.data-table-value > *`. A test that finds a cell's words with `getByText` and expects the `td` gets the box, or the element inside it; reach the cell with `closest("td")`, or find it by its role. The first column's `th`, the row's name, has no box and is unchanged.
+
+## 10.12.0
+
+Nothing to do for a site; left out, the new props leave the wall as it was (ATE-792).
+
+1. `ReviewWall` takes `rows`, to show a few rows at a time behind Load more. The first view is `rows` full rows at whatever width the wall is drawn (three across on a desktop, two on a tablet), and each press of the Load more button shows as many again until every review is out, when the button goes. A phone's first view is `phoneRows` cards, five by default, and each press shows as many more. `moreLabel` sets the button's words and `shownLabel` what a screen reader hears after a press. A press moves focus to the first card it showed, and a new filter or sort starts the result at its first view. Every card still ships in the prerendered HTML, and with JavaScript off the whole wall shows with no button. To page a reviews page: `<ReviewWall band items={reviews} rows={3} />`.
 
 ## 10.11.0
 
