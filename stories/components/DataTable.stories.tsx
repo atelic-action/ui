@@ -8,6 +8,7 @@ import {
 	type DataTableRow,
 	Delta,
 	Rank,
+	StarRating,
 } from "../../src/components";
 import { longURL, queryColumns, queryRows } from "../fixtures/primitives";
 import { inWrap } from "../primitives/support";
@@ -600,6 +601,105 @@ export const UnbreakableValueOnPhone: Story = {
 export const UnbreakableValueOnSmallPhone: Story = {
 	...UnbreakableValueOnPhone,
 	globals: pin("smallPhone"),
+};
+
+/**
+ * The same address as a link a site sets as a flex box of its own, the way
+ * a chip or a link with an icon is set: the box narrows to the line and the
+ * address breaks inside it, so nothing runs past the table or the screen.
+ */
+export const UnbreakableLinkBoxOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: hostColumns,
+		rows: [
+			{
+				cells: [
+					"Seasonal",
+					<a key="seasonal" href="/hosts/seasonal" style={{ display: "inline-flex", gap: 4 }}>
+						{longerThanALine}
+					</a>,
+					"86",
+				],
+			},
+			{ cells: ["Alder Street", "alder.example.com", "1,240"] },
+		],
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const cell = cellOf(canvasElement, "Seasonal", 1);
+		const table = canvas.getByRole("table").getBoundingClientRect();
+		const link = within(cell).getByRole("link").getBoundingClientRect();
+		await expect(link.right).toBeLessThanOrEqual(table.right + 0.5);
+		await expect(lines(cell)).toBeGreaterThan(1);
+		for (const rect of textRects(cell)) {
+			await expect(rect.right).toBeLessThanOrEqual(table.right + 0.5);
+		}
+		await expect(table.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 0.5);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** The same link on the narrowest phone a site still meets. */
+export const UnbreakableLinkBoxOnSmallPhone: Story = {
+	...UnbreakableLinkBoxOnPhone,
+	globals: pin("smallPhone"),
+};
+
+/** Where each star of a rating is drawn, measured from the box of the star it sits in. */
+function starOffsets(rating: Element) {
+	return Array.from(rating.querySelectorAll(".star-rating-star svg"), (svg) => {
+		const star = (svg.closest(".star-rating-star") as Element).getBoundingClientRect();
+		const drawn = svg.getBoundingClientRect();
+		return [drawn.left - star.left, drawn.top - star.top, drawn.width, drawn.height].map(
+			(n) => Math.round(n * 10) / 10,
+		);
+	});
+}
+
+/** The star sizes a rating is drawn at in the story below: small, the default, and large. */
+const starSizes = [14, 24, 40];
+
+/**
+ * A component that sets its own icons, a `StarRating`, in a stacked cell on
+ * a phone: at each size its stars are drawn exactly as the same rating draws
+ * them outside a table, the table's rule for icons in a value leaving them
+ * where the component puts them.
+ */
+export const StarRatingInCellOnPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		columns: [{ label: "Page" }, { label: "Rating" }],
+		rows: starSizes.map((size) => ({
+			cells: [
+				`${size} px`,
+				<StarRating key={size} value={3.5} size={size} label={`Inside at ${size}`} />,
+			],
+		})),
+	},
+	render: (args) => (
+		<>
+			<DataTable {...args} />
+			{starSizes.map((size) => (
+				<p key={size}>
+					<StarRating value={3.5} size={size} label={`Outside at ${size}`} />
+				</p>
+			))}
+		</>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		for (const size of starSizes) {
+			const inside = within(cellOf(canvasElement, `${size} px`, 1)).getByRole("img", {
+				name: new RegExp(`^Inside at ${size}:`),
+			});
+			const outside = canvas.getByRole("img", { name: new RegExp(`^Outside at ${size}:`) });
+			const drawn = starOffsets(inside);
+			await expect(drawn).toHaveLength(10);
+			await expect(drawn).toEqual(starOffsets(outside));
+			await expect(inside.getBoundingClientRect().height).toBe(
+				outside.getBoundingClientRect().height,
+			);
+		}
+	},
 };
 
 /** A column label of one word, longer than a whole row on any phone. */

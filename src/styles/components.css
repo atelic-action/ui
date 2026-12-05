@@ -1291,6 +1291,16 @@
 		max-width: 100%;
 		overflow-wrap: break-word;
 	}
+	/* Each element in the value may break a word anywhere, so a box a site
+	   sets as a flex or grid box of its own (a link set as a chip) narrows to
+	   the line rather than hold its longest word whole and run past the
+	   screen (Component Rule 5). The cost: a word too long to sit beside the
+	   label breaks there when it is set in an element, where plain words in
+	   the value drop under the label first. A component's own rule wins over
+	   this one, which has no weight past the root. */
+	.atelic-ui :where(.data-table-value > *) {
+		overflow-wrap: anywhere;
+	}
 	/* Stacked, an icon in the value is set in its line of words, centered
 	   on it, where the base sheet draws every icon as a block: an icon
 	   before a figure sits beside it, and an icon alone still gives the

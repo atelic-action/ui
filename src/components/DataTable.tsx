@@ -152,7 +152,8 @@ function compare(a: number | string, b: number | string): number {
  * its parts (an icon and a figure, a figure and its unit) held together as
  * one run of words; it drops under its label only when its longest word
  * cannot fit beside it, and breaks inside a word only when that word is
- * wider than a line. It renders sorted by `defaultSort` on the server and
+ * wider than a line. A word set inside an element of the value breaks
+ * beside the label instead, so a box of a site's own narrows to the line. It renders sorted by `defaultSort` on the server and
  * sorts in place once the page is live.
  *
  * Stacked, a label sits level with the first line of its value, and an

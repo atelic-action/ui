@@ -10,15 +10,15 @@ No prop, token, or export changes, so this is a minor release. The one markup ch
 
 ### What Every Site Sees
 
-The stacked layout last changed in 10.9.2; these are the changes from 10.10.0, all on a phone, where a `DataTable` stacks each row.
+The stacked layout last changed in 10.9.2; these are the changes from 10.11.0, all on a phone, where a `DataTable` stacks each row.
 
-1. A value of several words takes the room beside its label and wraps between its words there, every line starting past the label, where 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen.
-2. A cell of several parts reads as one run of words in one line: an icon and its figure, a figure and its unit, and whatever a site's own component draws, with the spaces between them kept as written. 10.10.0 laid each part out on its own, so a fixed gap stood in for the space between two parts and a long part could land on a line of its own.
+1. A value of several words takes the room beside its label and wraps between its words there, every line starting past the label, where 10.9.2 dropped the whole value under its label. A value drops under its label only when its longest word cannot fit beside it, and a word wider than a whole line still breaks inside itself, inside the screen. A word set inside an element of the value (a link, a bold figure) breaks beside the label rather than drop under it, so that a box a site sets as a flex or grid box of its own, a link set as a chip, narrows to the line instead of running past the screen.
+2. A cell of several parts reads as one run of words in one line: an icon and its figure, a figure and its unit, and whatever a site's own component draws, with the spaces between them kept as written. 10.11.0 laid each part out on its own, so a fixed gap stood in for the space between two parts and a long part could land on a line of its own.
 3. An icon in a value sits in its line, centered on it and beside its words, where the base sheet draws every icon as a block. An icon alone, or a box a site sets with an icon first (a mark and its words), sits level with the label.
 4. A label sits level with the first line of its value, where it was centered on the whole value, so beside a value of several lines it stays on the first.
 5. A column label of one word wider than the whole row breaks inside the word rather than run past the screen, its lines as close as a label's own type sets them. A label that fits the row holds its words whole, as before.
 6. A cell whose component draws nothing shows its label alone, with no blank line beside it and no dash; a cell that is empty should be given `null`, which draws the dash and is heard as the column's empty label.
-7. On a wide screen and in print nothing moves: every table draws the same pixels as in 10.10.0.
+7. On a wide screen and in print nothing moves: every table draws the same pixels as in 10.11.0.
 
 ### What a Site Must Do
 
