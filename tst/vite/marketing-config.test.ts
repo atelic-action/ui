@@ -16,6 +16,7 @@ vi.mock("@vitejs/plugin-react", () => ({
 import {
 	buildRelease,
 	environmentPlugin,
+	isPagePath,
 	marketingBasePath,
 	marketingConfig,
 	NOT_FOUND_PAGE,
@@ -24,7 +25,7 @@ import {
 
 interface StartOptions {
 	router?: { basepath: string };
-	prerender: { enabled: boolean; crawlLinks: boolean };
+	prerender: { enabled: boolean; crawlLinks: boolean; filter: (page: { path: string }) => boolean };
 	pages: Array<{ path: string }>;
 	sitemap: { enabled: boolean; host: string };
 }
@@ -35,6 +36,23 @@ function start(config: UserConfig): StartOptions {
 	const plugins = (config.plugins ?? []) as Array<Plugin & { options?: StartOptions }>;
 	return plugins[0].options as StartOptions;
 }
+
+describe("isPagePath", () => {
+	it("keeps the crawler off a file in public, where a prerendered page would overwrite it", () => {
+		expect(isPagePath({ path: "/images/licenses/denver.webp" })).toBe(false);
+		expect(isPagePath({ path: "/files/guide.pdf" })).toBe(false);
+		expect(isPagePath({ path: "/proto/images/shot.png" })).toBe(false);
+		expect(isPagePath({ path: "/images/shot.png?v=2" })).toBe(false);
+	});
+
+	it("lets every page through, a dotted folder and a hash link among them", () => {
+		expect(isPagePath({ path: "/" })).toBe(true);
+		expect(isPagePath({ path: "/licenses" })).toBe(true);
+		expect(isPagePath({ path: "/blog/first-post/" })).toBe(true);
+		expect(isPagePath({ path: "/v1.2/notes" })).toBe(true);
+		expect(isPagePath({ path: "/#services" })).toBe(true);
+	});
+});
 
 describe("marketingConfig", () => {
 	it("brings TanStack Start and React, in that order", () => {
@@ -55,7 +73,7 @@ describe("marketingConfig", () => {
 		const options = start(config);
 		expect(config.base).toBe("/");
 		expect(options.router).toBeUndefined();
-		expect(options.prerender).toEqual({ enabled: true, crawlLinks: true });
+		expect(options.prerender).toEqual({ enabled: true, crawlLinks: true, filter: isPagePath });
 		expect(options.pages).toEqual([NOT_FOUND_PAGE, { path: "/blog/first-post" }]);
 		expect(options.sitemap).toEqual({ enabled: true, host: "https://summit.example.com" });
 	});

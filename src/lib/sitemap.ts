@@ -10,19 +10,29 @@
  * and keeps the first entry per resulting URL, so a page reached only through
  * a section link or its slashed form still stays listed. The root keeps its
  * slash.
+ *
+ * A link to a file a site ships from `public/` (a scan, a brochure) lands
+ * there the same way. A file is not a page, so any `<loc>` whose last segment
+ * ends in an extension is dropped and counted apart.
  */
 
 const URL_BLOCK = /[ \t]*<url>[\s\S]*?<\/url>\s*/g;
 const LOC = /<loc>([^<]*)<\/loc>/;
+const FILE = /\/[^/]*\.[a-z0-9]+$/i;
 const TRAILING_SLASH = /^(\w+:\/\/[^/]+\/.*?[^/])\/+$/;
 
-export function dedupeSitemap(xml: string): { xml: string; removed: number } {
+export function dedupeSitemap(xml: string): { xml: string; removed: number; files: number } {
 	const seen = new Set<string>();
 	let removed = 0;
+	let files = 0;
 	const cleaned = xml.replace(URL_BLOCK, (block) => {
 		const match = block.match(LOC);
 		if (!match) return block;
 		const loc = match[1].split("#")[0].replace(TRAILING_SLASH, "$1");
+		if (FILE.test(new URL(loc).pathname)) {
+			files++;
+			return "";
+		}
 		if (seen.has(loc)) {
 			removed++;
 			return "";
@@ -30,5 +40,5 @@ export function dedupeSitemap(xml: string): { xml: string; removed: number } {
 		seen.add(loc);
 		return block.replace(LOC, () => `<loc>${loc}</loc>`);
 	});
-	return { xml: cleaned, removed };
+	return { xml: cleaned, removed, files };
 }

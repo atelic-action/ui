@@ -1,6 +1,6 @@
 /**
- * Strips `#fragment` and trailing slash duplicates out of the built
- * dist/client/sitemap.xml. A step of a marketing site's `bun run build`, after
+ * Strips `#fragment` and trailing slash duplicates, and any file a page
+ * links, out of the built dist/client/sitemap.xml. A step of a marketing site's `bun run build`, after
  * vite writes the sitemap; the logic and its reasoning live in
  * src/lib/sitemap.ts. A site with a base path ships no sitemap
  * (`marketingConfig` turns it off), so there is nothing to clean.
@@ -21,7 +21,10 @@ export function main(cwd: string = process.cwd()): void {
 		console.log(`[sitemap] ${SITEMAP} not built (base path set), nothing to clean`);
 		return;
 	}
-	const { xml, removed } = dedupeSitemap(readFileSync(path, "utf8"));
+	const { xml, removed, files } = dedupeSitemap(readFileSync(path, "utf8"));
 	writeFileSync(path, xml);
-	console.log(`[sitemap] ${SITEMAP} (${removed} duplicate URL${removed === 1 ? "" : "s"} removed)`);
+	const dropped = files ? `, ${files} file${files === 1 ? "" : "s"} dropped` : "";
+	console.log(
+		`[sitemap] ${SITEMAP} (${removed} duplicate URL${removed === 1 ? "" : "s"} removed${dropped})`,
+	);
 }
