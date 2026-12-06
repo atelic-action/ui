@@ -159,4 +159,104 @@ describe("CTASection", () => {
 		expect(wrap?.lastElementChild).toHaveClass("cta-row");
 		expect(container.querySelector(".cta-footnote")).toBeNull();
 	});
+
+	// The markup 10.13.0 rendered, held byte for byte with neither image nor align.
+	it("renders the 10.13.0 markup with neither an image nor an alignment", () => {
+		const { container } = render(
+			<CTASection
+				site={site}
+				eyebrow="Eb"
+				title="Close"
+				lead="Lead"
+				secondary={{ label: "Two", href: "https://x.example.com", newTab: true }}
+				footnote="Small"
+				surface="default"
+			/>,
+		);
+		expect(container.innerHTML).toBe(
+			'<section class="section final-cta"><div class="wrap center"><p class="eyebrow center">Eb</p><h2>Close</h2><p class="lead cta-lead">Lead</p><div class="cta-row center"><a href="/book" class="btn btn-primary btn-lg">Book<span class="arrow" aria-hidden="true">→</span></a><a href="https://x.example.com" class="btn btn-ghost btn-lg" target="_blank" rel="noopener">Two</a></div><p class="muted cta-footnote">Small</p></div></section>',
+		);
+	});
+
+	const promo = {
+		src: "/images/promo.png",
+		alt: "Refer a friend for a gift card",
+		width: 1920,
+		height: 1372,
+	};
+
+	it("sets the words beside a picture, left aligned, the words first", () => {
+		const { container } = render(
+			<CTASection site={site} eyebrow="Eb" title="Refer a friend" image={promo} />,
+		);
+		const section = container.querySelector("section");
+		expect(section).toHaveClass("final-cta", "is-start", "has-media");
+		expect(section).not.toHaveClass("flip");
+		const split = section?.querySelector(".wrap.final-cta-split");
+		expect(split?.children).toHaveLength(2);
+		const [copy, media] = Array.from(split?.children ?? []);
+		expect(copy).toHaveClass("final-cta-copy");
+		expect(copy).not.toHaveClass("center");
+		expect(copy.querySelector(".eyebrow")).not.toHaveClass("center");
+		expect(copy.querySelector(".cta-row")).not.toHaveClass("center");
+		expect(media).toHaveClass("final-cta-media");
+		const picture = screen.getByRole("img", { name: promo.alt });
+		expect(media).toContainElement(picture);
+		expect(picture).toHaveAttribute("width", "1920");
+		expect(picture).toHaveAttribute("height", "1372");
+		expect(picture).toHaveAttribute("loading", "lazy");
+		expect(picture.parentElement).toHaveStyle({ aspectRatio: "1920 / 1372" });
+	});
+
+	it("defaults the alignment to center without a picture and start with one, either overridable", () => {
+		const centered = render(<CTASection site={site} title="A" />);
+		expect(centered.container.querySelector("section")).not.toHaveClass("is-start");
+		expect(centered.container.querySelector(".wrap")).toHaveClass("center");
+		centered.unmount();
+
+		const start = render(<CTASection site={site} eyebrow="Eb" title="B" align="start" />);
+		expect(start.container.querySelector("section")).toHaveClass("is-start");
+		expect(start.container.querySelector("section")).not.toHaveClass("has-media");
+		expect(start.container.querySelector(".wrap")).not.toHaveClass("center");
+		expect(start.container.querySelector(".eyebrow")).not.toHaveClass("center");
+		expect(start.container.querySelector(".cta-row")).not.toHaveClass("center");
+		start.unmount();
+
+		const pictured = render(<CTASection site={site} title="C" image={promo} align="center" />);
+		expect(pictured.container.querySelector("section")).not.toHaveClass("is-start");
+		expect(pictured.container.querySelector(".final-cta-copy")).toHaveClass("center");
+		expect(pictured.container.querySelector(".cta-row")).toHaveClass("center");
+	});
+
+	it("makes the picture a link named by its alt when given an href", () => {
+		render(
+			<CTASection
+				site={site}
+				title="Refer a friend"
+				image={{ ...promo, href: "https://refer.example.com/", newTab: true }}
+			/>,
+		);
+		const link = screen.getByRole("link", { name: promo.alt });
+		expect(link).toHaveAttribute("href", "https://refer.example.com/");
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveAttribute("rel", "noopener");
+		expect(link).toContainElement(screen.getByRole("img", { name: promo.alt }));
+	});
+
+	it("draws a plain picture, no link, without an href", () => {
+		render(<CTASection site={site} title="Refer a friend" image={promo} flip />);
+		expect(screen.getByRole("img", { name: promo.alt }).closest("a")).toBeNull();
+		expect(screen.queryByRole("link", { name: promo.alt })).toBeNull();
+		expect(document.querySelector("section")).toHaveClass("flip");
+	});
+
+	it("holds the picture's place with its shot brief until it exists", () => {
+		const { container } = render(
+			<CTASection site={site} title="Refer a friend" placeholder="Referral card" />,
+		);
+		expect(container.querySelector("section")).toHaveClass("has-media", "is-start");
+		const brief = screen.getByText("Referral card");
+		expect(brief).toHaveClass("ph");
+		expect(brief).toHaveStyle({ aspectRatio: "4 / 3" });
+	});
 });

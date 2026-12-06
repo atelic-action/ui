@@ -256,6 +256,53 @@
 		font-size: 0.85rem;
 		color: var(--neutral-600);
 	}
+	/* Left aligned (10.14.0): the eyebrow, title, lead, actions, and small
+	   print all start at the column's left edge. The component drops the
+	   centering classes (the wrap's text-align, the eyebrow's, the action
+	   row's justify-content); the lead's auto margins are undone here. */
+	.atelic-ui .final-cta.is-start .cta-lead {
+		margin-inline: 0;
+	}
+	/* With a picture (10.14.0): stacked, the words over the picture; from
+	   900px, where FeatureDetail splits, two equal columns with its gap, the
+	   picture centered against the words. The words' column is the container
+	   the title's size fits (--heading-fit), as a feature row's copy is. */
+	.atelic-ui .final-cta-split {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 36px;
+		align-items: center;
+	}
+	.atelic-ui .final-cta-split > * {
+		min-width: 0;
+	}
+	.atelic-ui .final-cta-copy {
+		container-type: inline-size;
+	}
+	@media (min-width: 900px) {
+		.atelic-ui .final-cta-split {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			gap: 64px;
+		}
+		.atelic-ui .final-cta.flip .final-cta-media {
+			order: -1;
+		}
+	}
+	/* The picture carries words of its own, so it is shown whole: never
+	   cropped, letterboxed on the frame's well if its file and its stated
+	   size disagree. It outranks the frame's cover by coming later in the
+	   site's import order, at the same specificity. */
+	.atelic-ui .final-cta-media img {
+		object-fit: contain;
+	}
+	.atelic-ui .final-cta-media-link {
+		display: block;
+		border-radius: var(--radius-lg);
+	}
+	.atelic-ui .final-cta-media-link:focus-visible {
+		outline: 2px solid var(--primary);
+		outline-offset: 4px;
+	}
 
 	/* ---- ComparisonTable (comparison-table.css) ---- */
 	/* ComparisonTable: a graded before and after.

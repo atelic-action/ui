@@ -68,7 +68,7 @@ export {
 } from "./ContactInfoCard";
 export { ContactSection, type ContactSectionProps } from "./ContactSection";
 export { type Credential, CredentialList, type CredentialListProps } from "./CredentialList";
-export { CTASection, type CTASectionProps } from "./CTASection";
+export { CTASection, type CTASectionImage, type CTASectionProps } from "./CTASection";
 export {
 	EMBED_WAIT_MS,
 	EmbeddedScriptFrame,
