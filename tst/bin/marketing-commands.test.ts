@@ -96,4 +96,21 @@ describe("the marketing commands", () => {
 		expect(off.status).toBe(0);
 		expect(off.stdout).toContain("skipped");
 	});
+
+	it("atelic-check-forms fails each form with no SITE_URL and passes every form on the off switch", () => {
+		const unset = run("atelic-check-forms", site, {
+			SITE_URL: "",
+			CANARY_FORMS: "contact,schedule",
+		});
+		expect(unset.status).toBe(1);
+		expect(unset.stderr).toContain("[check-forms] contact: FAIL: SITE_URL is not set");
+		expect(unset.stderr).toContain("[check-forms] schedule: FAIL: SITE_URL is not set");
+
+		const off = run("atelic-check-forms", site, {
+			SITE_URL: "https://canary.invalid",
+			CANARY_FORMS: "contact,schedule",
+		});
+		expect(off.status).toBe(0);
+		expect(off.stdout).toContain("[check-forms] schedule: skipped");
+	});
 });

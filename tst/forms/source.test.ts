@@ -1,6 +1,8 @@
 // @vitest-environment node
+
 import { createContact, PLAIN_FIELDS, readFields } from "../../src/forms/contact";
 import { type Source, sourceField } from "../../src/forms/source";
+import { isLogEnvelope } from "./ingest";
 
 const FROM = "Summit Movement Studio <forms@example.com>";
 const DSN = "https://abc@o1.ingest.us.sentry.io/1";
@@ -151,7 +153,7 @@ describe("a choice through the endpoint", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		return vi
 			.mocked(fetch)
-			.mock.calls.filter(([url]) => String(url).startsWith(INGEST))
+			.mock.calls.filter(([url, init]) => String(url).startsWith(INGEST) && !isLogEnvelope(init))
 			.map(([, init]) => String(init?.body));
 	};
 

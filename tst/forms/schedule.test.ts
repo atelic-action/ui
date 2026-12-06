@@ -1,4 +1,5 @@
 // @vitest-environment node
+
 import type { Guard } from "../../src/forms/guard";
 import { type DestinationResult, refused, type Submission } from "../../src/forms/relay";
 import {
@@ -10,6 +11,7 @@ import {
 	type ScheduleFields,
 	scheduleConfigProblems,
 } from "../../src/forms/schedule";
+import { attributesOf, logsIn, type SentLog } from "./ingest";
 
 const FROM = "Alder Roofing <forms@example.com>";
 
@@ -436,10 +438,102 @@ describe("createScheduleRequest", () => {
 		expect(response.status).toBe(500);
 	});
 
-	it("quietly drops a honeypot catch", async () => {
+	it("quietly drops a filled trap with no guard", async () => {
 		const response = await POST(request({ ...VALID, company: "Bots Inc" }));
 		expect(response.status).toBe(200);
 		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("delivers a filled trap the guard passed, confirmation and all, as autofill fills it for people", async () => {
+		const crm = { name: "crm", send: vi.fn(async () => ({ status: "delivered" }) as const) };
+		const handler = createScheduleRequest({
+			from: FROM,
+			config: CONFIG,
+			now: NOW,
+			guard: passing(),
+			confirmation: {},
+			destinations: [crm],
+		});
+		const response = await handler(
+			request({ ...VALID, company: "Example Company", turnstile: "token" }),
+		);
+		await expect(response.json()).resolves.toEqual({ ok: true, receipt: true });
+		expect(crm.send).toHaveBeenCalledOnce();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("drops a filled trap the guard could not vouch for, or sent with no token, behind the quiet success", async () => {
+		const check = vi.fn(
+			async () => ({ status: "unanswered", cause: new Error("no answer") }) as const,
+		);
+		const handler = createScheduleRequest({
+			from: FROM,
+			config: CONFIG,
+			now: NOW,
+			guard: { name: "test", tokenKey: "turnstile", check },
+			confirmation: {},
+		});
+		const unvouched = await handler(
+			request({ ...VALID, company: "Example Company", turnstile: "token" }),
+		);
+		await expect(unvouched.json()).resolves.toEqual({ ok: true, receipt: true });
+		expect(check).toHaveBeenCalledOnce();
+		const tokenless = await handler(request({ ...VALID, company: "Example Company" }));
+		await expect(tokenless.json()).resolves.toEqual({ ok: true, receipt: false });
+		// No check is spent on a trap no token could pass.
+		expect(check).toHaveBeenCalledOnce();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("writes one log per request, with route schedule and nothing the customer typed", async () => {
+		const INGEST = "https://o1.ingest.us.sentry.io/api/1/envelope/";
+		vi.stubEnv("VITE_SENTRY_DSN", "https://abc@o1.ingest.us.sentry.io/1");
+		const handler = createScheduleRequest({
+			from: FROM,
+			config: CONFIG,
+			now: NOW,
+			guard: passing(),
+			confirmation: {},
+		});
+		await handler(request({ ...VALID, turnstile: "token" }));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const calls = vi.mocked(fetch).mock.calls as [unknown, RequestInit | undefined][];
+		const logs = logsIn(calls, INGEST);
+		expect(logs).toHaveLength(1);
+		const log = logs[0] as SentLog;
+		expect(log.body).toBe("Form submission: schedule delivered");
+		expect(attributesOf(log)).toMatchObject({
+			route: "schedule",
+			outcome: "delivered",
+			trap: "empty",
+			guard: "passed",
+			receipt: true,
+			status: 200,
+			"destination.email.result": "delivered",
+		});
+		const written = JSON.stringify(log);
+		for (const value of [
+			"Dana",
+			"Whitfield",
+			"dana@example.com",
+			"555",
+			"418 Alder",
+			"north side",
+			"fall fair",
+			"office@example.com",
+		]) {
+			expect(written).not.toContain(value);
+		}
+		vi.mocked(fetch).mockClear();
+		await handler(request({ ...VALID, company: "Example Company" }));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const dropped = logsIn(
+			vi.mocked(fetch).mock.calls as [unknown, RequestInit | undefined][],
+			INGEST,
+		);
+		expect(dropped.map((one) => [one.body, one.level])).toEqual([
+			["Form submission: schedule dropped as spam", "warn"],
+		]);
 	});
 
 	it("refuses what the guard calls a bot before anyone sees it", async () => {

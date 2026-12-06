@@ -72,8 +72,8 @@ describe("relay", () => {
 
 		expect(result.taken).toBe(true);
 		expect(result.legs).toEqual([
-			{ destination: "email", result: delivered, attempts: 1 },
-			{ destination: "crm", result: { status: "duplicate" }, attempts: 1 },
+			{ destination: "email", result: delivered, attempts: 1, ms: expect.any(Number) },
+			{ destination: "crm", result: { status: "duplicate" }, attempts: 1, ms: expect.any(Number) },
 		]);
 		expect(email.send).toHaveBeenCalledWith(SUBMISSION, expect.objectContaining({ attempt: 1 }));
 		expect(await reports()).toHaveLength(0);
@@ -90,7 +90,12 @@ describe("relay", () => {
 		await vi.advanceTimersByTimeAsync(8000);
 		const result = await running;
 		expect(result.taken).toBe(true);
-		expect(result.legs[1]).toEqual({ destination: "fast", result: delivered, attempts: 1 });
+		expect(result.legs[1]).toEqual({
+			destination: "fast",
+			result: delivered,
+			attempts: 1,
+			ms: expect.any(Number),
+		});
 	});
 
 	it("tries a down destination once more after the wait, and takes the second answer", async () => {
@@ -108,7 +113,7 @@ describe("relay", () => {
 		);
 		expect(result).toEqual({
 			taken: true,
-			legs: [{ destination: "email", result: delivered, attempts: 2 }],
+			legs: [{ destination: "email", result: delivered, attempts: 2, ms: expect.any(Number) }],
 		});
 		expect(await reports()).toHaveLength(0);
 	});
@@ -164,6 +169,34 @@ describe("relay", () => {
 		expect(sent).toHaveLength(1);
 		expect(sent[0]?.event.tags).toMatchObject({ destination: "crm", reason: "refused" });
 		expect(sent[0]?.envelope).toContain("Form relay: crm refused the submission");
+		expect(sent[0]?.event.level).toBe("error");
+	});
+
+	it("reports a caveat on a filed lead as a warning, and a refusal beside it as an error", async () => {
+		const crm = scripted("crm", {
+			status: "delivered",
+			warning: new Error("the lead was filed without its appointment"),
+		});
+		const other = scripted("other", refused(new Error("other answered 422")));
+		const result = await relay(SUBMISSION, [crm, other]);
+		expect(result.taken).toBe(true);
+		const sent = await reports();
+		const caveat = sent.find(({ envelope }) =>
+			envelope.includes("took the submission, unconfirmed"),
+		);
+		const refusal = sent.find(({ envelope }) => envelope.includes("other refused the submission"));
+		expect(caveat?.event.level).toBe("warning");
+		expect(caveat?.event.tags).toMatchObject({ destination: "crm", reason: "unconfirmed" });
+		expect(refusal?.event.level).toBe("error");
+	});
+
+	it("says how long each destination took, both tries and the wait included", async () => {
+		const email = scripted("email", new Error("socket hang up"), delivered);
+		const running = relay(SUBMISSION, [email], { retryWaitMs: 1000 });
+		await vi.advanceTimersByTimeAsync(1000);
+		const result = await running;
+		expect(result.legs[0]?.attempts).toBe(2);
+		expect(result.legs[0]?.ms).toBeGreaterThanOrEqual(1000);
 	});
 
 	it("counts a throw as down and tries again", async () => {
@@ -376,12 +409,14 @@ describe("relay", () => {
 
 describe("legError", () => {
 	it("is nothing for a leg that was taken", () => {
-		expect(legError({ destination: "email", result: delivered, attempts: 1 })).toBeUndefined();
+		expect(
+			legError({ destination: "email", result: delivered, attempts: 1, ms: 0 }),
+		).toBeUndefined();
 	});
 
 	it("keeps the cause, so a report carries the chain", () => {
 		const cause = new Error("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND") });
-		const error = legError({ destination: "email", result: down(cause), attempts: 2 });
+		const error = legError({ destination: "email", result: down(cause), attempts: 2, ms: 0 });
 		expect(error?.cause).toBe(cause);
 	});
 });

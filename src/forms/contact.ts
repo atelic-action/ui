@@ -7,18 +7,34 @@
  *     from: "Summit Movement Studio <forms@atelic.me>",
  *   });
  *
- * The handler reads the body, drops a honeypot catch behind a quiet success,
- * checks each listed field by its kind, asks the site's guard whether a
- * person sent it (when the site names one), and hands the submission to the
- * form relay: the office's email through Resend first, then the site's other
- * destinations, all at once. The visitor is answered 200 when any
- * destination took the submission and 502 only when none did, 400 when a
- * field is refused, 500 when it cannot deliver at all, and 403 when the
- * guard refused it. The order is the body, the honeypot, the canary, the
- * fields, whether it can deliver, the guard, the relay, then the receipt, so
- * a submission about to be refused, or a deploy that cannot deliver, costs no
- * check and spends no token. With a receipt turned on, a submission the
- * guard passed and a destination took gets a receipt sent to the visitor.
+ * The handler reads the body, checks each listed field by its kind, asks
+ * the site's guard whether a person sent it (when the site names one), and
+ * hands the submission to the form relay: the office's email through Resend
+ * first, then the site's other destinations, all at once. The visitor is
+ * answered 200 when any destination took the submission and 502 only when
+ * none did, 400 when a field is refused, 500 when it cannot deliver at all,
+ * and 403 when the guard refused it. The order is the body, the canary, the
+ * spam trap when nothing could vouch for it, the fields, whether it can
+ * deliver, the guard, the spam trap when the guard did not pass it, the
+ * relay, then the receipt, so a submission about to be refused, or a deploy
+ * that cannot deliver, costs no check and spends no token. With a receipt
+ * turned on, a submission the guard passed and a destination took gets a
+ * receipt sent to the visitor.
+ *
+ * The spam trap (10.14.0): the form's hidden field, posted as `company`. A
+ * browser's autofill can fill it for a real person, so a filled trap never
+ * drops a submission the guard passed: it is delivered like any other. A
+ * filled trap with no passing check (no guard, a canary, no token, or a
+ * guard that could not answer) is dropped behind a quiet 200, the answer a
+ * real send with the same token would usually get, and a bad token is
+ * still refused with 403.
+ *
+ * Logs (10.14.0): every request whose body was read writes one structured
+ * log to Sentry Logs after its answer (`logSubmission` in `./endpoint.ts`),
+ * naming the outcome, the trap, the guard, each destination's result and
+ * time, whether the receipt went, the status, and the total time, and never
+ * a field of the submission. A drop as spam is logged at `warn`, a failure
+ * at `error`, the rest at `info`.
  *
  * Env (set on the Vercel project):
  * - RESEND_API_KEY        sending only Resend API key
@@ -70,13 +86,18 @@ import { fieldRows, LOOK, rowsTable, shownWords, words } from "./emailParts.js";
 import {
 	addresses,
 	askGuard,
+	guardCouldVouch,
 	isProduction,
 	json,
 	keyNamespace,
+	logSubmission,
+	quietSuccess,
 	reportVerdict,
+	type SubmissionOutcome,
 	sameSecret,
 	sendCopy,
 	shouldRenewID,
+	submissionRecord,
 	verdictKey,
 } from "./endpoint.js";
 import { type Guard, TURNSTILE_TOKEN_KEY } from "./guard.js";
@@ -476,8 +497,8 @@ export function officeEmail(
 const FORM_KEYS = ["firstName", "lastName", "phone", "address", "services", "consent", "source"];
 
 /**
- * The keys the endpoint reads for itself: `company` is the honeypot, whose
- * any value drops the submission, `canary` carries the canary's token,
+ * The keys the endpoint reads for itself: `company` is the spam trap, whose
+ * any value drops a submission the guard did not pass, `canary` carries the canary's token,
  * `turnstile` the guard's token, and `submissionID` the id the browser made
  * for this fill (`lib/submissionId`). A site's field under any of them would
  * be lost without a word.
@@ -539,6 +560,7 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 
 	return withErrorReporting(
 		async (request: Request): Promise<Response> => {
+			const started = Date.now();
 			let data: unknown;
 			try {
 				data = await request.json();
@@ -547,22 +569,15 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 			}
 			// A body of JSON that is not an object (null, a number, a list) is as
 			// malformed as one that does not parse, and must not reach the field
-			// reads below.
+			// reads below. Neither writes a log: there is no submission to record.
 			if (!isRecord(data)) return json(400, { ok: false, error: "Invalid request body." });
 
-			// Honeypot: a bot that fills it gets the same quiet success a real
-			// send with the same token would usually get, a receipt when the
-			// endpoint sends one and a token came, so it never adapts. It is caught before
-			// everything else, so a bot that fills it costs no check.
-			// ContactForm runs the same predicate to keep the catch out of the
-			// lead event.
-			if (isHoneypotFilled(data.company)) {
-				const token = guard ? data[guard.tokenKey] : undefined;
-				return json(200, {
-					ok: true,
-					receipt: Boolean(receipt) && typeof token === "string" && token !== "",
-				});
-			}
+			// From here every answer writes the submission's one log, after it.
+			const record = submissionRecord(tags.route, isHoneypotFilled(data.company), started);
+			const finish = (outcome: SubmissionOutcome, response: Response): Response => {
+				logSubmission(record, outcome, response.status);
+				return response;
+			};
 
 			const canaryToken = process.env.CONTACT_CANARY_TOKEN;
 			const canary =
@@ -575,13 +590,27 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 			// got before. The guard is handed an id of this request alone beside
 			// it, so a token checked on a resubmit is checked as it always was.
 			const id = submissionIDOf(data[SUBMISSION_ID_KEY]);
+			record.id = id;
 			const requestID = crypto.randomUUID();
 			const namespace = keyNamespace(request);
+
+			// The spam trap: a filled one never loses a person the guard vouches
+			// for, since a browser's autofill can fill it. A filled trap no check
+			// can pass (no guard, a canary, no token) is dropped here, before
+			// anything costs a check, behind the quiet success a real send with
+			// the same token would usually get, so a bot never adapts. One the
+			// guard may still pass waits for its answer below. ContactForm runs
+			// the same predicates to keep a drop out of the lead event.
+			if (record.trap === "filled" && !guardCouldVouch(guard, canary, data)) {
+				if (guard && !canary) record.guard = "unanswered";
+				return finish("spam", quietSuccess(Boolean(receipt), guard, data));
+			}
 
 			// The fields first: a submission about to be refused for what was
 			// written costs no check and spends no token.
 			const read = readFields(data, fields, !canary);
-			if ("refusal" in read) return json(400, { ok: false, error: read.refusal });
+			if ("refusal" in read)
+				return finish("invalid", json(400, { ok: false, error: read.refusal }));
 
 			// Whether the endpoint can deliver at all, before the guard, so a
 			// deploy that cannot deliver spends no check.
@@ -598,7 +627,10 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 				// With no key there is no email to send, but a destination beside
 				// it is independent of it and still gets the submission.
 				if (others.length === 0) {
-					return json(500, { ok: false, error: "The contact form isn't configured yet." });
+					return finish(
+						"failed",
+						json(500, { ok: false, error: "The contact form isn't configured yet." }),
+					);
 				}
 			}
 			const canaryTo = addresses(process.env.CONTACT_CANARY_TO);
@@ -609,7 +641,10 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 						{ request, tags },
 					);
 				}
-				return json(500, { ok: false, error: "The contact canary isn't configured yet." });
+				return finish(
+					"failed",
+					json(500, { ok: false, error: "The contact canary isn't configured yet." }),
+				);
 			}
 
 			// The guard: a canary skips it, since a token cannot be made without
@@ -626,10 +661,18 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 					request,
 				);
 				if (verdict.status === "failed") {
-					return json(403, { ok: false, code: "guard", error: GUARD_REFUSAL });
+					record.guard = "refused";
+					return finish("refused", json(403, { ok: false, code: "guard", error: GUARD_REFUSAL }));
 				}
 				checked = verdict.status === "passed";
+				record.guard = checked ? "passed" : "unanswered";
 				reportVerdict(verdict, guard, data, request, tags);
+			}
+
+			// A filled trap the guard did not vouch for is dropped behind the
+			// quiet success; one it passed is a person, delivered like any other.
+			if (record.trap === "filled" && checked !== true) {
+				return finish("spam", quietSuccess(Boolean(receipt), guard, data));
 			}
 
 			// A choice answered off its list was read as not given. The visitor
@@ -722,20 +765,24 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 				request,
 				tags,
 			});
+			record.legs = result.legs;
 
 			if (!result.taken) {
 				// `renew` tells the form to make a new id, when every destination
 				// definitely refused, so the next try is not refused for its key.
-				return json(502, {
-					ok: false,
-					error: "Sending failed. Please try again in a moment.",
-					...(shouldRenewID(result) && { renew: true }),
-				});
+				return finish(
+					"failed",
+					json(502, {
+						ok: false,
+						error: "Sending failed. Please try again in a moment.",
+						...(shouldRenewID(result) && { renew: true }),
+					}),
+				);
 			}
 			if (canary) {
 				const sent = result.legs[0]?.result;
 				const id = sent && sent.status !== "failed" ? (sent.reference ?? null) : null;
-				return json(200, { ok: true, id, to: to.join(", ") });
+				return finish("canary", json(200, { ok: true, id, to: to.join(", ") }));
 			}
 
 			// The receipt: only behind a guard that passed, never for a canary,
@@ -761,7 +808,8 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 					what: "Form receipt",
 				});
 			}
-			return json(200, { ok: true, receipt: sentReceipt });
+			record.receipt = sentReceipt;
+			return finish("delivered", json(200, { ok: true, receipt: sentReceipt }));
 		},
 		{ tags },
 	);

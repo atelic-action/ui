@@ -194,8 +194,8 @@ export const HoneypotStaysEmpty: Story = {
 			await userEvent.tab();
 			await expect(send(canvas)).toHaveFocus();
 		});
-		await step("a screen reader finds no Company field", async () => {
-			await expect(canvas.queryByRole("textbox", { name: "Company" })).toBeNull();
+		await step("a screen reader finds no trap field", async () => {
+			await expect(canvas.queryByRole("textbox", { name: "Leave this empty" })).toBeNull();
 		});
 		await step("a human send carries it empty", async () => {
 			await fillIn(canvas, userEvent);
@@ -207,13 +207,14 @@ export const HoneypotStaysEmpty: Story = {
 };
 
 /**
- * A bot fills the honeypot: the relay still gets it (and answers with the
- * same quiet success), the bot sees the thank you, and no lead is counted.
+ * A bot fills the trap with no guard token: the relay still gets it (and
+ * answers with the same quiet success), the bot sees the thank you, and no
+ * lead is counted.
  */
 export const HoneypotCatchesABot: Story = {
 	play: async ({ canvas, userEvent }) => {
 		await fillIn(canvas, userEvent);
-		const company = canvas.getByLabelText("Company", { selector: "input" });
+		const company = canvas.getByLabelText("Leave this empty", { selector: "input" });
 		await userEvent.type(company, "Spam Co");
 		await userEvent.click(send(canvas));
 		await waitFor(() => expect(relay).toHaveBeenCalledOnce());

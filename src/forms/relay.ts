@@ -21,7 +21,10 @@
  *
  * A report is tagged with the caller's tags (the endpoints' `route`), the
  * `destination`, and the `reason` (`refused`, `down`, or `unconfirmed` for a
- * destination that took the submission with a `warning`), and says whether
+ * destination that took the submission with a `warning`). A refused or down
+ * destination is reported at level `error`; one that took the submission
+ * with a warning at level `warning`, since the lead was filed and a caveat on
+ * it must never read as an outage (10.14.0). A report says whether
  * it refused, was down on both tries, or was down on its one try, with the
  * cause chained under it. A report never carries the submission, and the
  * destination's own words pass through `scrub`, which takes out anything
@@ -34,6 +37,7 @@
 import {
 	reportServerError,
 	reportServerErrorLater,
+	type ServerReportLevel,
 	scrub,
 	type WaitUntilContext,
 } from "../monitoring/server.js";
@@ -155,6 +159,8 @@ export interface Leg {
 	result: DestinationResult;
 	/** How many tries were made. */
 	attempts: 1 | 2;
+	/** How long the destination took, both tries and the wait between, in milliseconds (10.14.0). */
+	ms: number;
 }
 
 export interface RelayResult {
@@ -256,17 +262,22 @@ async function runLeg<Fields>(
 	deadline: AbortSignal,
 	deadlineMs: number,
 ): Promise<Leg> {
+	const started = Date.now();
+	const leg = (result: DestinationResult, attempts: 1 | 2): Leg => ({
+		destination: destination.name,
+		result,
+		attempts,
+		ms: Date.now() - started,
+	});
 	const first = await attemptOnce(destination, submission, 1, deadline, deadlineMs);
-	if (first.status !== "failed" || first.reason === "refused") {
-		return { destination: destination.name, result: first, attempts: 1 };
-	}
+	if (first.status !== "failed" || first.reason === "refused") return leg(first, 1);
 	// Down: one more try after the wait, unless the destination turned it off
 	// or the deadline leaves no room.
 	if (destination.retry === false || !(await waitWithin(retryWaitMs, deadline))) {
-		return { destination: destination.name, result: first, attempts: 1 };
+		return leg(first, 1);
 	}
 	const second = await attemptOnce(destination, submission, 2, deadline, deadlineMs);
-	return { destination: destination.name, result: second, attempts: 2 };
+	return leg(second, 2);
 }
 
 /** The error a failed leg is reported as: the destination, what happened, and why. */
@@ -316,10 +327,11 @@ export async function relay<Fields>(
 	const taken = legs.some((leg) => isTaken(leg.result));
 	const held: Promise<boolean>[] = [];
 	for (const leg of legs) {
-		const report = (error: Error, reason: string) => {
+		const report = (error: Error, reason: string, level: ServerReportLevel = "error") => {
 			const sent = {
 				request: options.request,
 				tags: { ...options.tags, destination: leg.destination, reason },
+				level,
 			};
 			if (taken) reportServerErrorLater(error, { ...sent, context: options.context });
 			else held.push(reportServerError(error, sent));
@@ -337,6 +349,8 @@ export async function relay<Fields>(
 					},
 				),
 				"unconfirmed",
+				// The lead was filed: a caveat on it is a doubt, never an outage.
+				"warning",
 			);
 		}
 	}

@@ -503,11 +503,13 @@ Every site reports its errors to Sentry, errors only and never performance traci
 
 1. **The early catcher.** `ErrorCatcherScript`, placed first among the root route's `<head>` scripts, holds the errors thrown before the app's own JavaScript runs, up to the cap its file states, so an early error is not lost (`src/monitoring/catcher.ts` and `src/monitoring/ErrorCatcherScript.tsx`).
 2. **The start function.** `startErrorReporting` from `@atelic-action/ui/monitoring` loads the Sentry browser SDK after first paint and replays what the catcher held (`src/monitoring/start.ts`; the SDK's setup and its weight are in `src/monitoring/sdk.ts`). `AppErrorBoundary` and `routerErrorOptions()` (below) hand a render crash to the same buffer. A site spreads `routerErrorOptions()` so that a route with its own error component still reports. The package carries `@sentry/browser`, so a site needs no Sentry dependency of its own.
-3. **The server reporter.** `@atelic-action/ui/monitoring/server`, built like the gate so a Vercel function imports it uncompiled: `reportServerError`, `reportServerErrorLater`, `withErrorReporting`, `refusalError`, and `reportRefusedResponse`, each with when to reach for it, in `src/monitoring/server.ts`. The gate's middleware reports anything it throws on its own.
+3. **The server reporter.** `@atelic-action/ui/monitoring/server`, built like the gate so a Vercel function imports it uncompiled: `reportServerError`, `reportServerErrorLater`, `withErrorReporting`, `refusalError`, and `reportRefusedResponse`, each with when to reach for it, in `src/monitoring/server.ts`. A report is an error unless its caller gives another `level`; the form relay sends a caveat on a filed lead as a warning, so it never reads as an outage (10.14.0). The gate's middleware reports anything it throws on its own.
+
+**Logs.** The same file sends structured logs to Sentry Logs through the same envelope transport and DSN, with no SDK: `logServerEvent` and `logServerEventLater` (10.14.0), which follow Sentry's logs protocol (develop.sentry.dev, SDK telemetry, logs). A log is a record of what happened, never a report of a fault. The form endpoints write one per submission ([The Form Relay](#the-form-relay)); with no DSN nothing is sent, and a log that cannot be sent never changes an answer.
 
 **The launch check.** Once reporting has started, `window.__atelicErrors.test()` in the browser's console throws an error from the package's own code on the next turn, uncaught, named "Atelic error reporting launch check: thrown on purpose from @atelic-action/ui" (`LAUNCH_CHECK_MESSAGE`). Run it on a site's first production deploy: the error should reach Sentry under the deploy's release and environment with a readable, source mapped stack. A stack of minified names means the upload did not run.
 
-**What is captured:** uncaught errors and unhandled rejections in the browser, from before first paint on; render crashes `AppErrorBoundary` catches, and with `routerErrorOptions()` any a route's own boundary catches; a function's or the middleware's throw, and whatever a function reports by hand. **What is not:** performance, sessions, replays, breadcrumbs, console output, and the expected misses (a contact form's validation answer, a malformed or expired gate cookie). **Privacy:** a server report carries the request's method, its path with no query string, and its user agent, and nothing else from the request: never a body, never another header. A browser report is cut the same way before it leaves the page: the page's URL and each stack frame's file lose their query string and fragment, the referrer goes, and the user agent is the one header kept. A contact form's request holds a person's name, address, and message.
+**What is captured:** uncaught errors and unhandled rejections in the browser, from before first paint on; render crashes `AppErrorBoundary` catches, and with `routerErrorOptions()` any a route's own boundary catches; a function's or the middleware's throw, and whatever a function reports by hand; and one log for each form submission, which carries no field of it. **What is not:** performance, sessions, replays, breadcrumbs, console output, and the expected misses (a contact form's validation answer, a malformed or expired gate cookie). **Privacy:** a server report carries the request's method, its path with no query string, and its user agent, and nothing else from the request: never a body, never another header. A browser report is cut the same way before it leaves the page: the page's URL and each stack frame's file lose their query string and fragment, the referrer goes, and the user agent is the one header kept. A contact form's request holds a person's name, address, and message.
 
 | Variable | Where | What it does |
 |---|---|---|
@@ -665,7 +667,13 @@ const crm: Destination<ContactFields> = {
 };
 ```
 
-The receipt repeats nothing the visitor wrote unless a site turns `copy` on, by decision: the address is whatever was typed into the form, and a solved challenge proves a browser, not that the address is the typist's, so a receipt that repeated the visitor's words would let anyone send their own text, under the business's name, to any inbox.
+**The spam trap.** Each form draws a field no person sees, posted as `company`. A browser's autofill or a password manager can fill a hidden field for a real person, so the input is named for nothing autofill fills and carries every hint browsers and password managers honor, and a filled trap never drops a submission the guard passed: it is delivered like any other (10.14.0). A filled trap no check passed (no guard, no token, a guard that could not answer) is dropped behind the quiet 200 it always got, and the drop is logged. The rule and its order are on `createContact`; the input's names and hints are in `src/lib/honeypot.ts`.
+
+**One log per submission.** Each endpoint writes one structured log to Sentry Logs after its answer for every request whose body it could read: "Form submission: contact delivered", with the outcome, the trap, the guard, each destination's result and time, whether the visitor's copy went, the status, and the total time, at `warn` for a drop as spam, `error` for a failure, and `info` otherwise (10.14.0). It never carries a name, an address, a number, or a message; what it holds is on `submissionAttributes` in `src/forms/endpoint.ts`.
+
+**The receipt's words.** A site can word the whole receipt through its options, a greeting by first name, its own paragraphs, and a closing over the signature, with nothing written for one site; a site that sets none gets the receipt it always got (10.14.0). The options are on `ReceiptOptions` in `src/forms/receipt.ts`.
+
+The receipt repeats nothing the visitor wrote unless a site turns `copy` on, or a `greeting` names them by their first name alone, by decision: the address is whatever was typed into the form, and a solved challenge proves a browser, not that the address is the typist's, so a receipt that repeated the visitor's words would let anyone send their own text, under the business's name, to any inbox.
 
 A site turns the guard, the receipt, and the form's `guard` on together, only when a Turnstile key is set, and its Preview environment gets no Turnstile keys; why, and Cloudflare's test keys for a local run, are on `turnstileGuard`. The marketing template's `api/contact.ts` and contact page are the wiring to copy; the examples above show the pieces, not the switch.
 
@@ -683,7 +691,7 @@ A site turns the guard, the receipt, and the form's `guard` on together, only wh
 |---|---|
 | `RESEND_API_KEY` | The sending only Resend key. Unset, it is reported on production alone, and the form answers 500 unless the site names another destination, which still gets the submission |
 | `CONTACT_TO` | The inbox for inquiries, or several split by commas. Unset, the practice's inbox |
-| `CONTACT_CANARY_TOKEN`, `CONTACT_CANARY_TO` | The canary's shared secret and the inbox its submissions land in |
+| `CONTACT_CANARY_TOKEN`, `CONTACT_CANARY_TO` | The canary's shared secret and the inbox its submissions land in, for every form's canary |
 | `TURNSTILE_SECRET_KEY` | The Turnstile widget's secret, read by `turnstileGuard`. Unset, every submission is let through unchecked with no receipt, and it is reported on production alone |
 
 ## Schedule Requests
@@ -751,7 +759,9 @@ export const POST = createScheduleRequest({
 });
 ```
 
-What it checks and in what order, the office's email, the customer's `confirmation`, the canary, and every answer it gives are on `createScheduleRequest` and `ScheduleRequestOptions` in `src/forms/schedule.ts`, and what a destination receives is `ScheduleFields` beside them. State `"api/schedule.ts": { "maxDuration": 15 }` in `vercel.json`, as for the contact form.
+What it checks and in what order, the office's email, the customer's `confirmation`, the canary, and every answer it gives are on `createScheduleRequest` and `ScheduleRequestOptions` in `src/forms/schedule.ts`, and what a destination receives is `ScheduleFields` beside them. The spam trap and the one log per request follow the contact endpoint's rules ([The Form Relay](#the-form-relay)), the log's `route` being `schedule`. State `"api/schedule.ts": { "maxDuration": 15 }` in `vercel.json`, as for the contact form.
+
+**The canary.** `atelic-check-forms` with `CANARY_FORMS=contact,schedule` checks the schedule endpoint every day as `atelic-contact-canary` checks the contact one, its inbox held to `SCHEDULE_EXPECTED_TO` (or `CONTACT_EXPECTED_TO` when that is unset) ([The Commands](#the-commands)).
 
 **The calendar** (`@atelic-action/ui/forms/calendar`) is one implementation read by the form in the browser and the endpoint on the server, so a day the form offers is a day the endpoint takes; its rules are in `src/forms/calendar.ts`.
 
@@ -828,6 +838,7 @@ The package installs the scripts every artifact site used to carry as files, so 
 | `atelic-check-base-path` | Fails the build when a root path in `dist/client` lacks the base path, or `vercel.json` lacks (or strays from) the two rewrites a based cut needs; a `VITE_BASE_PATH` rehearsal only warns about `vercel.json` off Vercel | Last step of a marketing site's `build` |
 | `atelic-check-images` | Fails the build when `public/images` holds an image over 250 KB, a PNG over 64 KB, or a JPEG that is not a sharing card (`og.jpg` or `<name>-og.jpg`): every photo ships as WebP at about 2x its rendered width (template-marketing's CLAUDE.md, Image budget) | First step of a marketing site's `build` |
 | `atelic-contact-canary` | Posts a token bearing test message to `$SITE_URL/api/contact` and passes only on a Resend id and the expected destination (`CONTACT_EXPECTED_TO`, `CONTACT_CANARY_TOKEN`); a `.invalid` `SITE_URL` is the off switch | `check:contact`, run daily by the canary workflow |
+| `atelic-check-forms` | Runs that canary against each form `CANARY_FORMS` names (`contact`, `schedule`, split by commas; `contact` when unset) and fails when any fails. Reads `SITE_URL`, `CONTACT_CANARY_TOKEN`, `CONTACT_EXPECTED_TO`, and `SCHEDULE_EXPECTED_TO` (the schedule form's inbox, `CONTACT_EXPECTED_TO` when unset); no canary reaches a CRM (10.14.0) | `check:forms`, run daily by the canary workflow in place of `check:contact` |
 
 A site's scripts, whole:
 
@@ -988,7 +999,8 @@ export default marketingConfig({ site, pages: [{ path: "/blog/first-post" }] });
 {
 	"build": "tsc -b && vite build && cp dist/client/404/index.html dist/client/404.html && atelic-clean-sitemap && atelic-stamp-health && atelic-check-base-path",
 	"check:links": "atelic-check-links",
-	"check:contact": "atelic-contact-canary"
+	"check:contact": "atelic-contact-canary",
+	"check:forms": "atelic-check-forms"
 }
 ```
 

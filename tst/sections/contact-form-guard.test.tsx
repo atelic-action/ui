@@ -191,6 +191,29 @@ describe("ContactForm with the guard", () => {
 		expect(scripts()).toHaveLength(0);
 	});
 
+	it("counts the lead of a trap autofill filled when a token went with it, the guard's to judge", async () => {
+		fakeTurnstile();
+		const onLead = vi.fn();
+		render(<ContactForm {...BASE} onLead={onLead} guard={GUARD} />);
+		fillIn();
+		change("Leave this empty", "Example Company");
+		send();
+		await screen.findByText("Thank you.");
+		expect(posted()).toMatchObject({ company: "Example Company", turnstile: "token-1" });
+		expect(onLead).toHaveBeenCalledOnce();
+	});
+
+	it("skips the lead of a filled trap sent with no token, which the endpoint drops", async () => {
+		const onLead = vi.fn();
+		render(<ContactForm {...BASE} onLead={onLead} />);
+		fillIn();
+		change("Leave this empty", "Example Company");
+		send();
+		await screen.findByText("Thank you.");
+		expect(posted().company).toBe("Example Company");
+		expect(onLead).not.toHaveBeenCalled();
+	});
+
 	it("posts the challenge's token as turnstile, and spends it after every submit", async () => {
 		const api = fakeTurnstile();
 		render(<ContactForm {...BASE} guard={GUARD} />);
