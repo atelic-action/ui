@@ -1536,6 +1536,12 @@
 		border-color: var(--primary);
 		box-shadow: 0 0 0 4px var(--primary-focus-ring);
 	}
+	/* On an opener on the primary fill (10.16.0) the primary border and ring
+	   would blend into the fill, so focus takes the opener's words. */
+	.atelic-ui .page-hero[data-ground="primary"] .resource-search:focus-within {
+		border-color: var(--on-primary);
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--on-primary) 45%, transparent);
+	}
 	.atelic-ui .resource-search > svg {
 		width: 18px;
 		height: 18px;
@@ -1581,6 +1587,12 @@
 		font-size: 0.95rem;
 		color: var(--primary-ink, var(--primary));
 	}
+	/* On an opener on the primary fill (10.16.0), the browse all link takes
+	   the opener's words, --on-primary, where the primary's ink would vanish
+	   into the fill. */
+	.atelic-ui .page-hero[data-ground="primary"] .faq-browse-all {
+		color: var(--on-primary);
+	}
 
 	/* ---- Sticky category tabs ---- */
 	/* The sticky category tab bar is the shared jump rail now; its styles
@@ -1598,6 +1610,14 @@
 	   wear the same ground. */
 	.atelic-ui .faq-cats > .faq-cat:nth-child(even) {
 		background: var(--surface-alt);
+	}
+	/* Under an opener on the page surface the run starts on the alternate
+	   ground instead, so the first band never wears the opener's (10.16.0). */
+	.atelic-ui .faq-cats.starts-alt > .faq-cat:nth-child(odd) {
+		background: var(--surface-alt);
+	}
+	.atelic-ui .faq-cats.starts-alt > .faq-cat:nth-child(even) {
+		background: var(--surface);
 	}
 	/* Category head: stacked on small screens (description, then the utility
 	   links) so the description keeps its full measure; from 720px up the

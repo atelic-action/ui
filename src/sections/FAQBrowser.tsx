@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useWithBase } from "../routing/BasePathProvider";
 import {
 	type FAQCTA,
@@ -9,7 +9,7 @@ import {
 	useCopiedLink,
 } from "./FAQList";
 import { JumpRail } from "./JumpRail";
-import { ResourceBrowser } from "./ResourceBrowser";
+import { firstBandGround, ResourceBrowser, type ResourceBrowserHero } from "./ResourceBrowser";
 
 export type { FAQCTA };
 
@@ -33,7 +33,18 @@ export interface FAQCategory {
 }
 
 export interface FAQBrowserProps extends FAQRowLabels {
-	hero: { eyebrow?: string; title: ReactNode; lead?: ReactNode };
+	/**
+	 * The page opener over the search: the page's one `h1`, a line under it,
+	 * and its ground (`surface`, `alt` unless set) and kicker rule
+	 * (`eyebrowRule`, drawn unless false), as `PageHero` takes them.
+	 */
+	hero: ResourceBrowserHero;
+	/**
+	 * The categories, in the order the page sets them, each a band. The bands
+	 * alternate their grounds from the one `firstBandGround` gives for the
+	 * opener's: the page surface, `default`, unless the opener wears it, when
+	 * the first band is `alt`.
+	 */
 	categories: FAQCategory[];
 	searchPlaceholder?: string;
 	browseAllLabel?: string;
@@ -139,7 +150,11 @@ export function FAQBrowser({
 							}))}
 						/>
 
-						<div className="faq-cats">
+						<div
+							className={
+								firstBandGround(hero.surface) === "alt" ? "faq-cats starts-alt" : "faq-cats"
+							}
+						>
 							{filtered.map((cat) => {
 								const allOpen =
 									cat.items.length > 0 && cat.items.every((item) => openIds.has(item.id));

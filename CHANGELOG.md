@@ -2,6 +2,28 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.16.0
+
+A Blog or Help Page Opens on Any Interior Page's Ground.
+
+New props and two new exports, so this is a minor release. A site that sets neither prop gets the same page as on 10.15.0, markup included: the opener on the alternate ground with the kicker's rule, and the bands under it starting on the page surface.
+
+### What a Site May Do
+
+1. Open a `BlogBrowser`, a `FAQBrowser`, or a `ResourceBrowser` on the ground its other interior pages open on. The `hero` each takes, now the exported type `ResourceBrowserHero`, carries `surface` (`alt`, `default`, or `primary`, defaulting to `alt`) and `eyebrowRule` (defaulting to true), passed straight to `PageHero`. A purple opener with the kicker alone: `hero={{ eyebrow, eyebrowRule: false, title, lead, surface: "primary" }}`.
+2. Compute the ground of the band after the page with `firstBandGround(hero.surface)` from `@atelic-action/ui/sections`: the ground the first topic or category band takes, `default` unless the opener is on `default`, when it is `alt`. A band counted from zero wears it when its place is even, so a closing band after `count` bands takes it when `count` is even and the other ground when it is odd. Count the bands the page draws, not the topics listed: one with nothing under it is left out, a search leaves out the ones it empties, and a blog adds an Other band for posts under an unlisted topic. Under a purple opener three topics run `default`, `alt`, `default`, and the closing band takes `alt`.
+
+### What Every Site Sees
+
+Nothing, unless it sets the new props. Set, two things follow on their own:
+
+1. Under an opener on the page surface (`surface: "default"`), the first band takes the alternate ground and the bands alternate from there, so the opener and the first band never share a ground. `BlogBrowser`'s `surface`, left out, now follows the opener the same way; set, it is used as given. Under an opener on `alt` or on the primary fill the first band stays on the page surface, as it always was.
+2. On an opener on the primary fill, the search pill's focus border and ring take `--on-primary`, where the primary's own would blend into the fill, and the FAQ page's Browse All link under the search takes `--on-primary`, where the primary's ink would vanish into the fill. A link of a site's own in `ResourceBrowser`'s `underSearch` is the site's to color there.
+
+### What a Site Must Do
+
+Nothing. A site that worked out its closing band's ground by hand ("an odd count of bands ends on the page's ground") keeps the right answer for an opener on `alt` or the primary fill; one that opens on `default` should read `firstBandGround` instead.
+
 ## 10.15.0
 
 The Spam Trap Never Loses a Person, and Every Submission Leaves One Log (ATE-889).

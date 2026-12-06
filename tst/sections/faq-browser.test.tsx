@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import type { FAQCategory } from "../../src/sections/FAQBrowser";
+import type { FAQBrowserProps, FAQCategory } from "../../src/sections/FAQBrowser";
 import { FAQBrowser } from "../../src/sections/FAQBrowser";
 
 // jsdom has no IntersectionObserver; the scroll spy just needs a stub.
@@ -173,5 +173,41 @@ describe("FAQBrowser", () => {
 		expect(document.getElementById("cat-cost")).not.toBeNull();
 		fireEvent.change(input, { target: { value: "zebra" } });
 		expect(browseAll()).toBeNull();
+	});
+});
+
+describe("FAQBrowser grounds", () => {
+	/** The opener's band, and whether the categories' run starts on the alternate ground. */
+	function grounds(hero: FAQBrowserProps["hero"]) {
+		const { container } = render(<FAQBrowser hero={hero} categories={categories} />);
+		const band = screen.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
+		const cats = container.querySelector(".faq-cats") as HTMLElement;
+		return { band, startsAlt: cats.classList.contains("starts-alt") };
+	}
+
+	it("keeps the alternate opener with its kicker's rule, and the first category on the page surface, by default", () => {
+		const { band, startsAlt } = grounds({ eyebrow: "Help", title: "FAQs" });
+		expect(band).not.toHaveAttribute("data-ground");
+		expect(band).not.toHaveClass("surface-default");
+		expect(screen.getByText("Help")).not.toHaveClass("no-rule");
+		expect(startsAlt).toBe(false);
+	});
+
+	it("opens on the primary fill with no kicker rule, the first category on the page surface", () => {
+		const { band, startsAlt } = grounds({
+			eyebrow: "Help",
+			eyebrowRule: false,
+			title: "FAQs",
+			surface: "primary",
+		});
+		expect(band).toHaveAttribute("data-ground", "primary");
+		expect(screen.getByText("Help")).toHaveClass("no-rule");
+		expect(startsAlt).toBe(false);
+	});
+
+	it("starts the categories on the alternate ground under an opener on the page surface", () => {
+		const { band, startsAlt } = grounds({ title: "FAQs", surface: "default" });
+		expect(band).toHaveClass("surface-default");
+		expect(startsAlt).toBe(true);
 	});
 });

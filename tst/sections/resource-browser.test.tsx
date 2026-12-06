@@ -1,5 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ResourceBrowser } from "../../src/sections/ResourceBrowser";
+import {
+	firstBandGround,
+	ResourceBrowser,
+	type ResourceBrowserHero,
+} from "../../src/sections/ResourceBrowser";
 
 /** One term of a glossary, with its name and its meaning as two fields a search reads. */
 interface Term {
@@ -90,5 +94,58 @@ describe("ResourceBrowser search", () => {
 		renderBrowser();
 		expect(searchFor("creme fraiche")).toEqual(["Crème fraîche"]);
 		expect(searchFor("CRÈME")).toEqual(["Crème fraîche"]);
+	});
+});
+
+/** Renders a browser under the given opener and answers its band and its kicker. */
+function renderOpener(hero: ResourceBrowserHero) {
+	render(
+		<ResourceBrowser hero={hero} items={terms} searchText={(term) => [term.name]}>
+			{() => null}
+		</ResourceBrowser>,
+	);
+	const band = screen.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
+	const kicker = hero.eyebrow ? screen.getByText(hero.eyebrow) : null;
+	return { band, kicker };
+}
+
+describe("ResourceBrowser opener", () => {
+	it("opens on the alternate ground with the kicker's rule when the hero names neither", () => {
+		const { band, kicker } = renderOpener({ eyebrow: "Words", title: "Glossary" });
+		expect(band).toHaveClass("page-hero");
+		expect(band).not.toHaveClass("surface-default");
+		expect(band).not.toHaveClass("on-primary");
+		expect(band).not.toHaveAttribute("data-ground");
+		expect(kicker).not.toHaveClass("no-rule");
+	});
+
+	it("passes a primary ground and a kicker with no rule through to the page hero", () => {
+		const { band, kicker } = renderOpener({
+			eyebrow: "Words",
+			eyebrowRule: false,
+			title: "Glossary",
+			surface: "primary",
+		});
+		expect(band).toHaveAttribute("data-ground", "primary");
+		expect(band).toHaveClass("on-primary");
+		expect(kicker).toHaveClass("no-rule");
+	});
+
+	it("passes the page surface through to the page hero", () => {
+		const { band } = renderOpener({ title: "Glossary", surface: "default" });
+		expect(band).toHaveClass("surface-default");
+		expect(band).not.toHaveAttribute("data-ground");
+	});
+});
+
+describe("firstBandGround", () => {
+	it("starts the bands on the page surface under an alternate, primary, or unset opener", () => {
+		expect(firstBandGround()).toBe("default");
+		expect(firstBandGround("alt")).toBe("default");
+		expect(firstBandGround("primary")).toBe("default");
+	});
+
+	it("starts the bands on the alternate ground under an opener on the page surface", () => {
+		expect(firstBandGround("default")).toBe("alt");
 	});
 });
