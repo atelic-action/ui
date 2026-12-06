@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { expect, waitFor, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { ResourceBrowser } from "../../src/sections";
 import { resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
@@ -239,11 +239,10 @@ export const PrimaryHero: Story = {
 		await step("focusing the search draws the border in the opener's words", async () => {
 			const pill = search(canvas).closest(".resource-search") as HTMLElement;
 			search(canvas).focus();
-			// The border eases in over 0.15s, so read it once settled.
-			await waitFor(() =>
-				expect(getComputedStyle(pill).borderTopColor).toBe(
-					resolvedColor(opener, "var(--on-primary)"),
-				),
+			// The border eases in over 0.15s, so let it settle before reading it.
+			await new Promise((done) => setTimeout(done, 400));
+			await expect(getComputedStyle(pill).borderTopColor).toBe(
+				resolvedColor(opener, "var(--on-primary)"),
 			);
 		});
 	},
