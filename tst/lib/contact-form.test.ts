@@ -29,7 +29,7 @@ const plainEntries: [string, string][] = [
 	["email", "robin@example.com"],
 	["topic", "A cake"],
 	["message", " A round cake. "],
-	["company", ""],
+	["leave-empty", ""],
 ];
 
 const fullEntries: [string, string][] = [
@@ -45,7 +45,7 @@ const fullEntries: [string, string][] = [
 	["services", "Wholesale"],
 	["message", "Two tiers."],
 	["consent", "yes"],
-	["company", ""],
+	["leave-empty", ""],
 ];
 
 describe("the plain form, as it was before 8.5.0", () => {
@@ -74,8 +74,8 @@ describe("the plain form, as it was before 8.5.0", () => {
 		expect(firstRefused(refused)).toBe("name");
 	});
 
-	it("relays the honeypot verbatim, untrimmed", () => {
-		const bot = readContactForm(data([["company", " Spam Co "]]), PLAIN_SHAPE);
+	it("relays the trap verbatim, untrimmed, read from its input and posted as company", () => {
+		const bot = readContactForm(data([["leave-empty", " Spam Co "]]), PLAIN_SHAPE);
 		expect(contactFormBody(bot, PLAIN_SHAPE).company).toBe(" Spam Co ");
 	});
 });

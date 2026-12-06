@@ -41,6 +41,7 @@ import { sourceDetailFor } from "../forms/source";
 import { addressLine } from "../lib/contactForm";
 import { EMAIL_PATTERN, toE164 } from "../lib/contactLinks";
 import { type GooglePlacesOptions, googlePlacesProvider } from "../lib/googlePlaces";
+import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/honeypot";
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
@@ -539,8 +540,8 @@ export function ScheduleRequestForm({
 			...(consent && { consent: values.consent }),
 			company: honeypot.current?.value ?? "",
 		};
+		let token = "";
 		try {
-			let token = "";
 			if (checking) {
 				try {
 					token = await turnstile.token();
@@ -604,7 +605,8 @@ export function ScheduleRequestForm({
 			setSent({ values: { ...values, mode, time }, receipt: answer?.receipt === true });
 			setFocusDone(true);
 			try {
-				onLead();
+				// A spam trap the endpoint drops is no lead (ContactForm says why).
+				if (!isTrapDrop(body.company, token)) onLead();
 			} catch {
 				// The request was sent; the count of it was not.
 			}
@@ -1035,18 +1037,13 @@ export function ScheduleRequestForm({
 								</ExpandableText>
 							</div>
 						)}
-						{/* Honeypot: visually hidden and skipped by keyboard and screen readers;
-						    a request that fills it is quietly dropped by the endpoint. */}
+						{/* The spam trap: visually hidden, skipped by keyboard and screen
+						    readers, and named and marked so autofill and password
+						    managers skip it too. A filled one the guard did not pass is
+						    quietly dropped by the endpoint (lib/honeypot). */}
 						<div className="hp-field" aria-hidden="true">
-							<label htmlFor={idOf("company")}>Company</label>
-							<input
-								ref={honeypot}
-								id={idOf("company")}
-								name="company"
-								type="text"
-								tabIndex={-1}
-								autoComplete="off"
-							/>
+							<label htmlFor={idOf(TRAP_FIELD)}>{TRAP_LABEL}</label>
+							<input ref={honeypot} id={idOf(TRAP_FIELD)} name={TRAP_FIELD} {...TRAP_INPUT_PROPS} />
 						</div>
 						{checking && <div ref={turnstile.containerRef} className="contact-guard" />}
 					</>

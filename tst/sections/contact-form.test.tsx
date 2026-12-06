@@ -229,11 +229,25 @@ describe("ContactForm (endpoint mode)", () => {
 		expect(screen.getByText("Please enter your name.")).toBeVisible();
 	});
 
-	it("includes the honeypot field, hidden from real users", () => {
+	it("includes the spam trap, hidden from people and marked so autofill skips it", () => {
 		render(<ContactForm {...PROPS} />);
-		const honeypot = document.querySelector('input[name="company"]');
-		expect(honeypot).not.toBeNull();
-		expect(honeypot?.closest(".hp-field")).toHaveAttribute("aria-hidden", "true");
+		// No input is named for anything a browser's autofill fills.
+		expect(document.querySelector('input[name="company"]')).toBeNull();
+		const trap = document.querySelector('input[name="leave-empty"]');
+		expect(trap).not.toBeNull();
+		expect(trap?.id).not.toMatch(/company|organi[sz]ation|name|email|phone|address|url/i);
+		expect(trap?.closest(".hp-field")).toHaveAttribute("aria-hidden", "true");
+		expect(trap).toHaveAttribute("autocomplete", "off");
+		expect(trap).toHaveAttribute("tabindex", "-1");
+		expect(trap).toHaveAttribute("aria-hidden", "true");
+		expect(trap).toHaveAttribute("data-1p-ignore");
+		expect(trap).toHaveAttribute("data-lpignore", "true");
+		expect(trap).toHaveAttribute("data-bwignore");
+		expect(trap).toHaveAttribute("data-form-type", "other");
+		expect(trap).toHaveAttribute("data-protonpass-ignore");
+		expect(document.querySelector(`label[for="${trap?.id}"]`)?.textContent).toBe(
+			"Leave this empty",
+		);
 	});
 });
 
@@ -366,11 +380,13 @@ describe("ContactForm generate_lead", () => {
 		expect(leadCalls()).toHaveLength(0);
 	});
 
-	it("does not fire for a honeypot catch the relay answered with success", async () => {
+	it("does not fire for a trap catch with no token, which the relay answered with success", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response('{"ok":true}', { status: 200 })));
 		render(<ContactForm {...PROPS} />);
 		fillForm();
-		fireEvent.change(screen.getByLabelText("Company"), { target: { value: "Totally Real LLC" } });
+		fireEvent.change(screen.getByLabelText("Leave this empty"), {
+			target: { value: "Totally Real LLC" },
+		});
 		fireEvent.click(screen.getByRole("button", { name: /Send Message/ }));
 
 		await waitFor(() => {

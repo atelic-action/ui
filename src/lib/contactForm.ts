@@ -1,5 +1,6 @@
 import type { AddressParts } from "../primitives/AddressSearch";
 import { EMAIL_PATTERN, toE164 } from "./contactLinks";
+import { TRAP_FIELD } from "./honeypot";
 
 /** Which of the contact form's opt in fields are drawn, and which must be filled. */
 export interface ContactFormShape {
@@ -39,7 +40,7 @@ export interface ContactFormValues {
 	consent: boolean;
 	/** The Source Selector's answer, empty when none was chosen or the selector is off. */
 	source: string;
-	/** The honeypot, verbatim. */
+	/** The spam trap, verbatim, read from its input (`TRAP_FIELD`) and posted as `company`. */
 	company: string;
 }
 
@@ -126,7 +127,7 @@ export function readContactForm(data: FormData, shape: ContactFormShape): Contac
 		message: text("message"),
 		consent: shape.consent && data.get("consent") !== null,
 		source: (shape.source ?? "off") === "off" ? "" : text("source"),
-		company: String(data.get("company") ?? ""),
+		company: String(data.get(TRAP_FIELD) ?? ""),
 	};
 }
 

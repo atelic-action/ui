@@ -43,8 +43,36 @@ export interface ReceiptOptions {
 	from?: string;
 	/** The subject. Defaults to "We have your message". */
 	subject?: string;
+	/**
+	 * A first line greeting the visitor by first name, written with
+	 * `{firstName}` where the name goes: `"Hi {firstName},"` (10.15.0). The
+	 * name is the first word of the `firstName` field, else of the `name`
+	 * field, each only when the site shows it, kept only when it is shaped
+	 * like a name (letters, with an apostrophe or a hyphen inside) and 40
+	 * characters at most: a greeting is the one place a receipt with no
+	 * `copy` repeats anything the visitor typed, so it holds a name and never
+	 * a link. With no such name it prints `greetingFallback`. A greeting with
+	 * no `{firstName}` in it is printed as written. Defaults to none, when the
+	 * receipt opens on its lead line as it always has.
+	 */
+	greeting?: string;
+	/** The greeting printed when no first name came. Defaults to `DEFAULT_RECEIPT_GREETING_FALLBACK`, "Hello,". */
+	greetingFallback?: string;
+	/**
+	 * The site's own paragraphs, in order, in place of the lead line ("We
+	 * have your message.") (10.15.0). Given, the `next` line prints only when
+	 * the site sets it too, so the body is wholly the site's. Defaults to
+	 * none: the lead line and `next`, as before.
+	 */
+	body?: string[];
 	/** The line saying what happens next. Defaults to "Someone from our office will be in touch soon." */
 	next?: string;
+	/**
+	 * A closing line set just above the signature, which follows it on the
+	 * next line: "We look forward to speaking with you," (10.15.0). Defaults
+	 * to none, when the signature stands alone as before.
+	 */
+	closing?: string;
 	/** The name it is signed with. Defaults to the display name of the endpoint's `from`. */
 	signature?: string;
 	/**
@@ -66,6 +94,14 @@ export const DEFAULT_RECEIPT_NOTE =
 	"This address is not monitored, so a reply to this email will not be read.";
 export const DEFAULT_RECEIPT_NEXT = "Someone from our office will be in touch soon.";
 export const DEFAULT_RECEIPT_TIMEOUT_MS = 3_000;
+/** What a `greeting` prints when no first name came. */
+export const DEFAULT_RECEIPT_GREETING_FALLBACK = "Hello,";
+/** Where a `greeting` puts the first name. */
+export const RECEIPT_FIRST_NAME = "{firstName}";
+/** The most characters of a first name a greeting carries. */
+const GREETING_NAME_LIMIT = 40;
+/** A first name a greeting may carry: letters and marks, with an apostrophe or a hyphen inside. */
+const GREETING_NAME = /^\p{L}[\p{L}\p{M}'\u2019-]*$/u;
 
 /**
  * The display name of a sender written `Display Name <address>`, its quotes
@@ -111,6 +147,41 @@ function greetingName(read: ContactFields, fields: ContactField[]): string {
 }
 
 /**
+ * The first name a greeting carries: the shown `firstName` field, else the
+ * first word of the shown `name` field, cut to its first word and kept only
+ * when it is a name's shape (`GREETING_NAME`) and 40 characters at most, so
+ * a stranger can put nothing but a name in a receipt sent to any inbox.
+ */
+function greetingFirstName(read: ContactFields, fields: ContactField[]): string {
+	for (const key of ["firstName", "name"]) {
+		const value = read[key];
+		const shown = fields.some((field) => field.key === key && field.show !== false);
+		if (!shown || typeof value !== "string") continue;
+		const first = value.trim().split(/\s+/)[0] ?? "";
+		if (!first) continue;
+		return Array.from(first).length <= GREETING_NAME_LIMIT && GREETING_NAME.test(first)
+			? first
+			: "";
+	}
+	return "";
+}
+
+/** The greeting line, or none when the site sets no greeting. */
+function greetingLine(
+	read: ContactFields,
+	fields: ContactField[],
+	options: ReceiptOptions,
+): string {
+	const { greeting } = options;
+	if (!greeting) return "";
+	// A greeting with no place for the name is printed as written.
+	if (!greeting.includes(RECEIPT_FIRST_NAME)) return greeting;
+	const name = greetingFirstName(read, fields);
+	if (!name) return options.greetingFallback ?? DEFAULT_RECEIPT_GREETING_FALLBACK;
+	return greeting.split(RECEIPT_FIRST_NAME).join(name);
+}
+
+/**
  * The receipt. By default, the site's words alone: "We have your message.",
  * what happens next, and the signature. With `copy`, the greeting names the
  * visitor, and a table of what was sent in the site's order (the name and
@@ -120,6 +191,12 @@ function greetingName(read: ContactFields, fields: ContactField[]): string {
  * address. `endpointFrom` is the endpoint's own sender, whose display name
  * signs the receipt unless `signature` says otherwise; the receipt itself
  * goes out from `receiptSender`.
+ *
+ * A site may word the whole receipt through its options (10.15.0): a
+ * `greeting` by first name opens it, its `body` paragraphs take the lead
+ * line's place, and a `closing` line sits over the signature, in the text
+ * and the HTML alike, everything escaped. A site that sets none of them gets
+ * the receipt it always got.
  */
 export function receiptEmail(
 	read: ContactFields,
@@ -127,9 +204,14 @@ export function receiptEmail(
 	options: ReceiptOptions & { endpointFrom: string },
 ): Email {
 	const copy = options.copy === true;
-	const name = copy ? greetingName(read, fields) : "";
-	const greeting = name ? `We have your message, ${name}.` : "We have your message.";
-	const next = options.next ?? DEFAULT_RECEIPT_NEXT;
+	const hello = greetingLine(read, fields, options);
+	const body = (options.body ?? []).filter((paragraph) => paragraph.trim() !== "");
+	const ownBody = body.length > 0;
+	// The lead line names the visitor only when no greeting already has.
+	const name = copy && !hello ? greetingName(read, fields) : "";
+	const lead = ownBody ? "" : name ? `We have your message, ${name}.` : "We have your message.";
+	const next = ownBody ? (options.next ?? "") : (options.next ?? DEFAULT_RECEIPT_NEXT);
+	const closing = options.closing ?? "";
 	const signature = options.signature ?? displayName(options.endpointFrom);
 	const note = options.note ?? DEFAULT_RECEIPT_NOTE;
 	const rows = copy ? fieldRows(read, fields) : [];
@@ -138,22 +220,29 @@ export function receiptEmail(
 
 	const html = `
 		<div style="font-family: ${LOOK.font}; color: ${LOOK.ink}; line-height: 1.6;">
-			<p style="margin: 0 0 12px; font-size: 18px;"><strong>${escapeHTML(greeting)}</strong></p>
-			<p style="margin: 0 0 20px;">${escapeHTML(next)}</p>
+			${hello ? `<p style="margin: 0 0 16px;">${escapeHTML(hello)}</p>` : ""}
+			${lead ? `<p style="margin: 0 0 12px; font-size: 18px;"><strong>${escapeHTML(lead)}</strong></p>` : ""}
+			${body.map((paragraph) => `<p style="margin: 0 0 16px; white-space: pre-wrap;">${escapeHTML(paragraph)}</p>`).join("")}
+			${next ? `<p style="margin: 0 0 20px;">${escapeHTML(next)}</p>` : ""}
 			${rows.length > 0 || message ? `<p style="margin: 0 0 8px; color: ${LOOK.quiet};">What you sent</p>` : ""}
 			${rows.length > 0 ? rowsTable(rows) : ""}
 			${message ? `<p style="margin: 0 0 4px; color: ${LOOK.quiet};">${escapeHTML(messageLabel)}</p><p style="white-space: pre-wrap; margin: 0;">${escapeHTML(message)}</p>` : ""}
-			${signature ? `<p style="margin: 24px 0 0;">${escapeHTML(signature)}</p>` : ""}
+			${closing || signature ? `<p style="margin: 24px 0 0;">${[closing, signature].filter(Boolean).map(escapeHTML).join("<br>")}</p>` : ""}
 			${note ? `<p style="margin: 24px 0 0; font-size: 12px; color: ${LOOK.faint};">${escapeHTML(note)}</p>` : ""}
 		</div>`;
+	const opening = [
+		...(hello ? [hello] : []),
+		...(lead ? [lead] : []),
+		...body,
+		...(next ? [next] : []),
+	];
 	const plain = [
-		greeting,
-		"",
-		next,
+		// One blank line between each part, as the receipt always set them.
+		...opening.flatMap((part, index) => (index === 0 ? [part] : ["", part])),
 		...(rows.length > 0 || message ? ["", "What you sent"] : []),
 		...rows.map((one) => one.text),
 		...(message ? ["", `${messageLabel}:`, message] : []),
-		...(signature ? ["", signature] : []),
+		...(closing || signature ? ["", ...[closing, signature].filter(Boolean)] : []),
 		...(note ? ["", note] : []),
 	].join("\n");
 

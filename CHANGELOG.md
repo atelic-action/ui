@@ -2,6 +2,29 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.15.0
+
+The Spam Trap Never Loses a Person, and Every Submission Leaves One Log (ATE-889).
+
+New options, a new command, and two new exports, so this is a minor release. A site that changes nothing gets the same answers, the same emails, and the same reports as on 10.14.0, apart from the four changes below that every site sees.
+
+### What Every Site Sees
+
+1. A filled spam trap no longer drops a submission the spam guard passed. A browser's autofill can fill the hidden field for a real person, who was answered 200 and never heard from; both endpoints now deliver such a submission like any other. A filled trap with no passing check (no guard, no token, or a guard that could not answer) is still dropped behind the same quiet 200, and a bad token is still refused with 403.
+2. Both forms draw the trap so autofill and password managers skip it: its input is named `leave-empty`, labelled in words no autofill reads, and carries `autocomplete="off"`, `tabindex="-1"`, `aria-hidden`, and the ignore attributes of 1Password, LastPass, Bitwarden, Dashlane, and Proton Pass. It is still posted as `company`, so a page deployed on 10.14.0 and the canary keep working. A form's lead event is skipped only when the endpoint will drop the send (the trap filled and no token sent); `ScheduleRequestForm` now skips it then too, where it used to count every accepted send.
+3. A destination that took a submission with a caveat ("Form relay: crm took the submission, unconfirmed: ...") is reported to Sentry at level `warning`, never `error`, so a filed lead no longer reads as an outage. A refused or down destination is still an error.
+4. With a DSN set, each endpoint writes one structured log to Sentry Logs after its answer for every request whose body it could read, such as "Form submission: contact delivered", naming the outcome, the trap, the guard, each destination's result and time, whether the visitor's copy went, the status, and the total time, and never a field of the submission. A drop as spam is logged at `warn` and a failure at `error`.
+
+### What a Site May Do
+
+1. Word the visitor's receipt wholly through `receipt`: `greeting` (with `{firstName}` where the name goes) and `greetingFallback`, `body` (its own paragraphs in place of the lead line), and `closing` (a line over the signature), beside the `subject`, `next`, `note`, and `signature` it already had. The greeting carries only a first name's first word, and only when it is shaped like a name.
+2. Check the schedule endpoint daily: `atelic-check-forms` runs the canary against each form `CANARY_FORMS` names (`contact,schedule`), and fails when any fails. Add `"check:forms": "atelic-check-forms"` and run it from the canary workflow in place of `check:contact`, with `CANARY_FORMS` and, when the schedule form has its own inbox, `SCHEDULE_EXPECTED_TO`. `atelic-contact-canary` is unchanged.
+3. Report at another level with `reportServerError`'s and `reportServerErrorLater`'s new `level`, and send a log of a site's own with `logServerEvent` or `logServerEventLater` from `@atelic-action/ui/monitoring/server`.
+
+### What a Site Must Do
+
+Nothing. A test that found the trap by its old label ("Company") or its old name finds it by "Leave this empty" or `leave-empty`. A test that counts the calls a form endpoint makes to Sentry's ingest, with a DSN set, sees one more: the log, whose envelope item is of type `log`. A `Leg` from `relay` now carries `ms`.
+
 ## 10.14.0
 
 Nothing to do for a site; left out, the new props leave the closer exactly as it was, markup included (ATE-792).

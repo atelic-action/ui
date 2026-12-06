@@ -10,6 +10,10 @@
  * Privacy: a report carries the request's method and path, and its user
  * agent, never its body, its query string, or any other header. A contact
  * form's request holds a person's name, address, and message.
+ *
+ * It also sends structured logs to Sentry Logs through the same envelope
+ * transport (`logServerEvent`, `logServerEventLater`, 10.15.0), each carrying
+ * only the attributes its caller names.
  */
 
 /** The parts of a DSN a report is sent with. */
@@ -21,6 +25,13 @@ export interface ParsedDSN {
 	envelopeURL: string;
 }
 
+/**
+ * How loud a report is in Sentry. `error` is a fault someone must look at;
+ * `warning` is a doubt about something that still worked (a lead filed with
+ * a caveat), which must never read as an outage.
+ */
+export type ServerReportLevel = "fatal" | "error" | "warning" | "info" | "debug";
+
 export interface ServerReportOptions {
 	/** Defaults to `SENTRY_DSN`, then `VITE_SENTRY_DSN`, from the environment. */
 	dsn?: string;
@@ -28,6 +39,8 @@ export interface ServerReportOptions {
 	request?: Request;
 	/** Tags beside the runtime's, e.g. `{ route: "contact" }`. */
 	tags?: Record<string, string>;
+	/** The event's level in Sentry. Defaults to `error` (10.15.0). */
+	level?: ServerReportLevel;
 	/** Defaults to `VERCEL_GIT_COMMIT_SHA`. */
 	release?: string;
 	/** Defaults to `VERCEL_ENV`. */
@@ -307,7 +320,7 @@ export function buildEnvelope(
 		event_id: id,
 		timestamp: now.getTime() / 1000,
 		platform: "javascript",
-		level: "error",
+		level: options.level ?? "error",
 		sdk: SDK,
 		...(release ? { release } : {}),
 		...(environment ? { environment } : {}),
@@ -335,29 +348,47 @@ export async function reportServerError(
 	options: ServerReportOptions = {},
 ): Promise<boolean> {
 	try {
-		const dsn =
-			options.dsn ?? environmentValue("SENTRY_DSN") ?? environmentValue("VITE_SENTRY_DSN");
+		const dsn = dsnOf(options.dsn);
 		const parsed = parseDSN(dsn);
 		if (!dsn || !parsed) return false;
-		const body = buildEnvelope(error, dsn, options);
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 2000);
-		try {
-			const response = await fetch(parsed.envelopeURL, {
-				method: "POST",
-				headers: { "Content-Type": "application/x-sentry-envelope" },
-				body,
-				signal: controller.signal,
-			});
-			// The answer's body is never read, so it is let go at once rather
-			// than held open until the runtime collects it.
-			await response.body?.cancel().catch(() => {});
-			return response.ok;
-		} finally {
-			clearTimeout(timer);
-		}
+		return await postEnvelope(
+			parsed,
+			buildEnvelope(error, dsn, options),
+			options.timeoutMs ?? DEFAULT_SEND_TIMEOUT_MS,
+		);
 	} catch {
 		return false;
+	}
+}
+
+/** How long one envelope's send may take unless the caller sets another limit. */
+const DEFAULT_SEND_TIMEOUT_MS = 2_000;
+
+/** The DSN given, else `SENTRY_DSN`, else `VITE_SENTRY_DSN`. */
+function dsnOf(given: string | undefined): string | undefined {
+	return given ?? environmentValue("SENTRY_DSN") ?? environmentValue("VITE_SENTRY_DSN");
+}
+
+/**
+ * Posts one envelope to the ingest the DSN names, held to `timeoutMs`.
+ * Resolves whether Sentry took it; the caller catches a throw.
+ */
+async function postEnvelope(parsed: ParsedDSN, body: string, timeoutMs: number): Promise<boolean> {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		const response = await fetch(parsed.envelopeURL, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-sentry-envelope" },
+			body,
+			signal: controller.signal,
+		});
+		// The answer's body is never read, so it is let go at once rather
+		// than held open until the runtime collects it.
+		await response.body?.cancel().catch(() => {});
+		return response.ok;
+	} finally {
+		clearTimeout(timer);
 	}
 }
 
@@ -406,7 +437,15 @@ export function reportServerErrorLater(
 	options: ServerReportOptions & { context?: WaitUntilContext } = {},
 ): void {
 	const { context, ...report } = options;
-	const sending = reportServerError(error, report);
+	holdLater(reportServerError(error, report), context);
+}
+
+/**
+ * Hands a send already started to the context's own `waitUntil`, else the
+ * platform's, so it outlives the answer. With neither it runs on its own.
+ * Never throws.
+ */
+function holdLater(sending: Promise<unknown>, context: WaitUntilContext | undefined): void {
 	// The context's own waitUntil first, then the platform's; a context with
 	// none that can be called, or one that throws, falls through to the
 	// next, and with neither the send runs on its own, never blocking.
@@ -424,6 +463,151 @@ export function reportServerErrorLater(
 		} catch {
 			// This one could not hold the send; the next is tried.
 		}
+	}
+}
+
+/** A structured log's level, as Sentry's logs protocol names them. */
+export type ServerLogLevel = "trace" | "debug" | "info" | "warn" | "error" | "fatal";
+
+/**
+ * One attribute's value: words, a number, or a yes or no. A whole number is
+ * sent as an integer and any other number as a double; anything else is
+ * dropped, so an attribute can never carry an object.
+ */
+export type ServerLogValue = string | number | boolean;
+
+export interface ServerLogOptions {
+	/** Defaults to `SENTRY_DSN`, then `VITE_SENTRY_DSN`, from the environment. */
+	dsn?: string;
+	/** Defaults to `info`. */
+	level?: ServerLogLevel;
+	/**
+	 * What the log says beside its body, by name. The caller chooses every
+	 * one and must never put a person's words in one: a log is read by
+	 * whoever reads the project's logs.
+	 */
+	attributes?: Record<string, ServerLogValue | undefined>;
+	/** Defaults to `VERCEL_GIT_COMMIT_SHA`, as for a report. */
+	release?: string;
+	/** Defaults to `VERCEL_ENV`, as for a report. */
+	environment?: string;
+	/** How long the send may take, in milliseconds. Defaults to 2000. */
+	timeoutMs?: number;
+}
+
+/**
+ * The lowest severity number of each level's range, which Sentry's logs
+ * protocol asks an SDK to send.
+ */
+const SEVERITY: Record<ServerLogLevel, number> = {
+	trace: 1,
+	debug: 5,
+	info: 9,
+	warn: 13,
+	error: 17,
+	fatal: 21,
+};
+
+/** An attribute in the protocol's typed shape, or none for a value it cannot carry. */
+function typedAttribute(value: ServerLogValue | undefined) {
+	if (typeof value === "string") return { value, type: "string" };
+	if (typeof value === "boolean") return { value, type: "boolean" };
+	if (typeof value === "number" && Number.isFinite(value)) {
+		return Number.isInteger(value) ? { value, type: "integer" } : { value, type: "double" };
+	}
+	return undefined;
+}
+
+/**
+ * The envelope a structured log is sent as, by Sentry's logs protocol: the
+ * envelope header, one item header of type `log` with its count and the
+ * content type `application/vnd.sentry.items.log+json`, and the item, an
+ * `items` array holding the one log (its timestamp in seconds, a trace id
+ * of 32 hex characters, the level and its severity number, the body, and
+ * the typed attributes). The release, the environment, and the SDK's name
+ * and version ride as the protocol's `sentry.` attributes. Exported for the
+ * tests.
+ */
+export function buildLogEnvelope(
+	body: string,
+	dsn: string,
+	options: Omit<ServerLogOptions, "dsn" | "timeoutMs"> = {},
+	now: Date = new Date(),
+): string {
+	const level = options.level ?? "info";
+	const release = options.release ?? environmentValue("VERCEL_GIT_COMMIT_SHA");
+	const environment = options.environment ?? environmentValue("VERCEL_ENV");
+	const attributes: Record<string, { value: ServerLogValue; type: string }> = {};
+	const given: Record<string, ServerLogValue | undefined> = {
+		...options.attributes,
+		runtime: runtime(),
+		"sentry.sdk.name": SDK.name,
+		"sentry.sdk.version": SDK.version,
+		...(release ? { "sentry.release": release } : {}),
+		...(environment ? { "sentry.environment": environment } : {}),
+	};
+	for (const [name, value] of Object.entries(given)) {
+		const typed = typedAttribute(value);
+		if (typed) attributes[name] = typed;
+	}
+	const log = {
+		timestamp: now.getTime() / 1000,
+		trace_id: eventID(),
+		level,
+		severity_number: SEVERITY[level],
+		body,
+		attributes,
+	};
+	const header = { sent_at: now.toISOString(), dsn, sdk: SDK };
+	const item = {
+		type: "log",
+		item_count: 1,
+		content_type: "application/vnd.sentry.items.log+json",
+	};
+	return [JSON.stringify(header), JSON.stringify(item), JSON.stringify({ items: [log] })].join(
+		"\n",
+	);
+}
+
+/**
+ * Sends one structured log to Sentry Logs from a function, through the same
+ * hand built envelope and DSN the error reporter uses, with no SDK. Resolves
+ * true when Sentry took it and false otherwise, never throws, and with no DSN
+ * sends nothing. A log is a record of what happened, never a report of a
+ * fault: an error still goes through `reportServerError`.
+ */
+export async function logServerEvent(
+	body: string,
+	options: ServerLogOptions = {},
+): Promise<boolean> {
+	try {
+		const dsn = dsnOf(options.dsn);
+		const parsed = parseDSN(dsn);
+		if (!dsn || !parsed) return false;
+		return await postEnvelope(
+			parsed,
+			buildLogEnvelope(body, dsn, options),
+			options.timeoutMs ?? DEFAULT_SEND_TIMEOUT_MS,
+		);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Sends a structured log without making the caller wait for it, held past
+ * the answer the way `reportServerErrorLater` holds a report. Never throws,
+ * and returns nothing to wait on, so a log can never change an answer.
+ */
+export function logServerEventLater(
+	body: string,
+	options: ServerLogOptions & { context?: WaitUntilContext } = {},
+): void {
+	try {
+		const { context, ...log } = options;
+		holdLater(logServerEvent(body, log), context);
+	} catch {
+		// A log never becomes a failure of its own.
 	}
 }
 

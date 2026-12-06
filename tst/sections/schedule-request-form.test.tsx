@@ -275,6 +275,37 @@ describe("ScheduleRequestForm", () => {
 		expect(onLead).toHaveBeenCalledOnce();
 	});
 
+	it("draws the spam trap so autofill skips it, posts it as company, and counts no lead it drops", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+		);
+		const onLead = vi.fn();
+		renderForm({ onLead });
+		chooseWhat();
+		chooseWhen();
+		fillWho();
+		expect(document.querySelector('input[name="company"]')).toBeNull();
+		const trap = document.querySelector('input[name="leave-empty"]');
+		expect(trap).toHaveAttribute("autocomplete", "off");
+		expect(trap).toHaveAttribute("tabindex", "-1");
+		expect(trap).toHaveAttribute("aria-hidden", "true");
+		expect(trap).toHaveAttribute("data-1p-ignore");
+		expect(trap).toHaveAttribute("data-lpignore", "true");
+		expect(trap).toHaveAttribute("data-form-type", "other");
+		fireEvent.change(screen.getByLabelText("Leave this empty"), {
+			target: { value: "Example Company" },
+		});
+		fireEvent.click(continueButton(/Send Request/));
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		const body = JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+		expect(body.company).toBe("Example Company");
+		await waitFor(() =>
+			expect(screen.getByRole("heading", { name: /We have your request/ })).toBeInTheDocument(),
+		);
+		expect(onLead).not.toHaveBeenCalled();
+	});
+
 	it("says no copy is coming when the endpoint sent none", async () => {
 		vi.stubGlobal(
 			"fetch",

@@ -1,4 +1,5 @@
 // @vitest-environment node
+
 import {
 	type ContactField,
 	type ContactFields,
@@ -10,6 +11,7 @@ import {
 import { turnstileGuard } from "../../src/forms/guard";
 import { DEFAULT_RECEIPT_NOTE } from "../../src/forms/receipt";
 import { type DestinationResult, down, refused, type Submission } from "../../src/forms/relay";
+import { attributesOf, isLogEnvelope, logsIn, type SentLog } from "./ingest";
 
 const FROM = "Summit Movement Studio <forms@example.com>";
 /** The endpoint with the wait between tries cut to a millisecond, so a down destination's second try needs no clock. */
@@ -164,7 +166,7 @@ describe("createContact", () => {
 			await new Promise((resolve) => setTimeout(resolve, 0));
 			return vi
 				.mocked(fetch)
-				.mock.calls.filter(([url]) => String(url).startsWith(INGEST))
+				.mock.calls.filter(([url, init]) => String(url).startsWith(INGEST) && !isLogEnvelope(init))
 				.map(([, init]) => String(init?.body));
 		}
 
@@ -582,7 +584,7 @@ describe("destinations beside the email", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		return vi
 			.mocked(fetch)
-			.mock.calls.filter(([url]) => String(url).startsWith(INGEST))
+			.mock.calls.filter(([url, init]) => String(url).startsWith(INGEST) && !isLogEnvelope(init))
 			.map(([, init]) => String(init?.body));
 	}
 
@@ -1000,7 +1002,7 @@ describe("a site's settings", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		const sent = vi
 			.mocked(fetch)
-			.mock.calls.filter(([url]) => String(url).includes("ingest"))
+			.mock.calls.filter(([url, init]) => String(url).includes("ingest") && !isLogEnvelope(init))
 			.map(([, init]) => String(init?.body));
 		vi.unstubAllEnvs();
 		vi.unstubAllGlobals();
@@ -1149,7 +1151,9 @@ describe("the guard and the receipt", () => {
 
 	async function reports(): Promise<string[]> {
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		return calls(INGEST).map(([, init]) => String(init?.body));
+		return calls(INGEST)
+			.filter(([, init]) => !isLogEnvelope(init))
+			.map(([, init]) => String(init?.body));
 	}
 
 	function crm() {
@@ -1616,7 +1620,7 @@ describe("the guard and the receipt", () => {
 			const response = await guarded()(request({ ...SIGNED, email: "not-an-email" }));
 			expect(response.status).toBe(400);
 			expect(siteverifyCalls()).toEqual([]);
-			expect(fetch).not.toHaveBeenCalled();
+			expect(calls(RESEND)).toEqual([]);
 		});
 
 		it("never asks a site's own guard about a submission it refuses", async () => {
@@ -1632,35 +1636,71 @@ describe("the guard and the receipt", () => {
 	});
 
 	describe("before and around the check", () => {
-		it("answers the honeypot before Cloudflare is called", async () => {
-			const response = await guarded()(request({ ...SIGNED, company: "Totally Real LLC" }));
-			expect(response.status).toBe(200);
-			expect(fetch).not.toHaveBeenCalled();
-			// A bot cannot tell its catch from a real send through the same endpoint.
-			const real = await guarded()(request(SIGNED));
-			expect(await response.text()).toBe(await real.text());
-			expect(
-				JSON.parse(await (await guarded()(request({ ...SIGNED, company: "x" }))).text()),
-			).toEqual({
-				ok: true,
-				receipt: true,
-			});
+		it("delivers a filled trap the guard passed like any other submission, receipt and all", async () => {
+			// A browser's autofill fills the hidden field for a real person.
+			const lead = crm();
+			const response = await guarded({ destinations: [lead] })(
+				request({ ...SIGNED, company: "Example Company" }),
+			);
+			await expect(response.json()).resolves.toEqual({ ok: true, receipt: true });
+			expect(siteverifyCalls()).toHaveLength(1);
+			expect(officeCalls()).toHaveLength(1);
+			expect(receiptCalls()).toHaveLength(1);
+			expect(lead.send).toHaveBeenCalledOnce();
+			expect(lead.send.mock.calls[0]?.[0].checked).toBe(true);
+		});
+
+		it("drops a filled trap the guard could not vouch for behind the quiet success", async () => {
+			answers.siteverify = () =>
+				new Response('{"success":false,"error-codes":["internal-error"]}', { status: 200 });
+			const lead = crm();
+			const response = await guarded({ destinations: [lead] })(
+				request({ ...SIGNED, company: "Example Company" }),
+			);
+			// The answer a real send with the same token would usually get.
+			await expect(response.json()).resolves.toEqual({ ok: true, receipt: true });
+			expect(siteverifyCalls()).toHaveLength(1);
+			expect(officeCalls()).toEqual([]);
+			expect(lead.send).not.toHaveBeenCalled();
+		});
+
+		it("refuses a filled trap with a bad token with 403, as any bad token", async () => {
+			answers.siteverify = () =>
+				new Response('{"success":false,"error-codes":["invalid-input-response"]}', {
+					status: 200,
+				});
+			const response = await guarded()(request({ ...SIGNED, company: "Example Company" }));
+			expect(response.status).toBe(403);
+			expect(officeCalls()).toEqual([]);
 		});
 
 		it.each([
 			["no token key", VALID],
 			["an empty token", { ...VALID, turnstile: "" }],
 		])(
-			"answers the honeypot with %s as a real send with it would, receipt false",
+			"drops a filled trap with %s before Cloudflare is called, answering as a real send with it would",
 			async (_name, body) => {
 				const caught = await guarded()(request({ ...body, company: "Totally Real LLC" }));
 				await expect(caught.json()).resolves.toEqual({ ok: true, receipt: false });
+				expect(siteverifyCalls()).toEqual([]);
+				expect(calls(RESEND)).toEqual([]);
 				const real = await guarded()(request(body));
 				await expect(real.json()).resolves.toEqual({ ok: true, receipt: false });
 			},
 		);
 
-		it("answers the honeypot as a real send without a receipt where the endpoint sends none", async () => {
+		it("drops a filled trap with no guard at all, as it always did", async () => {
+			const lead = crm();
+			const caught = await createContact({ from: FROM, destinations: [lead] })(
+				request({ ...VALID, company: "Totally Real LLC" }),
+			);
+			await expect(caught.json()).resolves.toEqual({ ok: true, receipt: false });
+			expect(calls(RESEND)).toEqual([]);
+			expect(lead.send).not.toHaveBeenCalled();
+		});
+
+		it("answers a dropped trap as a real send without a receipt where the endpoint sends none", async () => {
+			answers.siteverify = () => new Response("{}", { status: 500 });
 			const post = createContact({ from: FROM, guard: turnstileGuard() });
 			const caught = await post(request({ ...SIGNED, company: "Totally Real LLC" }));
 			const real = await post(request(SIGNED));
@@ -1704,6 +1744,157 @@ describe("the guard and the receipt", () => {
 			const lead = crm();
 			await createContact({ from: FROM, destinations: [lead] })(request(VALID));
 			expect(lead.send.mock.calls[0]?.[0]).not.toHaveProperty("checked");
+		});
+	});
+
+	describe("the submission's log", () => {
+		/** The logs sent, once every send in flight has started. */
+		async function logs() {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			return logsIn(calls(INGEST) as [unknown, RequestInit | undefined][], INGEST);
+		}
+
+		/** The one log sent, checked for privacy: no field of the submission and no inbox. */
+		async function onlyLog() {
+			const sent = await logs();
+			expect(sent).toHaveLength(1);
+			const written = JSON.stringify(sent[0]);
+			for (const value of [
+				VALID.name,
+				"Jane",
+				VALID.email,
+				VALID.topic,
+				VALID.message,
+				TOKEN,
+				"inbox@example.com",
+				"front@example.com",
+				"Example Company",
+			]) {
+				expect(written).not.toContain(value);
+			}
+			return sent[0] as SentLog;
+		}
+
+		it("writes one log for a delivered submission, after the answer, with what became of it", async () => {
+			vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "abc123");
+			vi.stubEnv("VERCEL_ENV", "production");
+			const response = await guarded({ destinations: [crm()] })(
+				request({ ...SIGNED, submissionID: "0b6f3c1e-7d2a-4c5b-9e8f-1a2b3c4d5e6f" }),
+			);
+			expect(response.status).toBe(200);
+			const log = await onlyLog();
+			expect(log.body).toBe("Form submission: contact delivered");
+			expect(log.level).toBe("info");
+			expect(log.trace_id).toMatch(/^[0-9a-f]{32}$/);
+			expect(attributesOf(log)).toMatchObject({
+				route: "contact",
+				submissionID: "0b6f3c1e-7d2a-4c5b-9e8f-1a2b3c4d5e6f",
+				outcome: "delivered",
+				trap: "empty",
+				guard: "passed",
+				receipt: true,
+				status: 200,
+				"destination.email.result": "delivered",
+				"destination.crm.result": "delivered",
+				"sentry.release": "abc123",
+				"sentry.environment": "production",
+			});
+			expect(log.attributes["destination.email.ms"]?.type).toBe("integer");
+			expect(log.attributes["destination.crm.ms"]?.type).toBe("integer");
+			expect(log.attributes.durationMs?.type).toBe("integer");
+		});
+
+		it("logs a dropped trap at warn, the trap filled", async () => {
+			await guarded()(request({ ...VALID, company: "Example Company" }));
+			const log = await onlyLog();
+			expect(log.body).toBe("Form submission: contact dropped as spam");
+			expect(log.level).toBe("warn");
+			expect(attributesOf(log)).toMatchObject({
+				outcome: "spam",
+				trap: "filled",
+				guard: "off",
+				receipt: false,
+				status: 200,
+			});
+			expect(Object.keys(log.attributes).some((name) => name.startsWith("destination."))).toBe(
+				false,
+			);
+		});
+
+		it("logs a filled trap the guard passed as delivered, the trap filled", async () => {
+			await guarded()(request({ ...SIGNED, company: "Example Company" }));
+			expect(attributesOf(await onlyLog())).toMatchObject({
+				outcome: "delivered",
+				trap: "filled",
+				guard: "passed",
+			});
+		});
+
+		it("logs a guard's refusal and a refused field at info", async () => {
+			answers.siteverify = () =>
+				new Response('{"success":false,"error-codes":["invalid-input-response"]}', {
+					status: 200,
+				});
+			await guarded()(request(SIGNED));
+			const refusedLog = await onlyLog();
+			expect(refusedLog.body).toBe("Form submission: contact refused by the guard");
+			expect(refusedLog.level).toBe("info");
+			expect(attributesOf(refusedLog)).toMatchObject({
+				outcome: "refused",
+				guard: "refused",
+				status: 403,
+			});
+			vi.mocked(fetch).mockClear();
+			await guarded()(request({ ...SIGNED, email: "not-an-email" }));
+			const invalid = await onlyLog();
+			expect(invalid.body).toBe("Form submission: contact invalid");
+			expect(attributesOf(invalid)).toMatchObject({
+				outcome: "invalid",
+				guard: "off",
+				status: 400,
+			});
+		});
+
+		it("logs a failure at error, naming each destination's result", async () => {
+			answers.office = () => new Response('{"name":"validation_error"}', { status: 422 });
+			const response = await guarded({ retryWaitMs: 1 })(request(SIGNED));
+			expect(response.status).toBe(502);
+			const log = await onlyLog();
+			expect(log.body).toBe("Form submission: contact failed");
+			expect(log.level).toBe("error");
+			expect(attributesOf(log)).toMatchObject({
+				outcome: "failed",
+				status: 502,
+				"destination.email.result": "refused",
+			});
+		});
+
+		it("logs a canary as a canary, with no guard asked", async () => {
+			vi.stubEnv("CONTACT_CANARY_TOKEN", "canary-secret");
+			vi.stubEnv("CONTACT_CANARY_TO", "monitor@example.com");
+			await guarded()(request({ ...VALID, canary: "canary-secret" }));
+			const log = (await logs())[0] as SentLog;
+			expect(log.body).toBe("Form submission: contact canary");
+			expect(attributesOf(log)).toMatchObject({ outcome: "canary", guard: "off", status: 200 });
+		});
+
+		it("writes no log for a body it cannot read, and none with no DSN", async () => {
+			await guarded()(request("{nope"));
+			await guarded()(request("[]"));
+			expect(await logs()).toEqual([]);
+			vi.stubEnv("VITE_SENTRY_DSN", "");
+			await guarded()(request(SIGNED));
+			expect(calls(INGEST)).toEqual([]);
+		});
+
+		it("answers the same when the log cannot be sent", async () => {
+			const fetched = vi.mocked(fetch).getMockImplementation();
+			vi.mocked(fetch).mockImplementation(async (input, init) => {
+				if (String(input).startsWith(INGEST)) throw new TypeError("ingest down");
+				return fetched ? fetched(input, init) : new Response("{}");
+			});
+			const response = await guarded()(request(SIGNED));
+			await expect(response.json()).resolves.toEqual({ ok: true, receipt: true });
 		});
 	});
 

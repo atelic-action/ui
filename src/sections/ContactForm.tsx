@@ -25,7 +25,7 @@ import {
 	readContactForm,
 } from "../lib/contactForm";
 import { type GooglePlacesOptions, googlePlacesProvider } from "../lib/googlePlaces";
-import { isHoneypotFilled } from "../lib/honeypot";
+import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/honeypot";
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
@@ -170,7 +170,8 @@ export interface ContactFormProps {
 	/**
 	 * POST target for a real form backend (e.g. "/api/contact"). The body is
 	 * JSON: { name, email, topic, message, company } where company is the
-	 * honeypot and must be relayed verbatim. Those five keys are always
+	 * spam trap's value (its input is named `leave-empty`, so autofill skips
+	 * it) and must be relayed verbatim. Those five keys are always
 	 * there, so a relay that reads only them keeps working whatever else the
 	 * form draws: with `splitName`, `name` is the first and last joined, and
 	 * with `services`, `topic` is the chosen services joined by commas. Each
@@ -223,8 +224,9 @@ export interface ContactFormProps {
 	footnote?: ReactNode;
 	/**
 	 * Called once for each human submission the endpoint accepted: never on a
-	 * press of the button, a failed send, a honeypot catch, or the mailto
-	 * handoff. Defaults to the GA4 `generate_lead` event with
+	 * press of the button, a failed send, a spam trap the endpoint drops (a
+	 * filled trap sent with no guard token; one sent with a token may be
+	 * passed and delivered, and counts), or the mailto handoff. Defaults to the GA4 `generate_lead` event with
 	 * `form_name: "contact"`, a silent no op on a page without the Google tag.
 	 * It is passed nothing, so no personal data can ride along.
 	 */
@@ -569,11 +571,11 @@ export function ContactForm({
 		setBlocked(false);
 		let refused: string | undefined;
 		let stopped = false;
+		// The spam check's token. A check that cannot run is reported and
+		// the message goes without a token: the endpoint lets it through,
+		// unvouched, so a lead is never lost to a check that did not load.
+		let token = "";
 		try {
-			// The spam check's token. A check that cannot run is reported and
-			// the message goes without a token: the endpoint lets it through,
-			// unvouched, so a lead is never lost to a check that did not load.
-			let token = "";
 			if (checking) {
 				try {
 					token = await turnstile.token();
@@ -650,13 +652,15 @@ export function ContactForm({
 			return;
 		}
 		// The conversion: only a relay the endpoint accepted counts, never a
-		// press of the button, a failed send, or a honeypot catch (which the
-		// relay answers with the same success so the bot never learns). No
+		// press of the button, a failed send, or a spam trap the endpoint drops
+		// (which it answers with the same success so the bot never learns): a
+		// filled trap with no token. A filled trap sent with a token may be a
+		// person the guard passes, whose autofill filled it, so it counts. No
 		// personal data rides along. It sits outside the send's own try: a lead
 		// event that throws is no reason to tell the visitor a message that was
 		// delivered had failed.
 		try {
-			if (!isHoneypotFilled(company)) onLead();
+			if (!isTrapDrop(company, token)) onLead();
 		} catch {
 			// The message was sent; the count of it was not.
 		}
@@ -921,11 +925,13 @@ export function ContactForm({
 					</ExpandableText>
 				</div>
 			)}
-			{/* Honeypot: visually hidden and skipped by keyboard/screen readers;
-			    bots that fill it are quietly dropped by the backend. */}
+			{/* The spam trap: visually hidden, skipped by keyboard and screen
+			    readers, and named and marked so autofill and password managers
+			    skip it too. A filled one the guard did not pass is quietly
+			    dropped by the endpoint (lib/honeypot). */}
 			<div className="hp-field" aria-hidden="true">
-				<label htmlFor={idOf("company")}>Company</label>
-				<input id={idOf("company")} name="company" type="text" tabIndex={-1} autoComplete="off" />
+				<label htmlFor={idOf(TRAP_FIELD)}>{TRAP_LABEL}</label>
+				<input id={idOf(TRAP_FIELD)} name={TRAP_FIELD} {...TRAP_INPUT_PROPS} />
 			</div>
 			{/* The spam check's widget, rendered here by the script once it loads.
 			    The widget made for the form is invisible, so nothing shows. */}

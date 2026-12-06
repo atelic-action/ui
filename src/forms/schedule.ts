@@ -10,8 +10,10 @@
  *     confirmation: { address: ["100 Main Street", "Fairhaven, CO 80000"] },
  *   });
  *
- * The handler reads the body, drops a honeypot catch behind a quiet success,
- * reads the request and holds it to the business's calendar again (a forged
+ * The handler reads the body, drops a filled spam trap that no check could
+ * vouch for behind a quiet success (the contact endpoint's rule, 10.15.0: a
+ * filled trap the guard passed is delivered, since autofill fills it for real
+ * people), reads the request and holds it to the business's calendar again (a forged
  * or stale request for a weekend, a holiday, a closed day, a day too soon or
  * too far, or a time off the grid or too late to finish by closing is
  * refused by name, with the step it belongs to, as are a kind not on the
@@ -41,6 +43,9 @@
  * CONTACT_TO and then the practice's inbox; CONTACT_CANARY_TOKEN and
  * CONTACT_CANARY_TO, shared with the contact endpoint; TURNSTILE_SECRET_KEY.
  *
+ * Every request whose body was read writes one structured log after its
+ * answer, as the contact endpoint's does, with `route` "schedule".
+ *
  * Time: the guard 3.5 seconds at most, the relay 8, the confirmation's one
  * try 3, so a visitor waits 14.5 seconds in the worst case, inside the 15 a
  * site states to the platform. A 502 waits on the relay's reports first (2
@@ -66,13 +71,18 @@ import { cell, LOOK, row, rowsTable } from "./emailParts.js";
 import {
 	addresses,
 	askGuard,
+	guardCouldVouch,
 	isProduction,
 	json,
 	keyNamespace,
+	logSubmission,
+	quietSuccess,
 	reportVerdict,
+	type SubmissionOutcome,
 	sameSecret,
 	sendCopy,
 	shouldRenewID,
+	submissionRecord,
 	verdictKey,
 } from "./endpoint.js";
 import { type Guard, TURNSTILE_TOKEN_KEY } from "./guard.js";
@@ -594,23 +604,22 @@ export function createScheduleRequest(
 
 	return withErrorReporting(
 		async (request: Request): Promise<Response> => {
+			const started = Date.now();
 			let data: unknown;
 			try {
 				data = await request.json();
 			} catch {
 				return json(400, { ok: false, error: "Invalid request body." });
 			}
+			// Neither unreadable body writes a log: there is no submission to record.
 			if (!isRecord(data)) return json(400, { ok: false, error: "Invalid request body." });
 
-			// Honeypot: the quiet success a real send with the same token would
-			// usually get, caught before everything else.
-			if (isHoneypotFilled(data.company)) {
-				const token = guard ? data[guard.tokenKey] : undefined;
-				return json(200, {
-					ok: true,
-					receipt: Boolean(confirmation) && typeof token === "string" && token !== "",
-				});
-			}
+			// From here every answer writes the request's one log, after it.
+			const record = submissionRecord(tags.route, isHoneypotFilled(data.company), started);
+			const finish = (outcome: SubmissionOutcome, response: Response): Response => {
+				logSubmission(record, outcome, response.status);
+				return response;
+			};
 
 			const canaryToken = process.env.CONTACT_CANARY_TOKEN;
 			const canary =
@@ -620,15 +629,26 @@ export function createScheduleRequest(
 			// malformed one is replaced by the server's own. The guard is handed
 			// an id of this request alone (`createContact` says why).
 			const id = submissionIDOf(data[SUBMISSION_ID_KEY]);
+			record.id = id;
 			const requestID = crypto.randomUUID();
 			const namespace = keyNamespace(request);
+
+			// The spam trap, by the contact endpoint's rule: a filled one no
+			// check can pass is dropped here behind the quiet success; one the
+			// guard may still pass waits for its answer below.
+			if (record.trap === "filled" && !guardCouldVouch(guard, canary, data)) {
+				return finish("spam", quietSuccess(Boolean(confirmation), guard, data));
+			}
 
 			// The request first, held to the calendar on the business's own day:
 			// one about to be refused costs no check and spends no token.
 			const today = dayIn(config.timeZone, now());
 			const read = readScheduleRequest(data, config, today, !canary);
 			if ("refusal" in read) {
-				return json(400, { ok: false, code: read.refusal.code, error: read.refusal.error });
+				return finish(
+					"invalid",
+					json(400, { ok: false, code: read.refusal.code, error: read.refusal.error }),
+				);
 			}
 
 			const apiKey = process.env.RESEND_API_KEY;
@@ -642,7 +662,10 @@ export function createScheduleRequest(
 					});
 				}
 				if (others.length === 0) {
-					return json(500, { ok: false, error: "The schedule form isn't configured yet." });
+					return finish(
+						"failed",
+						json(500, { ok: false, error: "The schedule form isn't configured yet." }),
+					);
 				}
 			}
 			const canaryTo = addresses(process.env.CONTACT_CANARY_TO);
@@ -656,7 +679,10 @@ export function createScheduleRequest(
 						},
 					);
 				}
-				return json(500, { ok: false, error: "The schedule canary isn't configured yet." });
+				return finish(
+					"failed",
+					json(500, { ok: false, error: "The schedule canary isn't configured yet." }),
+				);
 			}
 
 			let checked: boolean | undefined;
@@ -669,10 +695,18 @@ export function createScheduleRequest(
 					request,
 				);
 				if (verdict.status === "failed") {
-					return json(403, { ok: false, code: "guard", error: GUARD_REFUSAL });
+					record.guard = "refused";
+					return finish("refused", json(403, { ok: false, code: "guard", error: GUARD_REFUSAL }));
 				}
 				checked = verdict.status === "passed";
+				record.guard = checked ? "passed" : "unanswered";
 				reportVerdict(verdict, guard, data, request, tags);
+			}
+
+			// A filled trap the guard did not vouch for is dropped behind the
+			// quiet success; one it passed is a person, delivered like any other.
+			if (record.trap === "filled" && checked !== true) {
+				return finish("spam", quietSuccess(Boolean(confirmation), guard, data));
 			}
 
 			if (read.offList && isProduction()) {
@@ -720,20 +754,24 @@ export function createScheduleRequest(
 				request,
 				tags,
 			});
+			record.legs = result.legs;
 
 			if (!result.taken) {
-				return json(502, {
-					ok: false,
-					error: "Sending failed. Please try again in a moment, or call us.",
-					// A new id for the next try, when every destination refused
-					// (`createContact` says why).
-					...(shouldRenewID(result) && { renew: true }),
-				});
+				return finish(
+					"failed",
+					json(502, {
+						ok: false,
+						error: "Sending failed. Please try again in a moment, or call us.",
+						// A new id for the next try, when every destination refused
+						// (`createContact` says why).
+						...(shouldRenewID(result) && { renew: true }),
+					}),
+				);
 			}
 			if (canary) {
 				const sent = result.legs[0]?.result;
 				const reference = sent && sent.status !== "failed" ? (sent.reference ?? null) : null;
-				return json(200, { ok: true, id: reference, to: to.join(", ") });
+				return finish("canary", json(200, { ok: true, id: reference, to: to.join(", ") }));
 			}
 
 			// The confirmation: only behind a guard that passed, never for a
@@ -770,7 +808,8 @@ export function createScheduleRequest(
 					what: "Schedule confirmation",
 				});
 			}
-			return json(200, { ok: true, receipt: sentConfirmation });
+			record.receipt = sentConfirmation;
+			return finish("delivered", json(200, { ok: true, receipt: sentConfirmation }));
 		},
 		{ tags },
 	);

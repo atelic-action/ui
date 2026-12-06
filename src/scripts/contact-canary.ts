@@ -1,10 +1,15 @@
 /**
- * The contact relay canary: submits a token bearing test message to the live
- * site's /api/contact and asserts the whole pipe worked. A pass means the
- * function is deployed, its env is present, the Resend key is valid, the
+ * The form relay canary: submits a token bearing test message to one of the
+ * live site's form endpoints and asserts the whole pipe worked. A pass means
+ * the function is deployed, its env is present, the Resend key is valid, the
  * sending domain is verified, Resend accepted the message (200 plus an id),
- * and the client destination the function is configured with is the one
- * expected. The canary lands in CONTACT_CANARY_TO, never the client's inbox.
+ * and the inbox the function is configured with is the one expected. The
+ * canary lands in CONTACT_CANARY_TO, never the client's inbox, and the
+ * endpoint hands it to no other destination, so it never reaches a CRM.
+ *
+ * `atelic-contact-canary` checks the contact form alone, as it always has;
+ * `atelic-check-forms` (10.15.0, `./check-forms.ts`) checks each form a site
+ * names, the schedule request's included.
  *
  * Env: SITE_URL, CONTACT_EXPECTED_TO, CONTACT_CANARY_TOKEN.
  * Usage: atelic-contact-canary   (a site's daily contact-canary workflow runs it)
@@ -24,17 +29,18 @@ export interface CanaryResult {
 	message: string;
 }
 
+/** The forms a canary can check, each by its endpoint's path under `/api/`. */
+export type CanaryForm = "contact" | "schedule";
+
+export const CANARY_FORMS: CanaryForm[] = ["contact", "schedule"];
+
 const fail = (reason: string): CanaryResult => ({ verdict: "fail", message: `FAIL: ${reason}` });
 
 /**
- * Runs the canary against the site the environment names. `fetcher` is the
- * fetch to send with, so a test can stand in for the network.
+ * The site's root from SITE_URL, a skip for the `.invalid` off switch, or a
+ * failure for one unset or no URL.
  */
-export async function runCanary(
-	env: CanaryEnv,
-	fetcher: typeof fetch = fetch,
-	now: Date = new Date(),
-): Promise<CanaryResult> {
+export function canarySite(env: CanaryEnv): { site: string } | CanaryResult {
 	const site = env.SITE_URL?.replace(/\/$/, "");
 	if (!site) return fail("SITE_URL is not set");
 	let host: string;
@@ -46,26 +52,57 @@ export async function runCanary(
 	if (host.endsWith(".invalid")) {
 		return { verdict: "skip", message: `skipped: SITE_URL is ${site}, the explicit off switch` };
 	}
-	const expectedTo = env.CONTACT_EXPECTED_TO;
-	const token = env.CONTACT_CANARY_TOKEN;
-	if (!expectedTo) return fail("CONTACT_EXPECTED_TO is not set");
-	if (!token) return fail("CONTACT_CANARY_TOKEN is not set");
+	return { site };
+}
 
-	const endpoint = `${site}/api/contact`;
+/**
+ * The body a form's canary posts: the fields its endpoint's canary path
+ * reads, the empty spam trap, and the token. A schedule request's canary
+ * names no kind, day, or time, which its canary path does not ask for.
+ */
+function canaryBody(form: CanaryForm, token: string, now: Date): Record<string, unknown> {
+	const warning = `If you are reading this in the client inbox, CONTACT_CANARY_TO is misconfigured.`;
+	if (form === "schedule") {
+		return {
+			firstName: "Schedule",
+			lastName: "canary",
+			email: "canary@atelic.me",
+			note: `Automated schedule relay check at ${now.toISOString()}. ${warning}`,
+			company: "",
+			canary: token,
+		};
+	}
+	return {
+		name: "Contact canary",
+		email: "canary@atelic.me",
+		topic: "Canary",
+		message: `Automated contact relay check at ${now.toISOString()}. ${warning}`,
+		company: "",
+		canary: token,
+	};
+}
+
+/**
+ * Runs one form's canary against `site`, asserting a 200, a Resend id, and
+ * the expected inbox. `fetcher` is the fetch to send with, so a test can
+ * stand in for the network.
+ */
+export async function runFormCanary(
+	form: CanaryForm,
+	site: string,
+	expectedTo: string,
+	token: string,
+	fetcher: typeof fetch = fetch,
+	now: Date = new Date(),
+): Promise<CanaryResult> {
+	const endpoint = `${site}/api/${form}`;
 	let response: Response;
 	try {
 		response = await fetcher(endpoint, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			signal: AbortSignal.timeout(20000),
-			body: JSON.stringify({
-				name: "Contact canary",
-				email: "canary@atelic.me",
-				topic: "Canary",
-				message: `Automated contact relay check at ${now.toISOString()}. If you are reading this in the client inbox, CONTACT_CANARY_TO is misconfigured.`,
-				company: "",
-				canary: token,
-			}),
+			body: JSON.stringify(canaryBody(form, token, now)),
 		});
 	} catch (error) {
 		return fail(`request failed: ${error instanceof Error ? error.message : String(error)}`);
@@ -85,6 +122,25 @@ export async function runCanary(
 		return fail(`configured destination is ${body.to ?? "(none)"}, expected ${expectedTo}`);
 	}
 	return { verdict: "pass", message: `ok: Resend id ${body.id}, destination ${body.to}` };
+}
+
+/**
+ * Runs the contact form's canary against the site the environment names.
+ * `fetcher` is the fetch to send with, so a test can stand in for the
+ * network.
+ */
+export async function runCanary(
+	env: CanaryEnv,
+	fetcher: typeof fetch = fetch,
+	now: Date = new Date(),
+): Promise<CanaryResult> {
+	const found = canarySite(env);
+	if (!("site" in found)) return found;
+	const expectedTo = env.CONTACT_EXPECTED_TO;
+	const token = env.CONTACT_CANARY_TOKEN;
+	if (!expectedTo) return fail("CONTACT_EXPECTED_TO is not set");
+	if (!token) return fail("CONTACT_CANARY_TOKEN is not set");
+	return runFormCanary("contact", found.site, expectedTo, token, fetcher, now);
 }
 
 /** The command: runs the canary the environment configures. */

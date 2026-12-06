@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { auditBasePath } from "../../src/scripts/check-base-path";
+import { formsToCheck, runFormChecks } from "../../src/scripts/check-forms";
 import { auditImages, isCard } from "../../src/scripts/check-images";
 import { runCanary } from "../../src/scripts/contact-canary";
 import { siteBasePath } from "../../src/scripts/serve-static";
@@ -122,6 +123,102 @@ describe("runCanary", () => {
 		expect((await run(200, { ok: true, id: "re_1", to: "someone@else.com" })).message).toBe(
 			"FAIL: configured destination is someone@else.com, expected owner@example.com",
 		);
+	});
+});
+
+describe("runFormChecks", () => {
+	const ENV = {
+		SITE_URL: "https://summit.example.com/",
+		CONTACT_EXPECTED_TO: "owner@example.com",
+		CONTACT_CANARY_TOKEN: "canary-token",
+		CANARY_FORMS: "contact, schedule",
+	};
+	/** Answers each endpoint by its path. */
+	function answering(byPath: Record<string, [number, unknown]>) {
+		return vi.fn(async (url: string) => {
+			const [status, body] = byPath[new URL(url).pathname] ?? [404, {}];
+			return new Response(JSON.stringify(body), { status });
+		});
+	}
+
+	it("checks the contact form alone unless CANARY_FORMS names more", () => {
+		expect(formsToCheck({})).toEqual(["contact"]);
+		expect(formsToCheck({ CANARY_FORMS: " Schedule ,contact,schedule" })).toEqual([
+			"schedule",
+			"contact",
+		]);
+	});
+
+	it("posts each form's canary to its own endpoint and passes each on an id and the expected inbox", async () => {
+		const fetcher = answering({
+			"/api/contact": [200, { ok: true, id: "re_1", to: "owner@example.com" }],
+			"/api/schedule": [200, { ok: true, id: "re_2", to: "owner@example.com" }],
+		});
+		const checks = await runFormChecks(ENV, fetcher as unknown as typeof fetch);
+		expect(checks).toEqual([
+			{
+				form: "contact",
+				result: { verdict: "pass", message: "ok: Resend id re_1, destination owner@example.com" },
+			},
+			{
+				form: "schedule",
+				result: { verdict: "pass", message: "ok: Resend id re_2, destination owner@example.com" },
+			},
+		]);
+		const [url, init] = fetcher.mock.calls[1] as unknown as [string, RequestInit];
+		expect(url).toBe("https://summit.example.com/api/schedule");
+		const body = JSON.parse(String(init.body));
+		expect(body).toMatchObject({ canary: "canary-token", company: "", email: "canary@atelic.me" });
+		// No kind, day, or time: the canary path asks none, and no CRM ever sees it.
+		expect(body).not.toHaveProperty("kind");
+		expect(body).not.toHaveProperty("day");
+	});
+
+	it("holds the schedule form to SCHEDULE_EXPECTED_TO when it is set", async () => {
+		const fetcher = answering({
+			"/api/contact": [200, { ok: true, id: "re_1", to: "owner@example.com" }],
+			"/api/schedule": [200, { ok: true, id: "re_2", to: "owner@example.com" }],
+		});
+		const checks = await runFormChecks(
+			{ ...ENV, SCHEDULE_EXPECTED_TO: "requests@example.com" },
+			fetcher as unknown as typeof fetch,
+		);
+		expect(checks[0]?.result.verdict).toBe("pass");
+		expect(checks[1]?.result.message).toBe(
+			"FAIL: configured destination is owner@example.com, expected requests@example.com",
+		);
+	});
+
+	it("fails the schedule form on its own while the contact form passes, and names a form it does not know", async () => {
+		const fetcher = answering({
+			"/api/contact": [200, { ok: true, id: "re_1", to: "owner@example.com" }],
+			"/api/schedule": [404, {}],
+		});
+		const checks = await runFormChecks(
+			{ ...ENV, CANARY_FORMS: "contact,schedule,quote" },
+			fetcher as unknown as typeof fetch,
+		);
+		expect(checks.map(({ result }) => result.verdict)).toEqual(["pass", "fail", "fail"]);
+		expect(checks[1]?.result.message).toBe("FAIL: relay returned 404");
+		expect(checks[2]?.result.message).toContain("CANARY_FORMS names quote");
+		expect(fetcher).toHaveBeenCalledTimes(2);
+	});
+
+	it("skips every form on the off switch, and fails each on a missing variable", async () => {
+		const fetcher = vi.fn();
+		const off = await runFormChecks(
+			{ ...ENV, SITE_URL: "https://canary.invalid" },
+			fetcher as unknown as typeof fetch,
+		);
+		expect(off.map(({ result }) => result.verdict)).toEqual(["skip", "skip"]);
+		const bare = await runFormChecks(
+			{ SITE_URL: ENV.SITE_URL, CANARY_FORMS: "schedule" },
+			fetcher as unknown as typeof fetch,
+		);
+		expect(bare[0]?.result.message).toBe(
+			"FAIL: SCHEDULE_EXPECTED_TO is not set, nor CONTACT_EXPECTED_TO",
+		);
+		expect(fetcher).not.toHaveBeenCalled();
 	});
 });
 

@@ -36,10 +36,11 @@ function run(command: string, args: string[], cwd: string, env: Record<string, s
  * package publishes, run by the program its first line names.
  */
 describe("the bin map", () => {
-	it("names the thirteen commands", () => {
+	it("names the fourteen commands", () => {
 		expect(Object.keys(manifest.bin).sort()).toEqual([
 			"atelic-check-access",
 			"atelic-check-base-path",
+			"atelic-check-forms",
 			"atelic-check-images",
 			"atelic-check-links",
 			"atelic-check-sentry",

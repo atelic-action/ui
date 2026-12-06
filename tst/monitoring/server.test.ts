@@ -1,6 +1,9 @@
 // @vitest-environment node
 import {
 	buildEnvelope,
+	buildLogEnvelope,
+	logServerEvent,
+	logServerEventLater,
 	parseDSN,
 	parseStack,
 	refusalError,
@@ -418,6 +421,137 @@ describe("reportServerError", () => {
 		await expect(reportServerError(new Error("x"), { dsn: DSN, timeoutMs: 20 })).resolves.toBe(
 			false,
 		);
+	});
+});
+
+describe("a report's level", () => {
+	it("is error by default and the level given otherwise", () => {
+		expect(lines(buildEnvelope(new Error("x"), DSN))[2].level).toBe("error");
+		expect(lines(buildEnvelope(new Error("x"), DSN, { level: "warning" }))[2].level).toBe(
+			"warning",
+		);
+	});
+
+	it("reaches the ingest at the level reportServerError and reportServerErrorLater are given", async () => {
+		const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+		vi.stubGlobal("fetch", fetch);
+		await reportServerError(new Error("x"), { dsn: DSN, level: "warning" });
+		const held: Promise<unknown>[] = [];
+		reportServerErrorLater(new Error("y"), {
+			dsn: DSN,
+			level: "warning",
+			context: { waitUntil: (promise) => held.push(promise) },
+		});
+		await Promise.all(held);
+		const levels = fetch.mock.calls.map(
+			(call) => lines(String((call as unknown as [string, RequestInit])[1].body))[2].level,
+		);
+		expect(levels).toEqual(["warning", "warning"]);
+	});
+});
+
+describe("buildLogEnvelope", () => {
+	it("is the envelope header, a log item header, and the items, by Sentry's logs protocol", () => {
+		vi.stubEnv("VERCEL_GIT_COMMIT_SHA", "0123abc");
+		vi.stubEnv("VERCEL_ENV", "preview");
+		const now = new Date("2026-12-05T12:00:00.250Z");
+		const [header, item, payload] = lines(
+			buildLogEnvelope(
+				"Form submission: contact delivered",
+				DSN,
+				{
+					level: "warn",
+					attributes: {
+						route: "contact",
+						status: 200,
+						ratio: 0.5,
+						receipt: false,
+						skipped: undefined,
+					},
+				},
+				now,
+			),
+		);
+		expect(header).toEqual({
+			sent_at: "2026-12-05T12:00:00.250Z",
+			dsn: DSN,
+			sdk: { name: "atelic.server", version: "1" },
+		});
+		expect(item).toEqual({
+			type: "log",
+			item_count: 1,
+			content_type: "application/vnd.sentry.items.log+json",
+		});
+		expect(payload.items).toHaveLength(1);
+		const [log] = payload.items;
+		expect(log.timestamp).toBe(now.getTime() / 1000);
+		expect(log.trace_id).toMatch(/^[0-9a-f]{32}$/);
+		expect(log.level).toBe("warn");
+		expect(log.severity_number).toBe(13);
+		expect(log.body).toBe("Form submission: contact delivered");
+		expect(log.attributes).toEqual({
+			route: { value: "contact", type: "string" },
+			status: { value: 200, type: "integer" },
+			ratio: { value: 0.5, type: "double" },
+			receipt: { value: false, type: "boolean" },
+			runtime: { value: "node", type: "string" },
+			"sentry.sdk.name": { value: "atelic.server", type: "string" },
+			"sentry.sdk.version": { value: "1", type: "string" },
+			"sentry.release": { value: "0123abc", type: "string" },
+			"sentry.environment": { value: "preview", type: "string" },
+		});
+	});
+
+	it("is info by default, at the protocol's severity numbers", () => {
+		const severity = (level?: "trace" | "debug" | "info" | "warn" | "error" | "fatal") =>
+			lines(buildLogEnvelope("x", DSN, { level }))[2].items[0];
+		expect(severity()).toMatchObject({ level: "info", severity_number: 9 });
+		expect(severity("error").severity_number).toBe(17);
+		expect(severity("trace").severity_number).toBe(1);
+		expect(severity("fatal").severity_number).toBe(21);
+	});
+});
+
+describe("logServerEvent", () => {
+	it("posts the log envelope to the DSN's ingest, as a report is posted", async () => {
+		const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
+		vi.stubGlobal("fetch", fetch);
+		vi.stubEnv("SENTRY_DSN", DSN);
+		await expect(logServerEvent("hello", { attributes: { route: "contact" } })).resolves.toBe(true);
+		const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		expect(url).toBe(
+			"https://o123.ingest.example.com/api/4567/envelope/?sentry_key=publickey&sentry_version=7",
+		);
+		expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
+			"application/x-sentry-envelope",
+		);
+		expect(lines(String(init.body))[1].type).toBe("log");
+	});
+
+	it("sends nothing with no DSN, and never throws on a failed send", async () => {
+		vi.stubEnv("SENTRY_DSN", "");
+		vi.stubEnv("VITE_SENTRY_DSN", "");
+		const fetch = vi.fn(async () => {
+			throw new TypeError("fetch failed");
+		});
+		vi.stubGlobal("fetch", fetch);
+		await expect(logServerEvent("x")).resolves.toBe(false);
+		expect(fetch).not.toHaveBeenCalled();
+		await expect(logServerEvent("x", { dsn: DSN })).resolves.toBe(false);
+		expect(fetch).toHaveBeenCalledOnce();
+	});
+
+	it("later: returns at once and hands the send to the context's waitUntil", async () => {
+		let answer: (response: Response) => void = () => {};
+		const fetch = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
+		vi.stubGlobal("fetch", fetch);
+		const held: Promise<unknown>[] = [];
+		const context = { waitUntil: vi.fn((promise: Promise<unknown>) => held.push(promise)) };
+		expect(logServerEventLater("x", { dsn: DSN, context })).toBeUndefined();
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(context.waitUntil).toHaveBeenCalledOnce();
+		answer(new Response("{}"));
+		await expect(held[0]).resolves.toBe(true);
 	});
 });
 
