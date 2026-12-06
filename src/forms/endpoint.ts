@@ -3,7 +3,7 @@
  * JSON answer, the production test, the canary's secret compare, an
  * address list read from a variable, the guard asked within its bound, what
  * the endpoint reports of the guard's verdict, and the one try of a copy
- * back to the visitor, and the one log each submission writes (10.14.0). The
+ * back to the visitor, and the one log each submission writes (10.15.0). The
  * contact endpoint and the schedule request
  * endpoint both take them from here (9.5.0), so the two never answer, time,
  * or report a guard differently.

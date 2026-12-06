@@ -1,6 +1,6 @@
 /**
  * What the form tests read off the calls made to Sentry's ingest. Since
- * 10.14.0 every submission also sends one structured log there, through the
+ * 10.15.0 every submission also sends one structured log there, through the
  * same envelope transport as a report, so a test counting reports sets the
  * logs aside, and a test of the log reads them alone.
  */

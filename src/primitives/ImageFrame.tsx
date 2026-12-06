@@ -11,6 +11,12 @@ export interface ImageFrameProps {
 	placeholder?: string;
 	/** Set on above-the-fold imagery; defaults to lazy loading. */
 	priority?: boolean;
+	/**
+	 * The file's own width and height in pixels, set on the image so the
+	 * browser holds its shape before the file arrives. Defaults to none.
+	 */
+	width?: number;
+	height?: number;
 	className?: string;
 	style?: CSSProperties;
 }
@@ -23,6 +29,8 @@ export function ImageFrame({
 	maxWidth,
 	placeholder,
 	priority = false,
+	width,
+	height,
 	className,
 	style,
 }: ImageFrameProps) {
@@ -40,6 +48,8 @@ export function ImageFrame({
 			<img
 				src={withBase(src)}
 				alt={alt}
+				width={width}
+				height={height}
 				loading={priority ? undefined : "lazy"}
 				fetchPriority={priority ? "high" : undefined}
 			/>

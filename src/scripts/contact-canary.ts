@@ -8,7 +8,7 @@
  * endpoint hands it to no other destination, so it never reaches a CRM.
  *
  * `atelic-contact-canary` checks the contact form alone, as it always has;
- * `atelic-check-forms` (10.14.0, `./check-forms.ts`) checks each form a site
+ * `atelic-check-forms` (10.15.0, `./check-forms.ts`) checks each form a site
  * names, the schedule request's included.
  *
  * Env: SITE_URL, CONTACT_EXPECTED_TO, CONTACT_CANARY_TOKEN.

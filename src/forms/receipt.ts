@@ -45,7 +45,7 @@ export interface ReceiptOptions {
 	subject?: string;
 	/**
 	 * A first line greeting the visitor by first name, written with
-	 * `{firstName}` where the name goes: `"Hi {firstName},"` (10.14.0). The
+	 * `{firstName}` where the name goes: `"Hi {firstName},"` (10.15.0). The
 	 * name is the first word of the `firstName` field, else of the `name`
 	 * field, each only when the site shows it, kept only when it is shaped
 	 * like a name (letters, with an apostrophe or a hyphen inside) and 40
@@ -60,7 +60,7 @@ export interface ReceiptOptions {
 	greetingFallback?: string;
 	/**
 	 * The site's own paragraphs, in order, in place of the lead line ("We
-	 * have your message.") (10.14.0). Given, the `next` line prints only when
+	 * have your message.") (10.15.0). Given, the `next` line prints only when
 	 * the site sets it too, so the body is wholly the site's. Defaults to
 	 * none: the lead line and `next`, as before.
 	 */
@@ -69,7 +69,7 @@ export interface ReceiptOptions {
 	next?: string;
 	/**
 	 * A closing line set just above the signature, which follows it on the
-	 * next line: "We look forward to speaking with you," (10.14.0). Defaults
+	 * next line: "We look forward to speaking with you," (10.15.0). Defaults
 	 * to none, when the signature stands alone as before.
 	 */
 	closing?: string;
@@ -192,7 +192,7 @@ function greetingLine(
  * signs the receipt unless `signature` says otherwise; the receipt itself
  * goes out from `receiptSender`.
  *
- * A site may word the whole receipt through its options (10.14.0): a
+ * A site may word the whole receipt through its options (10.15.0): a
  * `greeting` by first name opens it, its `body` paragraphs take the lead
  * line's place, and a `closing` line sits over the signature, in the text
  * and the HTML alike, everything escaped. A site that sets none of them gets

@@ -1,5 +1,5 @@
 /**
- * The forms canary (10.14.0): runs the relay canary against each form
+ * The forms canary (10.15.0): runs the relay canary against each form
  * endpoint a site names, one after another, and fails when any fails. Each
  * check asserts what `atelic-contact-canary` asserts of the contact form:
  * the function is deployed, Resend accepted the message (200 plus an id),

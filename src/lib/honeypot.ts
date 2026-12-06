@@ -5,11 +5,11 @@
  * endpoints (`createContact`, `createScheduleRequest`) deliver a filled trap
  * the guard passed like any other submission, and drop one no check passed
  * behind the same quiet success a real send gets, so the bot learns nothing
- * (10.14.0). Both endpoints and both forms read it through these predicates,
+ * (10.15.0). Both endpoints and both forms read it through these predicates,
  * so the two halves never disagree about a bot.
  *
  * The value travels under `TRAP_KEY` ("company") in the JSON a form posts,
- * so pages deployed before 10.14.0 and the canary keep working. The input
+ * so pages deployed before 10.15.0 and the canary keep working. The input
  * itself is named for nothing autofill fills (`TRAP_FIELD`), labelled in
  * words no autofill heuristic reads as a field it knows, and carries every
  * hint current browsers and password managers honor (`TRAP_INPUT_PROPS`).

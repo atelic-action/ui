@@ -24,7 +24,7 @@
  * destination that took the submission with a `warning`). A refused or down
  * destination is reported at level `error`; one that took the submission
  * with a warning at level `warning`, since the lead was filed and a caveat on
- * it must never read as an outage (10.14.0). A report says whether
+ * it must never read as an outage (10.15.0). A report says whether
  * it refused, was down on both tries, or was down on its one try, with the
  * cause chained under it. A report never carries the submission, and the
  * destination's own words pass through `scrub`, which takes out anything
@@ -159,7 +159,7 @@ export interface Leg {
 	result: DestinationResult;
 	/** How many tries were made. */
 	attempts: 1 | 2;
-	/** How long the destination took, both tries and the wait between, in milliseconds (10.14.0). */
+	/** How long the destination took, both tries and the wait between, in milliseconds (10.15.0). */
 	ms: number;
 }
 

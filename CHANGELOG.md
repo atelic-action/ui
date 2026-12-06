@@ -2,7 +2,7 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
-## 10.14.0
+## 10.15.0
 
 The Spam Trap Never Loses a Person, and Every Submission Leaves One Log (ATE-889).
 
@@ -24,6 +24,16 @@ New options, a new command, and two new exports, so this is a minor release. A s
 ### What a Site Must Do
 
 Nothing. A test that found the trap by its old label ("Company") or its old name finds it by "Leave this empty" or `leave-empty`. A test that counts the calls a form endpoint makes to Sentry's ingest, with a DSN set, sees one more: the log, whose envelope item is of type `log`. A `Leg` from `relay` now carries `ms`.
+
+## 10.14.0
+
+Nothing to do for a site; left out, the new props leave the closer exactly as it was, markup included (ATE-792).
+
+1. `CTASection` takes `image`, a picture beside its words: `src` and `alt`, the file's own `width` and `height` so its frame holds its shape before it loads, and `href` with `newTab` to make the whole picture a link, named by its `alt`, for artwork with a button drawn into it. From 900px, where `FeatureDetail` splits, the words and the picture sit in two equal columns with its 64px gap, the picture centered against the words; below that they stack, the words first. The picture keeps its own proportions, never cropped, in the package's image frame, and loads lazily. `flip` sets it on the left, and `placeholder` holds its place with a shot brief until the file exists.
+2. `CTASection` takes `align`, `"center"` or `"start"`: the eyebrow, title, lead, actions, and small print centered, or all set against one left edge. It defaults to `"center"` without a picture and `"start"` with one. Left aligned beside a picture and stacked, below 900px, the actions and the small print are centered in the column over the picture while the eyebrow, title, and lead stay left; side by side everything is left aligned, and left aligned with no picture it is left aligned at every width. To set a referral block with its graphic before the site's closer: `<CTASection site={site} title="Had a good experience?" primary={offer} footnote={terms} image={{ src, alt, width: 1920, height: 1372, href: offer.href, newTab: true }} surface="default" />`.
+3. `ImageFrame` takes `width` and `height`, set on its image.
+
+One look to know of: beside a picture, the title is sized to its column, as a `FeatureDetail` row's is, so it sets smaller than the full width closer after it.
 
 ## 10.13.0
 

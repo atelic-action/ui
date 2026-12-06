@@ -21,7 +21,7 @@
  * turned on, a submission the guard passed and a destination took gets a
  * receipt sent to the visitor.
  *
- * The spam trap (10.14.0): the form's hidden field, posted as `company`. A
+ * The spam trap (10.15.0): the form's hidden field, posted as `company`. A
  * browser's autofill can fill it for a real person, so a filled trap never
  * drops a submission the guard passed: it is delivered like any other. A
  * filled trap with no passing check (no guard, a canary, no token, or a
@@ -29,7 +29,7 @@
  * real send with the same token would usually get, and a bad token is
  * still refused with 403.
  *
- * Logs (10.14.0): every request whose body was read writes one structured
+ * Logs (10.15.0): every request whose body was read writes one structured
  * log to Sentry Logs after its answer (`logSubmission` in `./endpoint.ts`),
  * naming the outcome, the trap, the guard, each destination's result and
  * time, whether the receipt went, the status, and the total time, and never

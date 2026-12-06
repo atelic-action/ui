@@ -12,7 +12,7 @@
  * form's request holds a person's name, address, and message.
  *
  * It also sends structured logs to Sentry Logs through the same envelope
- * transport (`logServerEvent`, `logServerEventLater`, 10.14.0), each carrying
+ * transport (`logServerEvent`, `logServerEventLater`, 10.15.0), each carrying
  * only the attributes its caller names.
  */
 
@@ -39,7 +39,7 @@ export interface ServerReportOptions {
 	request?: Request;
 	/** Tags beside the runtime's, e.g. `{ route: "contact" }`. */
 	tags?: Record<string, string>;
-	/** The event's level in Sentry. Defaults to `error` (10.14.0). */
+	/** The event's level in Sentry. Defaults to `error` (10.15.0). */
 	level?: ServerReportLevel;
 	/** Defaults to `VERCEL_GIT_COMMIT_SHA`. */
 	release?: string;
