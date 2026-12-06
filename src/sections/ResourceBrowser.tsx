@@ -36,6 +36,9 @@ export interface ResourceBrowserHero {
  * even and the other when it is odd, so a closing band after the last of
  * `count` bands takes this ground when `count` is even and the other when it
  * is odd.
+ * Count the bands the page draws: a topic or category with nothing under it
+ * is left out, a search leaves out the bands it empties, and a blog adds an
+ * Other band for posts whose topic is not listed.
  */
 export function firstBandGround(heroSurface: ResourceBrowserHero["surface"] = "alt"): Surface {
 	return heroSurface === "default" ? "alt" : "default";

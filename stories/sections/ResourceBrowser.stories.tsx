@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { ResourceBrowser } from "../../src/sections";
+import { resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
@@ -219,5 +220,31 @@ export const Phone: Story = {
 	globals: pin("phone"),
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * An opener on the primary fill, its kicker without the rule: the search pill
+ * sits on the fill, and its focus border and ring take the opener's words so
+ * focus still shows against it.
+ */
+export const PrimaryHero: Story = {
+	args: { hero: { ...meta.args.hero, eyebrowRule: false, surface: "primary" } },
+	play: async ({ canvas, step }) => {
+		const opener = canvas.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
+		await step("the opener is on the primary fill, its kicker without the rule", async () => {
+			await expect(opener).toHaveAttribute("data-ground", "primary");
+			await expect(getComputedStyle(canvas.getByText("Glossary"), "::after").display).toBe("none");
+		});
+		await step("focusing the search draws the border in the opener's words", async () => {
+			const pill = search(canvas).closest(".resource-search") as HTMLElement;
+			search(canvas).focus();
+			// The border eases in over 0.15s, so read it once settled.
+			await waitFor(() =>
+				expect(getComputedStyle(pill).borderTopColor).toBe(
+					resolvedColor(opener, "var(--on-primary)"),
+				),
+			);
+		});
 	},
 };
