@@ -761,7 +761,7 @@ export const POST = createScheduleRequest({
 
 What it checks and in what order, the office's email, the customer's `confirmation`, the canary, and every answer it gives are on `createScheduleRequest` and `ScheduleRequestOptions` in `src/forms/schedule.ts`, and what a destination receives is `ScheduleFields` beside them. The spam trap and the one log per request follow the contact endpoint's rules ([The Form Relay](#the-form-relay)), the log's `route` being `schedule`. State `"api/schedule.ts": { "maxDuration": 15 }` in `vercel.json`, as for the contact form.
 
-**The canary.** `atelic-check-forms` with `CANARY_FORMS=contact,schedule` checks the schedule endpoint every day as `atelic-contact-canary` checks the contact one, its inbox held to `SCHEDULE_EXPECTED_TO` (or `CONTACT_EXPECTED_TO` when that is unset) ([The Commands](#the-commands)).
+**The canary.** `atelic-check-forms` checks the schedule endpoint every day as `atelic-contact-canary` checks the contact one ([The Commands](#the-commands)).
 
 **The calendar** (`@atelic-action/ui/forms/calendar`) is one implementation read by the form in the browser and the endpoint on the server, so a day the form offers is a day the endpoint takes; its rules are in `src/forms/calendar.ts`.
 
@@ -838,7 +838,7 @@ The package installs the scripts every artifact site used to carry as files, so 
 | `atelic-check-base-path` | Fails the build when a root path in `dist/client` lacks the base path, or `vercel.json` lacks (or strays from) the two rewrites a based cut needs; a `VITE_BASE_PATH` rehearsal only warns about `vercel.json` off Vercel | Last step of a marketing site's `build` |
 | `atelic-check-images` | Fails the build when `public/images` holds an image over 250 KB, a PNG over 64 KB, or a JPEG that is not a sharing card (`og.jpg` or `<name>-og.jpg`): every photo ships as WebP at about 2x its rendered width (template-marketing's CLAUDE.md, Image budget) | First step of a marketing site's `build` |
 | `atelic-contact-canary` | Posts a token bearing test message to `$SITE_URL/api/contact` and passes only on a Resend id and the expected destination (`CONTACT_EXPECTED_TO`, `CONTACT_CANARY_TOKEN`); a `.invalid` `SITE_URL` is the off switch | `check:contact`, run daily by the canary workflow |
-| `atelic-check-forms` | Runs that canary against each form `CANARY_FORMS` names (`contact`, `schedule`, split by commas; `contact` when unset) and fails when any fails. Reads `SITE_URL`, `CONTACT_CANARY_TOKEN`, `CONTACT_EXPECTED_TO`, and `SCHEDULE_EXPECTED_TO` (the schedule form's inbox, `CONTACT_EXPECTED_TO` when unset); no canary reaches a CRM (10.15.0) | `check:forms`, run daily by the canary workflow in place of `check:contact` |
+| `atelic-check-forms` | Runs the contact canary against each form a site names, the schedule form too, and fails when any fails; the keys it reads are on `src/scripts/check-forms.ts` (10.15.0) | `check:forms`, run daily by the canary workflow in place of `check:contact` |
 
 A site's scripts, whole:
 
