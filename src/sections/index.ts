@@ -130,7 +130,12 @@ export {
 	ProofStrip,
 	type ProofStripProps,
 } from "./ProofStrip";
-export { ResourceBrowser, type ResourceBrowserProps } from "./ResourceBrowser";
+export {
+	firstBandGround,
+	ResourceBrowser,
+	type ResourceBrowserHero,
+	type ResourceBrowserProps,
+} from "./ResourceBrowser";
 export { type RevealSlide, RevealSlider, type RevealSliderProps } from "./RevealSlider";
 export { ReviewCarousel, type ReviewCarouselProps, type ReviewStat } from "./ReviewCarousel";
 export { type ReviewItem, ReviewWall, type ReviewWallProps } from "./ReviewWall";

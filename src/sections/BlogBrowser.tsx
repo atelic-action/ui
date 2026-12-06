@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { BlogIndex, type BlogIndexItem, type BlogIndexProps } from "./BlogIndex";
 import { JumpRail } from "./JumpRail";
-import { ResourceBrowser } from "./ResourceBrowser";
+import { firstBandGround, ResourceBrowser, type ResourceBrowserHero } from "./ResourceBrowser";
 
 export interface BlogBrowserProps
 	extends Pick<
@@ -22,11 +22,19 @@ export interface BlogBrowserProps
 	layout?: BlogIndexProps["layout"];
 	/**
 	 * The ground of the posts, or of the first topic's band when the posts
-	 * are grouped; the bands after it alternate. Defaults to the page surface.
+	 * are grouped; the bands after it alternate. Defaults to the ground
+	 * `firstBandGround` gives for the opener's: the page surface, `default`,
+	 * unless the opener wears it (`hero.surface` of `default`), when it is
+	 * `alt`, so the posts never sit on the opener's ground. Set, it is used as
+	 * given.
 	 */
 	surface?: BlogIndexProps["surface"];
-	/** The page opener over the search: the page's one `h1` and a line under it. */
-	hero: { eyebrow?: string; title: ReactNode; lead?: ReactNode };
+	/**
+	 * The page opener over the search: the page's one `h1`, a line under it,
+	 * and its ground (`surface`, `alt` unless set) and kicker rule
+	 * (`eyebrowRule`, drawn unless false), as `PageHero` takes them.
+	 */
+	hero: ResourceBrowserHero;
 	/** Every post, in the order the page shows them with no search. */
 	items: BlogIndexItem[];
 	/**
@@ -87,7 +95,8 @@ function anchors(topics: string[]): string[] {
  * page a help page of questions sits on, with posts in place of questions.
  * With `topics` the posts are grouped as a help page's questions are: a
  * sticky row of the topics under the opener, and a band of posts under each
- * topic's heading, the bands alternating their grounds. A search hides the
+ * topic's heading, the bands alternating their grounds from one the opener
+ * does not wear (`firstBandGround`). A search hides the
  * posts that do not match and the topics it leaves empty, and while it is
  * typed every match shows, none held behind the Show All button.
  */
@@ -99,7 +108,7 @@ export function BlogBrowser({
 	otherLabel = "Other",
 	layout = "cards",
 	visibleRows,
-	surface = "default",
+	surface = firstBandGround(hero.surface),
 	searchPlaceholder,
 	searchLabel = "Search posts",
 	clearLabel,
@@ -149,7 +158,7 @@ export function BlogBrowser({
 						posts: matches.filter((item) => !item.topic || !listed.includes(item.topic)),
 					},
 				].filter((group) => group.posts.length > 0);
-				// The bands alternate from the page's own ground, so no two in a row wear the same one.
+				// The bands alternate from the first one's ground, so no two in a row wear the same one.
 				const ground = (at: number) =>
 					(at % 2 === 0) === (surface === "default") ? "default" : "alt";
 				return (

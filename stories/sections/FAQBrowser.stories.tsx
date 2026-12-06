@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, type MockInstance, spyOn, waitFor, within } from "storybook/test";
 import { FAQBrowser } from "../../src/sections";
 import { faqCategories, unbroken } from "../fixtures/sections";
+import { groundColor, resolvedColor } from "../support/color";
 import { holdFragmentJumps } from "../support/fragments";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -45,6 +46,15 @@ const chevron = (canvas: Canvas, name: string | RegExp) =>
 	});
 const categoryHeadings = (canvas: Canvas) =>
 	canvas.getAllByRole("heading", { level: 2 }).map((heading: HTMLElement) => heading.textContent);
+const opener = (canvas: Canvas) =>
+	canvas.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
+/** The grounds of the opener and of each category's band, top to bottom. */
+const grounds = (canvas: Canvas) => [
+	groundColor(opener(canvas)),
+	...canvas
+		.getAllByRole("heading", { level: 2 })
+		.map((heading: HTMLElement) => groundColor(heading.closest("section") as HTMLElement)),
+];
 
 /** Every category and question, all closed, the rail and the browse link in place. */
 export const Default: Story = {
@@ -71,6 +81,46 @@ export const Default: Story = {
 			"href",
 			"/order",
 		);
+	},
+};
+
+/**
+ * An opener on the primary fill with the kicker alone, as a site whose other
+ * interior pages open that way sets it: the first category on the page
+ * surface, and no two grounds in a row the same.
+ */
+export const PrimaryHero: Story = {
+	args: { hero: { ...meta.args.hero, eyebrowRule: false, surface: "primary" } },
+	play: async ({ canvas, step }) => {
+		await step("the opener is on the primary fill, its kicker without the rule", async () => {
+			await expect(opener(canvas)).toHaveAttribute("data-ground", "primary");
+			await expect(groundColor(opener(canvas))).toBe(
+				resolvedColor(opener(canvas), "var(--primary-fill, var(--primary))"),
+			);
+			await expect(getComputedStyle(canvas.getByText("Questions"), "::after").display).toBe("none");
+		});
+		await step("the browse all link under the search takes the opener's words", async () => {
+			const browse = canvas.getByRole("link", { name: "Browse all questions ↓" });
+			await expect(getComputedStyle(browse).color).toBe(
+				resolvedColor(opener(canvas), "var(--on-primary)"),
+			);
+		});
+		await step("the first category is on the page surface, and the grounds alternate", async () => {
+			const all = grounds(canvas);
+			await expect(all[1]).toBe(resolvedColor(opener(canvas), "var(--surface)"));
+			for (let at = 1; at < all.length; at++) await expect(all[at]).not.toBe(all[at - 1]);
+		});
+	},
+};
+
+/** An opener on the page surface: the first category takes the alternate ground instead. */
+export const HeroOnPageSurface: Story = {
+	args: { hero: { ...meta.args.hero, surface: "default" } },
+	play: async ({ canvas }) => {
+		const all = grounds(canvas);
+		await expect(all[0]).toBe(resolvedColor(opener(canvas), "var(--surface)"));
+		await expect(all[1]).toBe(resolvedColor(opener(canvas), "var(--surface-alt)"));
+		for (let at = 1; at < all.length; at++) await expect(all[at]).not.toBe(all[at - 1]);
 	},
 };
 

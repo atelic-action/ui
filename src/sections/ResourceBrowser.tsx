@@ -1,11 +1,49 @@
 import { Search, X } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { matchesEveryWord, searchWords } from "../lib/searchWords";
-import { PageHero } from "./PageHero";
+import { PageHero, type PageHeroProps } from "./PageHero";
+import type { Surface } from "./siteConfig";
+
+/**
+ * The opener a browser takes: what `PageHero` draws over the search, so a
+ * browser's page can open the way the site's other interior pages do.
+ */
+export interface ResourceBrowserHero {
+	/** The kicker over the title. Left out, the opener has none. */
+	eyebrow?: string;
+	/** Draws the eyebrow's trailing rule, as `PageHero`'s `eyebrowRule` does. Defaults to true; false sets the kicker alone. */
+	eyebrowRule?: boolean;
+	/** The page's one `h1`. */
+	title: ReactNode;
+	/** A line under the title. */
+	lead?: ReactNode;
+	/**
+	 * The opener's ground, as `PageHero`'s `surface`: `alt`, `default`, or
+	 * `primary`, the primary fill with its words in `--on-primary`. Defaults
+	 * to `alt`. The bands `BlogBrowser` and `FAQBrowser` set under it start on
+	 * the ground `firstBandGround` gives, so the first never wears the
+	 * opener's.
+	 */
+	surface?: PageHeroProps["surface"];
+}
+
+/**
+ * The ground of the first band under a browser's opener, the one its body's
+ * bands alternate from: the page surface, `default`, unless the opener itself
+ * wears it, when the first band takes `alt`. An opener on `alt` (the
+ * default) or on the primary fill is followed by a band on `default`, as it
+ * always was. A band counted from zero wears this ground when its place is
+ * even and the other when it is odd, so a closing band after the last of
+ * `count` bands takes this ground when `count` is even and the other when it
+ * is odd.
+ */
+export function firstBandGround(heroSurface: ResourceBrowserHero["surface"] = "alt"): Surface {
+	return heroSurface === "default" ? "alt" : "default";
+}
 
 export interface ResourceBrowserProps<T> {
-	/** The page opener over the search: the page's one `h1` and a line under it. */
-	hero: { eyebrow?: string; title: ReactNode; lead?: ReactNode };
+	/** The page opener over the search: the page's one `h1`, a line under it, and the ground it sits on. */
+	hero: ResourceBrowserHero;
 	/** Everything the page holds, in the order it shows with no search. */
 	items: T[];
 	/**
@@ -45,7 +83,9 @@ export interface ResourceBrowserProps<T> {
  * search field under it, and the page's body drawn from whatever matches. The
  * page says what its items are, which of their words a search reads, and how
  * the matches are drawn, so a help page of questions and a blog of posts are
- * the same page with different contents.
+ * the same page with different contents. The opener is `PageHero`, on the
+ * ground and with the kicker `hero` names, so the page can open the way the
+ * site's other interior pages do.
  *
  * The search is live and local: every item is in the page from the start, a
  * search only hides the ones that do not match, and nothing is fetched. A
@@ -89,7 +129,13 @@ export function ResourceBrowser<T>({
 
 	return (
 		<>
-			<PageHero eyebrow={hero.eyebrow} title={hero.title} lead={hero.lead}>
+			<PageHero
+				eyebrow={hero.eyebrow}
+				eyebrowRule={hero.eyebrowRule}
+				title={hero.title}
+				lead={hero.lead}
+				surface={hero.surface}
+			>
 				{/* The find block centers on its own reading width under the
 				    left-aligned page header: the search field, and a line beneath it. */}
 				<div className={classes("find")}>
