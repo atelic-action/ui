@@ -1812,7 +1812,7 @@ describe("the guard and the receipt", () => {
 			expect(attributesOf(log)).toMatchObject({
 				outcome: "spam",
 				trap: "filled",
-				guard: "unanswered",
+				guard: "off",
 				receipt: false,
 				status: 200,
 			});

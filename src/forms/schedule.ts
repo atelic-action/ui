@@ -637,7 +637,6 @@ export function createScheduleRequest(
 			// check can pass is dropped here behind the quiet success; one the
 			// guard may still pass waits for its answer below.
 			if (record.trap === "filled" && !guardCouldVouch(guard, canary, data)) {
-				if (guard && !canary) record.guard = "unanswered";
 				return finish("spam", quietSuccess(Boolean(confirmation), guard, data));
 			}
 

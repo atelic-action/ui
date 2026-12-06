@@ -602,7 +602,6 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 			// guard may still pass waits for its answer below. ContactForm runs
 			// the same predicates to keep a drop out of the lead event.
 			if (record.trap === "filled" && !guardCouldVouch(guard, canary, data)) {
-				if (guard && !canary) record.guard = "unanswered";
 				return finish("spam", quietSuccess(Boolean(receipt), guard, data));
 			}
 

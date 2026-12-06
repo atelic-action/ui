@@ -6,12 +6,12 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 The Spam Trap Never Loses a Person, and Every Submission Leaves One Log (ATE-889).
 
-New options, a new command, and two new exports, so this is a minor release. A site that changes nothing gets the same answers, the same emails, and the same reports as on 10.13.0, apart from the four changes below that every site sees.
+New options, a new command, and two new exports, so this is a minor release. A site that changes nothing gets the same answers, the same emails, and the same reports as on 10.14.0, apart from the four changes below that every site sees.
 
 ### What Every Site Sees
 
 1. A filled spam trap no longer drops a submission the spam guard passed. A browser's autofill can fill the hidden field for a real person, who was answered 200 and never heard from; both endpoints now deliver such a submission like any other. A filled trap with no passing check (no guard, no token, or a guard that could not answer) is still dropped behind the same quiet 200, and a bad token is still refused with 403.
-2. Both forms draw the trap so autofill and password managers skip it: its input is named `leave-empty`, labelled in words no autofill reads, and carries `autocomplete="off"`, `tabindex="-1"`, `aria-hidden`, and the ignore attributes of 1Password, LastPass, Bitwarden, Dashlane, and Proton Pass. It is still posted as `company`, so a page deployed on 10.13.0 and the canary keep working. A form's lead event is skipped only when the endpoint will drop the send (the trap filled and no token sent); `ScheduleRequestForm` now skips it then too, where it used to count every accepted send.
+2. Both forms draw the trap so autofill and password managers skip it: its input is named `leave-empty`, labelled in words no autofill reads, and carries `autocomplete="off"`, `tabindex="-1"`, `aria-hidden`, and the ignore attributes of 1Password, LastPass, Bitwarden, Dashlane, and Proton Pass. It is still posted as `company`, so a page deployed on 10.14.0 and the canary keep working. A form's lead event is skipped only when the endpoint will drop the send (the trap filled and no token sent); `ScheduleRequestForm` now skips it then too, where it used to count every accepted send.
 3. A destination that took a submission with a caveat ("Form relay: crm took the submission, unconfirmed: ...") is reported to Sentry at level `warning`, never `error`, so a filed lead no longer reads as an outage. A refused or down destination is still an error.
 4. With a DSN set, each endpoint writes one structured log to Sentry Logs after its answer for every request whose body it could read, such as "Form submission: contact delivered", naming the outcome, the trap, the guard, each destination's result and time, whether the visitor's copy went, the status, and the total time, and never a field of the submission. A drop as spam is logged at `warn` and a failure at `error`.
 
