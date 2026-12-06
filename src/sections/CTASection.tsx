@@ -84,8 +84,11 @@ export interface CTASectionProps {
 	/**
 	 * Where the words sit: `"center"` centers the eyebrow, title, lead,
 	 * actions, and small print; `"start"` sets all of them against one left
-	 * edge. Defaults to `"center"` with no picture, and to `"start"` with
-	 * one (or a placeholder).
+	 * edge, except beside a picture while the band is stacked (below
+	 * 900px), where the actions and the small print are centered in the
+	 * column and the eyebrow, title, and lead stay at its left edge.
+	 * Defaults to `"center"` with no picture, and to `"start"` with one (or
+	 * a placeholder).
 	 */
 	align?: "start" | "center";
 	/**
@@ -102,7 +105,9 @@ export interface CTASectionProps {
  * `primary` and `footnote` it is also the closing block a page sets before
  * the site's own closer (an offer, a referral), on the other surface. With
  * an `image` the words sit left aligned beside a picture, which may be a
- * link; `align` sets the words' alignment either way.
+ * link; stacked over it on a narrow screen, the actions and small print
+ * center while the eyebrow, title, and lead stay left. `align` sets the
+ * words' alignment either way.
  */
 export function CTASection({
 	site,

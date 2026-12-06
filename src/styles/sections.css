@@ -257,7 +257,8 @@
 		color: var(--neutral-600);
 	}
 	/* Left aligned (10.14.0): the eyebrow, title, lead, actions, and small
-	   print all start at the column's left edge. The component drops the
+	   print all start at the column's left edge (beside a stacked picture,
+	   the actions and small print are centered; below). The component drops the
 	   centering classes (the wrap's text-align, the eyebrow's, the action
 	   row's justify-content); the lead's auto margins are undone here. */
 	.atelic-ui .final-cta.is-start .cta-lead {
@@ -279,6 +280,18 @@
 	.atelic-ui .final-cta-copy {
 		container-type: inline-size;
 	}
+	/* Left aligned beside a picture and stacked, the actions and the small
+	   print are centered in the column, over the picture, while the eyebrow,
+	   title, and lead stay at its left edge; side by side, from 900px, they
+	   return to the left edge with the rest. The band's two states are read
+	   through :where(), so each rule keeps the specificity of the closer's
+	   own rules and wins by coming later. */
+	.atelic-ui .final-cta:where(.is-start.has-media) .cta-row {
+		justify-content: center;
+	}
+	.atelic-ui .final-cta:where(.is-start.has-media) .cta-footnote {
+		text-align: center;
+	}
 	@media (min-width: 900px) {
 		.atelic-ui .final-cta-split {
 			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -286,6 +299,12 @@
 		}
 		.atelic-ui .final-cta.flip .final-cta-media {
 			order: -1;
+		}
+		.atelic-ui .final-cta:where(.is-start.has-media) .cta-row {
+			justify-content: flex-start;
+		}
+		.atelic-ui .final-cta:where(.is-start.has-media) .cta-footnote {
+			text-align: start;
 		}
 	}
 	/* The picture carries words of its own, so it is shown whole: never

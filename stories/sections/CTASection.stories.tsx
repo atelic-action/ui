@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { CTASection } from "../../src/sections";
 import { site } from "../fixtures/bakery";
 import { image } from "../fixtures/sections";
-import { expectNoSidewaysScroll, textLeft } from "../support/geometry";
+import { expectNoSidewaysScroll, textLeft, textRects } from "../support/geometry";
 import { pin } from "../support/viewports";
 
 /**
@@ -248,6 +248,29 @@ async function expectOneLeftEdge(parts: ReturnType<typeof referralWords>) {
 	}
 }
 
+/**
+ * Stacked over the picture: the eyebrow, title, and lead start at one left
+ * edge, and the button and the small print's words are centered in the
+ * column.
+ */
+async function expectStackedShape(parts: ReturnType<typeof referralWords>) {
+	const edge = Math.round(parts.heading.getBoundingClientRect().left);
+	for (const part of [parts.eyebrow, parts.heading, parts.lead]) {
+		await expect(Math.round(part.getBoundingClientRect().left)).toBe(edge);
+		await expect(Math.round(textLeft(part))).toBe(edge);
+	}
+	const column = parts.column.getBoundingClientRect();
+	const middle = column.left + column.width / 2;
+	const action = parts.action.getBoundingClientRect();
+	await expect(Math.abs(action.left + action.width / 2 - middle)).toBeLessThan(1.5);
+	await expect(Math.round(action.left)).toBeGreaterThan(edge);
+	const words = textRects(parts.footnote);
+	const left = Math.min(...words.map((rect) => rect.left));
+	const right = Math.max(...words.map((rect) => rect.right));
+	await expect(Math.abs((left + right) / 2 - middle)).toBeLessThan(1.5);
+	await expect(Math.round(left)).toBeGreaterThan(edge);
+}
+
 /** The picture keeps the file's own shape, never cropped. */
 async function expectWhole(picture: HTMLElement) {
 	const box = picture.getBoundingClientRect();
@@ -286,14 +309,17 @@ export const WithPicture: Story = {
 	},
 };
 
-/** A tablet stacks the band: the words first, left aligned, then the picture. */
+/**
+ * A tablet stacks the band: the words first, then the picture; the eyebrow,
+ * title, and lead left aligned, the button and the small print centered.
+ */
 export const WithPictureTablet: Story = {
 	args: referral,
 	globals: pin("tablet"),
 	play: async ({ canvas }) => {
 		const parts = referralWords(canvas);
 		const picture = canvas.getByRole("img", { name: promo.alt });
-		await expectOneLeftEdge(parts);
+		await expectStackedShape(parts);
 		await expect(picture.getBoundingClientRect().top).toBeGreaterThanOrEqual(
 			parts.footnote.getBoundingClientRect().bottom,
 		);
@@ -309,7 +335,7 @@ export const WithPicturePhone: Story = {
 	play: async ({ canvas }) => {
 		const parts = referralWords(canvas);
 		const picture = canvas.getByRole("img", { name: promo.alt });
-		await expectOneLeftEdge(parts);
+		await expectStackedShape(parts);
 		await expect(picture.getBoundingClientRect().top).toBeGreaterThanOrEqual(
 			parts.footnote.getBoundingClientRect().bottom,
 		);
@@ -404,6 +430,15 @@ export const StartAligned: Story = {
 };
 
 /**
+ * Left aligned with no picture on a phone: nothing is centered, the button
+ * and the small print included.
+ */
+export const StartAlignedPhone: Story = {
+	...StartAligned,
+	globals: pin("phone"),
+};
+
+/**
  * The page it is for: the referral block with its picture on the page
  * surface, then the site's centered closer on the alternate band.
  */
@@ -445,7 +480,7 @@ export const ReferralThenCloserPhone: Story = {
 	globals: pin("phone"),
 	play: async ({ canvas }) => {
 		const parts = referralWords(canvas);
-		await expectOneLeftEdge(parts);
+		await expectStackedShape(parts);
 		await expect(
 			canvas.getByRole("img", { name: promo.alt }).getBoundingClientRect().top,
 		).toBeGreaterThanOrEqual(parts.footnote.getBoundingClientRect().bottom);
