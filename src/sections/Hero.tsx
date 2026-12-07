@@ -24,7 +24,7 @@ export interface HeroProps {
 	title: ReactNode;
 	subtitle?: ReactNode;
 	/**
-	 * Full-bleed hero image; omit to render the token-gradient fallback. It
+	 * Full bleed hero image; omit to render the token gradient fallback. It
 	 * may carry a set of widths (`sources`, `sizes`, the `ImageSet` every lead
 	 * picture takes), for the browser to fetch the cut the screen needs. With
 	 * a set, `sizes` defaults to `100vw` in the overlay layout and to

@@ -19,7 +19,7 @@ export function imageSetAttributes(
 	fallbackSizes: string,
 ): ImageSetAttributes {
 	const sources = (set?.sources ?? []).filter(
-		(source) => source.src !== "" && Number.isFinite(source.width) && source.width > 0,
+		(source) => Boolean(source.src) && Number.isFinite(source.width) && Math.round(source.width) > 0,
 	);
 	if (sources.length === 0) return {};
 	return {
