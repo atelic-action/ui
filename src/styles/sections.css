@@ -4045,6 +4045,8 @@
 		width: 24px;
 		height: 24px;
 		padding: 0;
+		border: 0;
+		background: none;
 		transition: width 0.25s ease;
 	}
 	.atelic-ui .rvc-dot::before {
@@ -4064,9 +4066,10 @@
 	.atelic-ui .rvc-dot.is-active::before {
 		background: var(--ink);
 	}
-	/* Forced colors replace backgrounds, so the dot is drawn as a border. */
+	/* Forced colors swap author colors, so the dot names system colors, the current one included. */
 	@media (forced-colors: active) {
-		.atelic-ui .rvc-dot::before {
+		.atelic-ui .rvc-dot::before,
+		.atelic-ui .rvc-dot.is-active::before {
 			background: ButtonText;
 		}
 		.atelic-ui .rvc-dot:not(.is-active)::before {

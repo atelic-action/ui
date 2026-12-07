@@ -4,7 +4,7 @@ This is the dated record of what each release of `@atelic-action/ui` changed for
 
 ## 10.17.1
 
-Nothing to do for a site. Each of a `ReviewCarousel`'s dots is now a 24px square to tap, WCAG 2.2's least target size, where it was the 8px dot alone, so Lighthouse's touch target check passes. The dot drawn inside is the same size and color as before, the squares touch without overlapping, and the drawn dots now sit 16px apart, where they sat 8px apart. The first dot still lines up with the reviewer's name above it, the focus ring still circles the dot itself, and the controls row keeps its height. A card with more dots than fit beside the arrows (eight or more on a 390px phone) sets the arrows on a line of their own under the dots, still at the right. For a reader who asks for less motion, the current dot now changes at once; the rule that meant to stop its slide sat before the rule it undid and lost to it.
+Nothing to do for a site. Each of a `ReviewCarousel`'s dots is now a 24px square to tap, WCAG 2.2's least target size, where it was the 8px dot alone, so Lighthouse's touch target check passes. The dot drawn inside is the same size and color as before, the squares touch without overlapping, and the drawn dots now sit 16px apart, where they sat 8px apart. The first dot still lines up with the reviewer's name above it, the focus ring still circles the dot itself, and the controls row keeps its height until the arrows wrap. A card with more dots than fit beside the arrows (eight or more on a 390px phone) sets the arrows on a line of their own under the dots, still at the right. For a reader who asks for less motion, the current dot now changes at once; the rule that meant to stop its slide sat before the rule it undid and lost to it.
 
 ## 10.17.0
 
