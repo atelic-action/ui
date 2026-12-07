@@ -89,7 +89,13 @@ export { type FeatureCard, FeatureGrid, type FeatureGridProps } from "./FeatureG
 export { FullBleedVideo, type FullBleedVideoProps } from "./FullBleedVideo";
 export { Gallery, type GalleryPhoto, type GalleryProps } from "./Gallery";
 export { Hero, type HeroCTA, type HeroProps, type HeroTrustItem } from "./Hero";
-export { HighlightGrid, type HighlightGridItem, type HighlightGridProps } from "./HighlightGrid";
+export {
+	HighlightGrid,
+	type HighlightGridByColumns,
+	type HighlightGridByWidth,
+	type HighlightGridItem,
+	type HighlightGridProps,
+} from "./HighlightGrid";
 export { HoursTable, type HoursTableProps } from "./HoursTable";
 export {
 	type InfoRow,

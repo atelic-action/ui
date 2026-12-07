@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, type MockInstance, spyOn, waitFor, within } from "storybook/test";
-import { FAQBrowser } from "../../src/sections";
+import { FAQBrowser, Marquee, ProofFact } from "../../src/sections";
 import { faqCategories, unbroken } from "../fixtures/sections";
 import { groundColor, resolvedColor } from "../support/color";
 import { holdFragmentJumps } from "../support/fragments";
@@ -55,6 +55,35 @@ const grounds = (canvas: Canvas) => [
 		.getAllByRole("heading", { level: 2 })
 		.map((heading: HTMLElement) => groundColor(heading.closest("section") as HTMLElement)),
 ];
+
+/**
+ * A row of proof under the opener (`afterHero`): it sits between the opener
+ * and the first category, and it is not a band, so the categories keep the
+ * grounds they take without it.
+ */
+export const ProofUnderOpener: Story = {
+	args: {
+		afterHero: (
+			<Marquee ariaLabel="Why the line is long">
+				<ProofFact value="Since 2014" label="On Alder Street" />
+				<ProofFact value="4.9" label="212 reviews" />
+			</Marquee>
+		),
+	},
+	play: async ({ canvas }) => {
+		const proof = canvas.getByRole("region", { name: "Why the line is long" });
+		const first = canvas.getAllByRole("heading", { level: 2 })[0].closest("section") as HTMLElement;
+		await expect(proof.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			opener(canvas).getBoundingClientRect().bottom - 1,
+		);
+		await expect(first.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			proof.getBoundingClientRect().bottom - 1,
+		);
+		const all = grounds(canvas);
+		await expect(all[1]).toBe(resolvedColor(opener(canvas), "var(--surface)"));
+		for (let at = 1; at < all.length; at++) await expect(all[at]).not.toBe(all[at - 1]);
+	},
+};
 
 /** Every category and question, all closed, the rail and the browse link in place. */
 export const Default: Story = {

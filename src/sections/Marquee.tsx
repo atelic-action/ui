@@ -13,6 +13,7 @@ import {
 	useState,
 } from "react";
 import { MARQUEE_SPEED, marqueeCopies, marqueeDuration } from "../lib/marquee";
+import type { Surface } from "./siteConfig";
 
 /** What `Marquee` takes: the row, its pace, and how it is stopped. */
 export interface MarqueeProps {
@@ -54,6 +55,14 @@ export interface MarqueeProps {
 	pausedLabel?: string;
 	/** Says the band is a dark ground, so headings and controls inside keep its words. */
 	ground?: "dark";
+	/**
+	 * The band's ground, as every section takes it: `default` the page's own
+	 * `--surface`, `alt` the alternate `--surface-alt`, so a row of proof
+	 * never melts into a body on the same ground. Left out, the band keeps the
+	 * card ground it has always worn (`--card`). A `ground` of `dark` wins
+	 * over it.
+	 */
+	surface?: Surface;
 	id?: string;
 	className?: string;
 }
@@ -92,6 +101,7 @@ export function Marquee({
 	resumeLabel = "Press to play",
 	pausedLabel = "Paused",
 	ground,
+	surface,
 	id,
 	className,
 }: MarqueeProps) {
@@ -236,7 +246,14 @@ export function Marquee({
 
 	return (
 		<section
-			className={["marquee-band", dividers && "has-dividers", className].filter(Boolean).join(" ")}
+			className={[
+				"marquee-band",
+				dividers && "has-dividers",
+				surface && `surface-${surface}`,
+				className,
+			]
+				.filter(Boolean)
+				.join(" ")}
 			data-ground={ground}
 			aria-label={ariaLabel}
 			id={id}

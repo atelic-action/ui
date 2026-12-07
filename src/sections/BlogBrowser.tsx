@@ -35,6 +35,15 @@ export interface BlogBrowserProps
 	 * (`eyebrowRule`, drawn unless false), as `PageHero` takes them.
 	 */
 	hero: ResourceBrowserHero;
+	/**
+	 * Anything set between the opener and the page's body, such as a row of
+	 * proof (a `Marquee` of `ProofFact`s). It shows whatever is searched,
+	 * and it is not a band: the body's first band takes the ground
+	 * `firstBandGround` gives whether this is filled or not. A strip here
+	 * that should stand apart from that band sets its own ground (`Marquee`'s
+	 * `surface`). Left out, nothing is drawn.
+	 */
+	afterHero?: ReactNode;
 	/** Every post, in the order the page shows them with no search. */
 	items: BlogIndexItem[];
 	/**
@@ -102,6 +111,7 @@ function anchors(topics: string[]): string[] {
  */
 export function BlogBrowser({
 	hero,
+	afterHero,
 	items,
 	topics,
 	topicsLabel = "Topics",
@@ -119,6 +129,7 @@ export function BlogBrowser({
 	return (
 		<ResourceBrowser
 			hero={hero}
+			afterHero={afterHero}
 			items={items}
 			searchText={searchText}
 			searchPlaceholder={searchPlaceholder}

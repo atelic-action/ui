@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
-import { BlogBrowser } from "../../src/sections";
+import { BlogBrowser, Marquee, ProofFact } from "../../src/sections";
 import { blogPosts, blogTopics } from "../fixtures/sections";
 import { groundColor, resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
@@ -208,6 +208,39 @@ export const HeroOnPageSurface: Story = {
 	play: async ({ canvas }) => {
 		const all = grounds(canvas);
 		await expect(all[0]).toBe(resolvedColor(opener(canvas), "var(--surface)"));
+		await expect(all[1]).toBe(resolvedColor(opener(canvas), "var(--surface-alt)"));
+		for (let at = 1; at < all.length; at++) await expect(all[at]).not.toBe(all[at - 1]);
+	},
+};
+
+/**
+ * A row of proof under the opener (`afterHero`): it sits between the opener
+ * and the first band, and it is not a band, so the topics' grounds are the
+ * ones they take without it, the first on the alternate ground under an
+ * opener on the page surface.
+ */
+export const ProofUnderOpener: Story = {
+	args: {
+		topics: blogTopics,
+		hero: { ...meta.args.hero, surface: "default" },
+		afterHero: (
+			<Marquee ariaLabel="Why the line is long">
+				<ProofFact value="Since 2014" label="On Alder Street" />
+				<ProofFact value="11 cafes" label="Carry the morning bake" />
+				<ProofFact value="4.9" label="212 reviews" />
+			</Marquee>
+		),
+	},
+	play: async ({ canvas }) => {
+		const proof = canvas.getByRole("region", { name: "Why the line is long" });
+		const firstBand = bandOf(canvas.getAllByRole("heading", { level: 2 })[0]);
+		await expect(proof.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			opener(canvas).getBoundingClientRect().bottom - 1,
+		);
+		await expect(firstBand.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			proof.getBoundingClientRect().bottom - 1,
+		);
+		const all = grounds(canvas);
 		await expect(all[1]).toBe(resolvedColor(opener(canvas), "var(--surface-alt)"));
 		for (let at = 1; at < all.length; at++) await expect(all[at]).not.toBe(all[at - 1]);
 	},

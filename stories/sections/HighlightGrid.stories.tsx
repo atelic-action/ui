@@ -10,8 +10,9 @@ import { pin } from "../support/viewports";
  * Lifts out a few things side by side under an optional heading, such as
  * related pages, recent posts, or the services under one, as a band of
  * highlight cards that all take one shape. Three stacked cards to a row by
- * default, each a picture over its words and one link as a whole; a long
- * grid can hold itself to a few rows behind a Show All button.
+ * default, each a picture over its words and one link as a whole. Cards per
+ * row are counted, or as many as fit at a least width (`minItemWidth`); a
+ * counted grid can hold itself to a few rows behind a Show All button.
  */
 const meta = {
 	title: "Sections/HighlightGrid",
@@ -149,6 +150,60 @@ export const Compact: Story = {
 			canvas.getByRole("heading", { level: 3, name: "Country sourdough" }).getBoundingClientRect()
 				.left,
 		);
+	},
+};
+
+/** The text column of a card: its title's box, which spans the words beside the square. */
+const textWidth = (canvas: Canvas, name: string) =>
+	canvas.getByRole("heading", { level: 3, name }).getBoundingClientRect().width;
+
+/**
+ * Compact cards by width: as many to a row as fit at 320px each, so the
+ * words beside each square keep a readable column at every width.
+ */
+export const CompactByWidth: Story = {
+	args: { layout: "compact", minItemWidth: 320, items: highlights },
+	play: async ({ canvas }) => {
+		const cards = canvas.getAllByRole("link");
+		const grid = cards[0].closest("ul") as HTMLElement;
+		const gap = Number.parseFloat(getComputedStyle(grid).columnGap);
+		const fit = Math.floor((grid.getBoundingClientRect().width + gap) / (320 + gap));
+		await expect(fit).toBeGreaterThanOrEqual(2);
+		const top = cards[0].getBoundingClientRect().top;
+		await expect(cards.filter((card) => card.getBoundingClientRect().top === top)).toHaveLength(
+			fit,
+		);
+		for (const card of cards) {
+			await expect(card.getBoundingClientRect().width).toBeGreaterThanOrEqual(320);
+		}
+		await expect(textWidth(canvas, "Country sourdough")).toBeGreaterThan(160);
+	},
+};
+
+/** By width on a tablet: two compact cards to a row, where three counted columns would squeeze each one's words. */
+export const CompactByWidthTablet: Story = {
+	globals: pin("tablet"),
+	args: { layout: "compact", minItemWidth: 320, items: highlights.slice(0, 4) },
+	play: async ({ canvas }) => {
+		const cards = canvas.getAllByRole("link");
+		await expect(cards[1].getBoundingClientRect().top).toBe(cards[0].getBoundingClientRect().top);
+		await expect(cards[2].getBoundingClientRect().top).toBeGreaterThan(
+			cards[0].getBoundingClientRect().bottom,
+		);
+		await expect(textWidth(canvas, "Country sourdough")).toBeGreaterThan(160);
+	},
+};
+
+/** By width on a phone: one compact card to a row, never sideways. */
+export const CompactByWidthPhone: Story = {
+	globals: pin("phone"),
+	args: { layout: "compact", minItemWidth: 320, items: highlights.slice(0, 3) },
+	play: async ({ canvas }) => {
+		const [first, second] = canvas.getAllByRole("link");
+		await expect(second.getBoundingClientRect().top).toBeGreaterThan(
+			first.getBoundingClientRect().bottom,
+		);
+		await expectNoSidewaysScroll();
 	},
 };
 

@@ -2,6 +2,30 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.17.0
+
+A Band of Highlight Cards Sets as Many to a Row as Fit, and a Row of Proof Sits Under Any Opener (ATE-784, ATE-795).
+
+New props, two new exported types, and new tokens, so this is a minor release. A site that sets none of them gets the same pages as on 10.16.0, markup and sizes included.
+
+### What a Site May Do
+
+1. Set a `HighlightGrid`'s cards per row by width, as `GridLayout` already could: `minItemWidth` is the least width of a card in pixels, and the row holds as many as fit, one on a phone. `<HighlightGrid layout="compact" minItemWidth={320} />` keeps the words beside each compact card's square in a readable column, where three counted columns left them a sliver just above 700px. `stretch` lets the cards fill the row when fewer than fit.
+2. Name either form with the exported types `HighlightGridByColumns` and `HighlightGridByWidth`, whose union is `HighlightGridProps`.
+3. Give a `Marquee` a ground of its own with `surface`, as every section takes it: `default` the page's `--surface`, `alt` the alternate `--surface-alt`, so a row of proof stands apart from an article's body on the page surface. Left out, the band keeps the card ground it always wore, and a `ground` of `dark` still wins over it (ATE-795).
+4. Set anything between a browser's opener and its body with `afterHero` on `ResourceBrowser`, `BlogBrowser`, and `FAQBrowser`, such as a `Marquee` of `ProofFact`s, so a blog or a help page carries the row of proof the site's other pages set under their openers. It shows whatever is searched, and it is not a band: the first band's ground is still the one `firstBandGround` gives, as the bands under a hub page's proof row alternate as if the row were not there. A strip that should stand apart from the first band sets its own ground with `Marquee`'s `surface` (ATE-795).
+5. Raise the smallest type a page sets from the theme, with a token for each size, each defaulting to the size it had: `--eyebrow-size` (`0.74rem`, every eyebrow, and so the hero's and the page hero's kickers unless their own tokens are set), `--proof-label-size` (`0.86rem`, a `ProofFact`'s label), `--footer-heading-size` (`0.84rem`, the footer's column headings), `--footer-brand-heading-size` (`0.72rem`, the heading over the hours in the brand column), `--highlight-badge-size` (`12.5px`, a `HighlightCard`'s badge), and `--menu-badge-size` (`0.66rem`, the badge on an entry in the header's menu and the phone menu) (ATE-795).
+
+A `HighlightGrid`'s two forms exclude each other as `GridLayout`'s do. The types refuse `minItemWidth` or `stretch` beside `columns`, `narrowColumns`, `visibleRows`, or the Show All labels, so a band by width has no Show All. A call that sets both `columns` and `minItemWidth` anyway, from an untyped content object, gets counted columns, since `GridLayout` decides by `columns` first.
+
+### What Every Site Sees
+
+Nothing.
+
+### What a Site Must Do
+
+Nothing.
+
 ## 10.16.0
 
 A Blog or Help Page Opens on Any Interior Page's Ground.

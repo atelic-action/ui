@@ -3,6 +3,7 @@ import { expect, waitFor, within } from "storybook/test";
 import { StarRow } from "../../src/primitives";
 import { Marquee, ProofFact } from "../../src/sections";
 import { longProofFacts, proofFacts } from "../fixtures/sections";
+import { resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { underPointer } from "../support/hover";
 import { withReducedMotion } from "../support/motion";
@@ -119,6 +120,69 @@ export const Dark: Story = {
 		);
 		const item = within(region).getAllByRole("listitem")[0];
 		await expect(getComputedStyle(item).borderRightColor).not.toBe("rgba(21, 21, 21, 0.08)");
+	},
+};
+
+/** Its ground of every page before `surface`: the card's, whatever the page under it. */
+export const CardGround: Story = {
+	play: async ({ canvas }) => {
+		const region = band(canvas);
+		await expect(getComputedStyle(region).backgroundColor).toBe(
+			resolvedColor(region, "var(--card)"),
+		);
+	},
+};
+
+/**
+ * On the alternate ground (`surface: "alt"`), so the row stands apart from
+ * a body on the page surface, such as an article's.
+ */
+export const AlternateGround: Story = {
+	args: { surface: "alt" },
+	decorators: [
+		(Story) => (
+			<>
+				<Story />
+				<section className="section">
+					<div className="wrap">
+						<p>An article's body on the page surface.</p>
+					</div>
+				</section>
+			</>
+		),
+	],
+	play: async ({ canvas }) => {
+		const region = band(canvas);
+		await expect(region).toHaveClass("surface-alt");
+		await expect(getComputedStyle(region).backgroundColor).toBe(
+			resolvedColor(region, "var(--surface-alt)"),
+		);
+		const body = canvas.getByText("An article's body on the page surface.");
+		await expect(getComputedStyle(region).backgroundColor).not.toBe(
+			resolvedColor(body, "var(--surface)"),
+		);
+	},
+};
+
+/** On the page's own ground (`surface: "default"`). */
+export const PageGround: Story = {
+	args: { surface: "default" },
+	play: async ({ canvas }) => {
+		const region = band(canvas);
+		await expect(getComputedStyle(region).backgroundColor).toBe(
+			resolvedColor(region, "var(--surface)"),
+		);
+	},
+};
+
+/** A dark ground wins over a surface set beside it. */
+export const DarkOverSurface: Story = {
+	args: { ground: "dark", surface: "alt" },
+	play: async ({ canvas }) => {
+		const region = band(canvas);
+		await expect(getComputedStyle(region).backgroundColor).toBe(
+			resolvedColor(region, "var(--surface-dark)"),
+		);
 	},
 };
 

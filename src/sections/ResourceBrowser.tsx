@@ -36,6 +36,10 @@ export interface ResourceBrowserHero {
  * even and the other when it is odd, so a closing band after the last of
  * `count` bands takes this ground when `count` is even and the other when it
  * is odd.
+ * A strip set between the opener and the bands (`afterHero`) is not counted:
+ * it is not a band, so the first band's ground is the same with it or
+ * without it, as on any page that sets a row of proof under its opener and
+ * alternates its bands below as if the row were not there.
  * Count the bands the page draws: a topic or category with nothing under it
  * is left out, a search leaves out the bands it empties, and a blog adds an
  * Other band for posts whose topic is not listed.
@@ -47,6 +51,15 @@ export function firstBandGround(heroSurface: ResourceBrowserHero["surface"] = "a
 export interface ResourceBrowserProps<T> {
 	/** The page opener over the search: the page's one `h1`, a line under it, and the ground it sits on. */
 	hero: ResourceBrowserHero;
+	/**
+	 * Anything set between the opener and the page's body, such as a row of
+	 * proof (a `Marquee` of `ProofFact`s). It shows whatever is searched,
+	 * and it is not a band: the body's first band takes the ground
+	 * `firstBandGround` gives whether this is filled or not. A strip here
+	 * that should stand apart from the opener and the first band leaves
+	 * `Marquee`'s `surface` unset, which keeps its own card ground. Left out, nothing is drawn.
+	 */
+	afterHero?: ReactNode;
 	/** Everything the page holds, in the order it shows with no search. */
 	items: T[];
 	/**
@@ -100,6 +113,7 @@ export interface ResourceBrowserProps<T> {
  */
 export function ResourceBrowser<T>({
 	hero,
+	afterHero,
 	items,
 	searchText,
 	searchPlaceholder,
@@ -130,42 +144,55 @@ export function ResourceBrowser<T>({
 		searchRef.current?.focus();
 	}
 
+	const opener = (
+		<PageHero
+			eyebrow={hero.eyebrow}
+			eyebrowRule={hero.eyebrowRule}
+			title={hero.title}
+			lead={hero.lead}
+			surface={hero.surface}
+		>
+			{/* The find block centers on its own reading width under the
+			    left-aligned page header: the search field, and a line beneath it. */}
+			<div className={classes("find")}>
+				<div className={classes("search")}>
+					<Search size={18} strokeWidth={1.6} aria-hidden="true" />
+					<input
+						ref={searchRef}
+						type="search"
+						value={query}
+						onChange={(event) => setQuery(event.target.value)}
+						placeholder={searchPlaceholder}
+						aria-label={searchLabel}
+					/>
+					{query && (
+						<button
+							type="button"
+							className={classes("search-clear")}
+							aria-label={clearLabel}
+							onClick={clearSearch}
+						>
+							<X size={16} strokeWidth={2} aria-hidden="true" />
+						</button>
+					)}
+				</div>
+				{underSearch?.(matches, typed)}
+			</div>
+		</PageHero>
+	);
+
 	return (
 		<>
-			<PageHero
-				eyebrow={hero.eyebrow}
-				eyebrowRule={hero.eyebrowRule}
-				title={hero.title}
-				lead={hero.lead}
-				surface={hero.surface}
-			>
-				{/* The find block centers on its own reading width under the
-				    left-aligned page header: the search field, and a line beneath it. */}
-				<div className={classes("find")}>
-					<div className={classes("search")}>
-						<Search size={18} strokeWidth={1.6} aria-hidden="true" />
-						<input
-							ref={searchRef}
-							type="search"
-							value={query}
-							onChange={(event) => setQuery(event.target.value)}
-							placeholder={searchPlaceholder}
-							aria-label={searchLabel}
-						/>
-						{query && (
-							<button
-								type="button"
-								className={classes("search-clear")}
-								aria-label={clearLabel}
-								onClick={clearSearch}
-							>
-								<X size={16} strokeWidth={2} aria-hidden="true" />
-							</button>
-						)}
-					</div>
-					{underSearch?.(matches, typed)}
-				</div>
-			</PageHero>
+			{/* Left out, the page keeps the two children it always had, so the ids
+			    React derives from their places (a grid's, a band's) are unchanged. */}
+			{afterHero == null ? (
+				opener
+			) : (
+				<>
+					{opener}
+					{afterHero}
+				</>
+			)}
 
 			{typed && matches.length === 0 && !bodyDrawsEmpty ? (
 				<div className="wrap resource-empty">
