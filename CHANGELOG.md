@@ -2,6 +2,27 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.17.0
+
+A Band of Highlight Cards Sets as Many to a Row as Fit (ATE-784).
+
+New props and two new exported types, so this is a minor release. A site that sets neither prop gets the same band as on 10.16.0, markup included.
+
+### What a Site May Do
+
+1. Set a `HighlightGrid`'s cards per row by width, as `GridLayout` already could: `minItemWidth` is the least width of a card in pixels, and the row holds as many as fit, one on a phone. `<HighlightGrid layout="compact" minItemWidth={320} />` keeps the words beside each compact card's square in a readable column, where three counted columns left them a sliver just above 700px. `stretch` lets the cards fill the row when fewer than fit.
+2. Name either form with the exported types `HighlightGridByColumns` and `HighlightGridByWidth`, whose union is `HighlightGridProps`.
+
+The two forms exclude each other as `GridLayout`'s do. The types refuse `minItemWidth` or `stretch` beside `columns`, `narrowColumns`, `visibleRows`, or the Show All labels, so a band by width has no Show All. A call that sets both `columns` and `minItemWidth` anyway, from an untyped content object, gets counted columns, since `GridLayout` decides by `columns` first.
+
+### What Every Site Sees
+
+Nothing.
+
+### What a Site Must Do
+
+Nothing.
+
 ## 10.16.0
 
 A Blog or Help Page Opens on Any Interior Page's Ground.

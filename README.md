@@ -108,7 +108,7 @@ Every export, grouped by the entry it is imported from. The Storybook column lin
 | `FullBleedVideo` | `@atelic-action/ui/sections` | Fills the width of a page with a silent looping clip, for atmosphere rather than information. | [Sections/FullBleedVideo](https://ui.atelic.me/?path=/docs/sections-fullbleedvideo--docs) |
 | `Gallery` | `@atelic-action/ui/sections` | Shows a business's own work as a captioned grid of photos. | [Sections/Gallery](https://ui.atelic.me/?path=/docs/sections-gallery--docs) |
 | `Hero` | `@atelic-action/ui/sections` | Opens the home page with the headline, the main actions, and trust figures; use `PageHero` on every other page. | [Sections/Hero](https://ui.atelic.me/?path=/docs/sections-hero--docs) |
-| `HighlightGrid`, `HighlightGridProps`, `HighlightGridItem` | `@atelic-action/ui/sections` | Lifts out a few things side by side under an optional heading, such as related pages, recent posts, or the services under one, as a band of highlight cards that all take one shape. | [Sections/HighlightGrid](https://ui.atelic.me/?path=/docs/sections-highlightgrid--docs) |
+| `HighlightGrid`, `HighlightGridProps`, `HighlightGridByColumns`, `HighlightGridByWidth`, `HighlightGridItem` | `@atelic-action/ui/sections` | Lifts out a few things side by side under an optional heading, such as related pages, recent posts, or the services under one, as a band of highlight cards that all take one shape. | [Sections/HighlightGrid](https://ui.atelic.me/?path=/docs/sections-highlightgrid--docs) |
 | `HoursTable` | `@atelic-action/ui/sections` | Lists the week's opening hours, day by day. | [Sections/HoursTable](https://ui.atelic.me/?path=/docs/sections-hourstable--docs) |
 | `JumpRail` | `@atelic-action/ui/sections` | Gives a long page a sticky row of tabs that scroll to its sections. | [Sections/JumpRail](https://ui.atelic.me/?path=/docs/sections-jumprail--docs) |
 | `LegalPage` | `@atelic-action/ui/sections` | Renders a legal document, such as a policy or terms, from data, with its revision date first. | [Sections/LegalPage](https://ui.atelic.me/?path=/docs/sections-legalpage--docs) |
@@ -389,7 +389,7 @@ In a form, `AddressSearch` with `googlePlacesProvider` offers Google's addresses
 
 `Spinner` is the one loading animation a site component waits with; the app shell keeps its own.
 
-`GridLayout` sets any items in one aligned grid, and `HighlightCard` is the card a grid of highlights is made of. A grid of recent work is `<GridLayout minItemWidth={320}>` of cards with pictures, and a row of articles `<GridLayout minItemWidth={280} stretch>` of cards without.
+`GridLayout` sets any items in one aligned grid, and `HighlightCard` is the card a grid of highlights is made of. A grid of recent work is `<GridLayout minItemWidth={320}>` of cards with pictures, and a row of articles `<GridLayout minItemWidth={280} stretch>` of cards without. `HighlightGrid` sets a band of the cards under a heading, its cards per row counted or by width the same two ways, so a band of compact cards that should keep its words readable is `<HighlightGrid layout="compact" minItemWidth={320}>`.
 
 `Bubble` sits beside a heading or a numbered step as decoration, the heading carrying the meaning.
 
