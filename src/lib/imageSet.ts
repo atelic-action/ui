@@ -26,6 +26,6 @@ export function imageSetAttributes(
 		srcSet: sources
 			.map((source) => `${withBase(source.src)} ${Math.round(source.width)}w`)
 			.join(", "),
-		sizes: set?.sizes ?? fallbackSizes,
+		sizes: set?.sizes || fallbackSizes,
 	};
 }
