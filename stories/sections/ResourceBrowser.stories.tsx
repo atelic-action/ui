@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { expect, within } from "storybook/test";
-import { ResourceBrowser } from "../../src/sections";
+import { Marquee, ProofFact, ResourceBrowser } from "../../src/sections";
 import { resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -86,6 +86,34 @@ export const Default: Story = {
 		await expect(search(canvas)).toHaveAttribute("placeholder", "Try levain, or oven");
 		await expect(shown(canvas)).toEqual(["Levain", "Crumb", "Proof", "Lamination", "Scoring"]);
 		await expect(canvas.queryByRole("button", { name: "Clear search" })).toBeNull();
+	},
+};
+
+/**
+ * A row of proof under the opener (`afterHero`): it sits between the opener
+ * and the body, and it stays while a search narrows the terms.
+ */
+export const ProofUnderOpener: Story = {
+	args: {
+		afterHero: (
+			<Marquee ariaLabel="Why the line is long">
+				<ProofFact value="Since 2014" label="On Alder Street" />
+				<ProofFact value="4.9" label="212 reviews" />
+			</Marquee>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		const proof = () => canvas.getByRole("region", { name: "Why the line is long" });
+		const opener = canvas.getByRole("heading", { level: 1 }).closest("section") as HTMLElement;
+		await expect(proof().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+			opener.getBoundingClientRect().bottom - 1,
+		);
+		await expect(
+			canvas.getByRole("list", { name: "Terms" }).getBoundingClientRect().top,
+		).toBeGreaterThanOrEqual(proof().getBoundingClientRect().bottom - 1);
+		await userEvent.type(search(canvas), "levain");
+		await expect(shown(canvas)).toEqual(["Levain"]);
+		await expect(proof()).toBeVisible();
 	},
 };
 

@@ -56,8 +56,8 @@ export interface ResourceBrowserProps<T> {
 	 * proof (a `Marquee` of `ProofFact`s). It shows whatever is searched,
 	 * and it is not a band: the body's first band takes the ground
 	 * `firstBandGround` gives whether this is filled or not. A strip here
-	 * that should stand apart from that band sets its own ground (`Marquee`'s
-	 * `surface`). Left out, nothing is drawn.
+	 * that should stand apart from the opener and the first band leaves
+	 * `Marquee`'s `surface` unset, which keeps its own card ground. Left out, nothing is drawn.
 	 */
 	afterHero?: ReactNode;
 	/** Everything the page holds, in the order it shows with no search. */

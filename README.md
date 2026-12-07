@@ -127,7 +127,7 @@ Every export, grouped by the entry it is imported from. The Storybook column lin
 | `ProcessSteps` | `@atelic-action/ui/sections` | Explains how the work goes in numbered steps beside a photo, so a visitor knows what happens after they ask. | [Sections/ProcessSteps](https://ui.atelic.me/?path=/docs/sections-processsteps--docs) |
 | `ProfileCards` | `@atelic-action/ui/sections` | Introduces the people behind a business, each with a portrait and a short bio. | [Sections/ProfileCards](https://ui.atelic.me/?path=/docs/sections-profilecards--docs) |
 | `relatedPosts` | `@atelic-action/ui/sections` | Picks the posts to show under one post: the others on its topic first, then the rest, each in the order given. | none |
-| `firstBandGround` | `@atelic-action/ui/sections` | Gives the ground of the first band under a browser's opener, a strip set under the opener (`afterHero`) or not, so a site can work out the ground its closing band takes. | none |
+| `firstBandGround` | `@atelic-action/ui/sections` | Gives the ground of the first band under a browser's opener, with or without a strip set under it, so a site can work out the ground its closing band takes. | none |
 | `ResourceBrowser`, `ResourceBrowserProps`, `ResourceBrowserHero` | `@atelic-action/ui/sections` | Is a page of things to look through with a search over them, the page a help page of questions and a blog of posts both sit on. | [Sections/ResourceBrowser](https://ui.atelic.me/?path=/docs/sections-resourcebrowser--docs) |
 | `RevealSlider` | `@atelic-action/ui/sections` | Compares two frames, such as before and after, by dragging a handle across them. | [Sections/RevealSlider](https://ui.atelic.me/?path=/docs/sections-revealslider--docs) |
 | `ReviewCarousel` | `@atelic-action/ui/sections` | Shows a business's rating with one review at a time, for a page with room for a single quote; use `ReviewWall` for the full set. | [Sections/ReviewCarousel](https://ui.atelic.me/?path=/docs/sections-reviewcarousel--docs) |
@@ -389,7 +389,7 @@ In a form, `AddressSearch` with `googlePlacesProvider` offers Google's addresses
 
 `Spinner` is the one loading animation a site component waits with; the app shell keeps its own.
 
-`GridLayout` sets any items in one aligned grid, and `HighlightCard` is the card a grid of highlights is made of. A grid of recent work is `<GridLayout minItemWidth={320}>` of cards with pictures, and a row of articles `<GridLayout minItemWidth={280} stretch>` of cards without. `HighlightGrid` sets a band of the cards under a heading, its cards per row counted or by width the same two ways, so a band of compact cards that should keep its words readable is `<HighlightGrid layout="compact" minItemWidth={320}>`.
+`GridLayout` sets any items in one aligned grid, and `HighlightCard` is the card a grid of highlights is made of. A grid of recent work is `<GridLayout minItemWidth={320}>` of cards with pictures, and a row of articles `<GridLayout minItemWidth={280} stretch>` of cards without. `HighlightGrid` sets a band of the cards under a heading, its cards per row counted or by width the same two ways; its props say how.
 
 `Bubble` sits beside a heading or a numbered step as decoration, the heading carrying the meaning.
 
