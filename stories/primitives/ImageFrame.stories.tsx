@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { ImageFrame } from "../../src/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -83,5 +83,33 @@ export const Phone: Story = {
 	args: { maxWidth: "720px" },
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * Above the fold with a set of widths and the frame's own `sizes` (it is
+ * drawn 520px wide): the browser fetches the 560 pixel cut, first, holding
+ * the file's shape from its width and height.
+ */
+export const PriorityWidths: Story = {
+	args: {
+		priority: true,
+		width: 1040,
+		height: 780,
+		sizes: "520px",
+		sources: [
+			{ src: "/images/bakery-loop-first-frame.jpg?cut=frame-400", width: 400 },
+			{ src: "/images/bakery-loop-first-frame.jpg?cut=frame-560", width: 560 },
+			{
+				src: "/images/bakery-loop-first-frame.jpg?cut=frame-1040",
+				width: 1040,
+			},
+		],
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img");
+		await expect(img).toHaveAttribute("fetchpriority", "high");
+		await expect(img).toHaveAttribute("width", "1040");
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=frame-560$/));
 	},
 };

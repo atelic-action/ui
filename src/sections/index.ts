@@ -33,6 +33,7 @@ export {
 	SourceSelector,
 	type SourceSelectorProps,
 } from "../primitives/SourceSelector";
+export type { ImageSet, ImageSource } from "../types";
 export { BlogBrowser, type BlogBrowserProps } from "./BlogBrowser";
 export { BlogIndex, type BlogIndexItem, type BlogIndexProps, relatedPosts } from "./BlogIndex";
 export { BlogPost, type BlogPostDoc, type BlogPostProps } from "./BlogPost";

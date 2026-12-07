@@ -194,3 +194,32 @@ export const Phone: Story = {
 		await expect(Math.round(poster.getBoundingClientRect().height)).toBe(260);
 	},
 };
+
+/**
+ * The poster given as a set of widths: a phone fetches the 640 pixel cut of
+ * the first frame, where one file would have sent it the desktop's.
+ */
+export const PosterWidthsPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		posterSet: {
+			sources: [
+				{
+					src: "/images/bakery-loop-first-frame.jpg?cut=poster-640",
+					width: 640,
+				},
+				{
+					src: "/images/bakery-loop-first-frame.jpg?cut=poster-1600",
+					width: 1600,
+				},
+			],
+		},
+	},
+	play: async ({ canvas }) => {
+		const poster = canvas.getByRole<HTMLImageElement>("img", {
+			name: "The ovens warming before the first bake",
+		});
+		await expect(poster).not.toHaveAttribute("loading");
+		await waitFor(() => expect(poster.currentSrc).toMatch(/cut=poster-640$/));
+	},
+};

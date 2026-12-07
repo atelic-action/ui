@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { imageSetAttributes } from "../lib/imageSet";
 import { Eyebrow } from "../primitives";
 import { Button, type ButtonProps } from "../primitives/Button";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 
 export interface HeroCTA {
 	label: string;
@@ -21,8 +23,16 @@ export interface HeroProps {
 	/** Headline; use <em className="serif"> spans for the serif accent. */
 	title: ReactNode;
 	subtitle?: ReactNode;
-	/** Full-bleed hero image; omit to render the token-gradient fallback. */
-	image?: {
+	/**
+	 * Full-bleed hero image; omit to render the token-gradient fallback. It
+	 * may carry a set of widths (`sources`, `sizes`, the `ImageSet` every lead
+	 * picture takes), for the browser to fetch the cut the screen needs. With
+	 * a set, `sizes` defaults to `100vw` in the overlay layout and to
+	 * `(min-width: 900px) 54vw, 100vw` in the split one, where the photo takes
+	 * a little over half the hero beside the copy and the full width stacked
+	 * above it. The picture loads at once at high priority, set or not.
+	 */
+	image?: ImageSet & {
 		src: string;
 		alt: string;
 		/**
@@ -53,6 +63,9 @@ export interface HeroProps {
 	 */
 	layout?: "overlay" | "split";
 }
+
+/** How wide the split layout draws its photo: 1.15 parts of 2.15 from 900px, the full width below. */
+const SPLIT_SIZES = "(min-width: 900px) 54vw, 100vw";
 
 /**
  * The home page's opener: a full bleed image under a scrim (the token
@@ -116,6 +129,7 @@ export function Hero({
 	);
 	const media = image ? (
 		<img
+			{...imageSetAttributes(image, withBase, layout === "split" ? SPLIT_SIZES : "100vw")}
 			src={withBase(image.src)}
 			alt={image.alt}
 			fetchPriority="high"

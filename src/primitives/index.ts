@@ -6,6 +6,7 @@ export {
 	type GooglePlacesOptions,
 	googlePlacesProvider,
 } from "../lib/googlePlaces";
+export type { ImageSet, ImageSource } from "../types";
 export {
 	type AddressParts,
 	type AddressProvider,
