@@ -40,6 +40,15 @@ export interface FAQBrowserProps extends FAQRowLabels {
 	 */
 	hero: ResourceBrowserHero;
 	/**
+	 * Anything set between the opener and the page's body, such as a row of
+	 * proof (a `Marquee` of `ProofFact`s). It shows whatever is searched,
+	 * and it is not a band: the body's first band takes the ground
+	 * `firstBandGround` gives whether this is filled or not. A strip here
+	 * that should stand apart from that band sets its own ground (`Marquee`'s
+	 * `surface`). Left out, nothing is drawn.
+	 */
+	afterHero?: ReactNode;
+	/**
 	 * The categories, in the order the page sets them, each a band. The bands
 	 * alternate their grounds from the one `firstBandGround` gives for the
 	 * opener's: the page surface, `default`, unless the opener wears it, when
@@ -64,6 +73,7 @@ const searchText = (item: FAQEntry) => [item.question, item.answerText];
  */
 export function FAQBrowser({
 	hero,
+	afterHero,
 	categories,
 	searchPlaceholder = "Search questions or keywords",
 	browseAllLabel = "Browse all questions ↓",
@@ -120,6 +130,7 @@ export function FAQBrowser({
 	return (
 		<ResourceBrowser
 			hero={hero}
+			afterHero={afterHero}
 			items={entries}
 			searchText={searchText}
 			searchPlaceholder={searchPlaceholder}
