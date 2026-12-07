@@ -73,3 +73,26 @@ describe("Marquee", () => {
 		expect(container.querySelector(".marquee")).toHaveAttribute("data-paused");
 	});
 });
+
+describe("Marquee's surface", () => {
+	const band = (html: string) => html.match(/<section[^>]*>/)?.[0] ?? "";
+	const row = (surface?: "default" | "alt") =>
+		renderToString(
+			<Marquee ariaLabel="Proof" surface={surface} className="site-row">
+				<ProofFact value="Since 2014" label="On Alder Street" />
+			</Marquee>,
+		);
+
+	it("names the ground it is given, as every section's surface does", () => {
+		expect(band(row("alt"))).toContain('class="marquee-band has-dividers surface-alt site-row"');
+		expect(band(row("default"))).toContain(
+			'class="marquee-band has-dividers surface-default site-row"',
+		);
+	});
+
+	it("draws the band it always drew when left out", () => {
+		expect(band(row())).toBe(
+			'<section class="marquee-band has-dividers site-row" aria-label="Proof">',
+		);
+	});
+});

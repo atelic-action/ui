@@ -2670,6 +2670,14 @@
 		border-bottom: 1px solid var(--hairline-strong);
 		padding-block: 16px;
 	}
+	/* A ground the page sets (surface) in place of the card's; a dark
+	   ground, set below, wins over it. */
+	.atelic-ui .marquee-band.surface-default {
+		--_marquee-ground: var(--surface);
+	}
+	.atelic-ui .marquee-band.surface-alt {
+		--_marquee-ground: var(--surface-alt);
+	}
 	.atelic-ui .marquee {
 		overflow: hidden;
 	}

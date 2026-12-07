@@ -12,6 +12,7 @@ New props and two new exported types, so this is a minor release. A site that se
 
 1. Set a `HighlightGrid`'s cards per row by width, as `GridLayout` already could: `minItemWidth` is the least width of a card in pixels, and the row holds as many as fit, one on a phone. `<HighlightGrid layout="compact" minItemWidth={320} />` keeps the words beside each compact card's square in a readable column, where three counted columns left them a sliver just above 700px. `stretch` lets the cards fill the row when fewer than fit.
 2. Name either form with the exported types `HighlightGridByColumns` and `HighlightGridByWidth`, whose union is `HighlightGridProps`.
+3. Give a `Marquee` a ground of its own with `surface`, as every section takes it: `default` the page's `--surface`, `alt` the alternate `--surface-alt`, so a row of proof stands apart from an article's body on the page surface. Left out, the band keeps the card ground it always wore, and a `ground` of `dark` still wins over it (ATE-795).
 
 The two forms exclude each other as `GridLayout`'s do. The types refuse `minItemWidth` or `stretch` beside `columns`, `narrowColumns`, `visibleRows`, or the Show All labels, so a band by width has no Show All. A call that sets both `columns` and `minItemWidth` anyway, from an untyped content object, gets counted columns, since `GridLayout` decides by `columns` first.
 
