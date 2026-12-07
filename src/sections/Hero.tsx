@@ -30,7 +30,7 @@ export interface HeroProps {
 	 * a set, `sizes` defaults to `100vw` in the overlay layout and to
 	 * `(min-width: 900px) 54vw, 100vw` in the split one, where the photo takes
 	 * a little over half the hero beside the copy and the full width stacked
-	 * above it. The picture loads at once at high priority, set or not.
+	 * above it. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. The picture loads at once at high priority, set or not.
 	 */
 	image?: ImageSet & {
 		src: string;

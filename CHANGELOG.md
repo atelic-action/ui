@@ -16,7 +16,7 @@ New props and two new exported types, so this is a minor release. A site that se
 4. Give a `BlogPost`'s `image` the same set, which its lead picture renders through `ImageFrame`.
 5. Name the shapes with `ImageSet` and `ImageSource` from `@atelic-action/ui/sections` or `@atelic-action/ui/primitives`.
 
-Each cut's path takes the base path as `src` does, and a cut with no path or no width above zero is left out. The package makes no cuts: a site supplies the files. For a full bleed hero or poster, cut the photo at about 640, 1024, and 1600 pixels wide (a 390 phone at twice its density takes the 1024, a laptop the 1600), each as WebP under the image budget, and keep `src` the middle cut.
+Each cut's path takes the base path as `src` does, and a cut with no path or no width above zero is left out. The package makes no cuts: a site supplies the files. For a full bleed hero or poster, cut the photo at about 640, 1024, and 1600 pixels wide (a 390 phone at twice its density takes the 1024, a laptop the 1600), each as WebP under the image budget, and keep `src` the middle cut. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut.
 
 ### What Every Site Sees
 

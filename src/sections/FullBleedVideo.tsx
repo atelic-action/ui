@@ -15,7 +15,7 @@ export interface FullBleedVideoProps {
 	 * The poster cut at several widths (`sources`, `sizes`, the `ImageSet`
 	 * every lead picture takes), for the browser to fetch the cut the screen
 	 * needs; `poster` stays the picture for a browser that reads no `srcset`.
-	 * The band runs edge to edge, so `sizes` defaults to `100vw`. Read only
+	 * The band runs edge to edge, so `sizes` defaults to `100vw`. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. Read only
 	 * with `poster`; defaults to none, the poster alone.
 	 */
 	posterSet?: ImageSet;
