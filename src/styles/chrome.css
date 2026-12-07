@@ -618,7 +618,7 @@
 		background: var(--primary-fill, var(--primary));
 		color: var(--on-primary);
 		font-family: var(--font-mono);
-		font-size: 0.66rem;
+		font-size: var(--menu-badge-size);
 		font-weight: var(--weight-semibold);
 		letter-spacing: 0.08em;
 		line-height: 1.3;
@@ -1207,7 +1207,7 @@
 		background: var(--menu-badge-bg, var(--primary-fill, var(--primary)));
 		color: var(--menu-badge-ink, var(--on-primary));
 		font-family: var(--font-mono);
-		font-size: 0.66rem;
+		font-size: var(--menu-badge-size);
 		font-weight: var(--weight-semibold);
 		letter-spacing: 0.08em;
 		line-height: 1.3;
@@ -1678,7 +1678,7 @@
 	.atelic-ui .footer .footer-heading {
 		color: var(--on-dark);
 		font-family: var(--font-mono);
-		font-size: 0.84rem;
+		font-size: var(--footer-heading-size);
 		line-height: 1.04;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
@@ -1766,7 +1766,7 @@
 		margin-top: 20px;
 	}
 	.atelic-ui .footer .footer-brand-hours .footer-heading {
-		font-size: 0.72rem;
+		font-size: var(--footer-brand-heading-size);
 		margin-bottom: 8px;
 	}
 	.atelic-ui .footer-brand-hours dl {

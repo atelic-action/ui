@@ -233,7 +233,7 @@
 		/* The eyebrow's own size, weight, and tracking, named once so a
 		   context that restyles it (the hero's kicker tokens) falls back to
 		   them rather than copying the values. */
-		--_eyebrow-size: 0.74rem;
+		--_eyebrow-size: var(--eyebrow-size);
 		--_eyebrow-weight: var(--weight-medium);
 		--_eyebrow-tracking: 0.18em;
 		font-family: var(--font-mono);
@@ -1286,7 +1286,7 @@
 		border-radius: var(--radius-pill);
 		background: var(--primary-tint);
 		color: var(--primary-ink, var(--primary));
-		font-size: 12.5px;
+		font-size: var(--highlight-badge-size);
 		font-weight: var(--weight-bold);
 		line-height: 1.4;
 		letter-spacing: 0.04em;

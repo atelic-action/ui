@@ -2369,7 +2369,7 @@
 	}
 	/* Classed, never a bare span: a value may hold a star row, whose own spans keep their color. */
 	.atelic-ui .proof-strip-label {
-		font-size: 0.86rem;
+		font-size: var(--proof-label-size);
 		color: var(--ink-soft);
 	}
 

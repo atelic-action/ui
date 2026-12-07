@@ -221,6 +221,18 @@
 		--field-label-size: 0.74rem;
 		--field-label-case: uppercase;
 		--field-label-tracking: 0.1em;
+		/* The smallest type a page sets, each at its old size, so a theme can
+		   raise it (10.17.0): a section's eyebrow (and so the hero's and the
+		   page hero's kickers, which fall back to it); a proof fact's label;
+		   the footer's column headings, and the smaller heading over the
+		   hours in its brand column; a HighlightCard's badge; and the badge
+		   on an entry in the header's menu and in the phone menu. */
+		--eyebrow-size: 0.74rem;
+		--proof-label-size: 0.86rem;
+		--footer-heading-size: 0.84rem;
+		--footer-brand-heading-size: 0.72rem;
+		--highlight-badge-size: 12.5px;
+		--menu-badge-size: 0.66rem;
 	}
 
 	/* ---- Long words ----
