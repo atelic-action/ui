@@ -3948,8 +3948,7 @@
 		visibility: visible;
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.atelic-ui .rvc-slide,
-		.atelic-ui .rvc-dot {
+		.atelic-ui .rvc-slide {
 			transition: none;
 		}
 	}
@@ -4016,39 +4015,79 @@
 	}
 
 	/* ---- Pagination and arrows ---- */
+	/* A card with more dots than fit beside the arrows (eight or more on a
+	   phone) sets the arrows on a line of their own, still at the right,
+	   rather than shrink a dot under its tap size. */
 	.atelic-ui .rvc-controls {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 16px;
+		gap: 12px 16px;
 		margin-top: clamp(20px, 2.4vw, 28px);
 	}
 	.atelic-ui .rvc-dots {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		min-width: 0;
+		/* The first dot's tap square reaches into the card's padding, so the
+		   dot itself lines up with the name above it. */
+		margin-left: -8px;
 	}
+	/* Each dot is a 24px square to tap (WCAG 2.2's least target size), the
+	   squares touching and never overlapping, with the dot drawn inside it:
+	   8px round, or a 26px bar for the current review. Hover and the focus
+	   ring are drawn on the dot itself. */
 	.atelic-ui .rvc-dot {
-		width: 8px;
-		height: 8px;
+		position: relative;
+		flex: none;
+		width: 24px;
+		height: 24px;
 		padding: 0;
+		border: 0;
+		background: none;
+		transition: width 0.25s ease;
+	}
+	.atelic-ui .rvc-dot::before {
+		content: "";
+		position: absolute;
+		inset: 8px;
 		border-radius: var(--radius-pill);
 		background: var(--neutral-200);
-		transition:
-			width 0.25s ease,
-			background 0.2s ease;
+		transition: background 0.2s ease;
 	}
-	.atelic-ui .rvc-dot:hover {
+	.atelic-ui .rvc-dot:hover::before {
 		background: var(--neutral-500);
 	}
 	.atelic-ui .rvc-dot.is-active {
-		width: 26px;
+		width: 42px;
+	}
+	.atelic-ui .rvc-dot.is-active::before {
 		background: var(--ink);
+	}
+	/* Forced colors swap author colors, so the dot names system colors, the current one included. */
+	@media (forced-colors: active) {
+		.atelic-ui .rvc-dot::before,
+		.atelic-ui .rvc-dot.is-active::before {
+			background: ButtonText;
+		}
+		.atelic-ui .rvc-dot:not(.is-active)::before {
+			background: GrayText;
+		}
+	}
+	/* After the rules it undoes, which it matches in specificity. */
+	@media (prefers-reduced-motion: reduce) {
+		.atelic-ui .rvc-dot,
+		.atelic-ui .rvc-dot::before {
+			transition: none;
+		}
 	}
 	.atelic-ui .rvc-arrows {
 		display: flex;
 		align-items: center;
 		gap: 8px;
+		margin-left: auto;
 	}
 	.atelic-ui .rvc-arrow {
 		width: 40px;
@@ -4070,9 +4109,12 @@
 	}
 	.atelic-ui .rvc-arrow:focus-visible,
 	.atelic-ui a.rvc-name:focus-visible,
-	.atelic-ui .rvc-dot:focus-visible {
+	.atelic-ui .rvc-dot:focus-visible::before {
 		outline: 2px solid var(--primary);
 		outline-offset: 3px;
+	}
+	.atelic-ui .rvc-dot:focus-visible {
+		outline: none;
 	}
 
 	/* ---- SplitSection (split-section.css) ---- */

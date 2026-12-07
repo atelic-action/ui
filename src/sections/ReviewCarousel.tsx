@@ -43,7 +43,7 @@ export interface ReviewCarouselProps {
 	/**
 	 * How many of `items` the card shows, the first ones: 1 to 10, and 10
 	 * when left out. Ten is the most a card holds, since each review is one
-	 * dot in a row that does not wrap (9.12.0).
+	 * dot in a row of 24px tap squares (9.12.0).
 	 */
 	limit?: number;
 	/**
@@ -94,7 +94,7 @@ export interface ReviewCarouselProps {
 	surface?: Surface;
 }
 
-/** The most reviews one card holds: one dot each, in a row that does not wrap. */
+/** The most reviews one card holds: one dot each. */
 const MOST_REVIEWS = 10;
 
 /**
