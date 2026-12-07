@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
 import { BlogPost } from "../../src/sections";
-import { blogPost, longEmail, unbroken } from "../fixtures/sections";
+import { blogPost, image, longEmail, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
@@ -210,5 +210,32 @@ export const UnbrokenWord: Story = {
 	args: { doc: { ...blogPost, title: `The ${unbroken}` } },
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * The lead picture given as a set of widths, on a phone: the post's picture
+ * stays eager and high priority, and the browser takes the small cut.
+ */
+export const LeadPictureWidthsPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		doc: {
+			...blogPost,
+			image: {
+				src: `${image("loaves")}?cut=1600`,
+				alt: "Loaves cooling on a rack",
+				sources: [
+					{ src: `${image("loaves")}?cut=640`, width: 640 },
+					{ src: `${image("loaves")}?cut=1600`, width: 1600 },
+				],
+			},
+		},
+	},
+	play: async ({ canvas }) => {
+		const lead = canvas.getByRole<HTMLImageElement>("img", { name: "Loaves cooling on a rack" });
+		await expect(lead).toHaveAttribute("fetchpriority", "high");
+		await expect(lead).not.toHaveAttribute("loading", "lazy");
+		await waitFor(() => expect(lead.currentSrc).toMatch(/cut=640$/));
 	},
 };

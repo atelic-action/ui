@@ -1,6 +1,8 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { imageSetAttributes } from "../lib/imageSet";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 
 export interface FullBleedVideoProps {
 	/** The video file, e.g. "/video/crew.mp4". */
@@ -9,6 +11,14 @@ export interface FullBleedVideoProps {
 	type?: string;
 	/** The video's first frame as a picture, shown at once and kept for reduced motion. */
 	poster?: string;
+	/**
+	 * The poster cut at several widths (`sources`, `sizes`, the `ImageSet`
+	 * every lead picture takes), for the browser to fetch the cut the screen
+	 * needs; `poster` stays the picture for a browser that reads no `srcset`.
+	 * The band runs edge to edge, so `sizes` defaults to `100vw`. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. Read only
+	 * with `poster`; defaults to none, the poster alone.
+	 */
+	posterSet?: ImageSet;
 	/** What the video shows, for a screen reader. Site copy, so it always comes in as a prop. */
 	label: string;
 	/**
@@ -42,6 +52,7 @@ export function FullBleedVideo({
 	src,
 	type,
 	poster,
+	posterSet,
 	label,
 	placeholder,
 	height = "clamp(260px, 42vw, 560px)",
@@ -130,7 +141,13 @@ export function FullBleedVideo({
 	return (
 		<section ref={bandRef} className="fbv" id={id} style={{ height }}>
 			{poster ? (
-				<img className="fbv-poster" src={withBase(poster)} alt={label} decoding="async" />
+				<img
+					className="fbv-poster"
+					{...imageSetAttributes(posterSet, withBase, "100vw")}
+					src={withBase(poster)}
+					alt={label}
+					decoding="async"
+				/>
 			) : (
 				<div className="fbv-poster ph" role="img" aria-label={label}>
 					{placeholder ?? label}

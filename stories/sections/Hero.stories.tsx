@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { Hero } from "../../src/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -333,5 +333,77 @@ export const OverlayPlaceholder: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.queryByText("Photo: the counter at opening, from the door")).toBeNull();
 		await expect(canvas.getByRole("heading", { level: 1 })).toBeVisible();
+	},
+};
+
+/**
+ * The band cut at three widths, named in the query so each story's cuts are
+ * its own and the one the browser chose can be read off `currentSrc`.
+ */
+const cuts = (story: string) => [
+	{ src: `/images/bakery-band.svg?cut=${story}-640`, width: 640 },
+	{ src: `/images/bakery-band.svg?cut=${story}-1024`, width: 1024 },
+	{ src: `/images/bakery-band.svg?cut=${story}-1600`, width: 1600 },
+];
+
+/**
+ * The photo given as a set of widths: across a 1280 desktop the browser
+ * fetches the 1600 pixel cut, still first and at high priority.
+ */
+export const OverlayWidths: Story = {
+	args: {
+		image: {
+			src: "/images/bakery-band.svg",
+			alt: "Loaves cooling on a rack",
+			sources: cuts("overlay"),
+		},
+	},
+	play: async ({ canvas }) => {
+		const photo = canvas.getByRole<HTMLImageElement>("img", {
+			name: "Loaves cooling on a rack",
+		});
+		await expect(photo).toHaveAttribute("fetchpriority", "high");
+		await expect(photo).not.toHaveAttribute("loading");
+		await waitFor(() => expect(photo.currentSrc).toMatch(/cut=overlay-1600$/));
+	},
+};
+
+/** The same set on a phone: the 640 pixel cut, never the desktop's. */
+export const OverlayWidthsPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		image: {
+			src: "/images/bakery-band.svg",
+			alt: "Loaves cooling on a rack",
+			sources: cuts("overlay-phone"),
+		},
+	},
+	play: async ({ canvas }) => {
+		const photo = canvas.getByRole<HTMLImageElement>("img", {
+			name: "Loaves cooling on a rack",
+		});
+		await waitFor(() => expect(photo.currentSrc).toMatch(/cut=overlay-phone-640$/));
+	},
+};
+
+/**
+ * The split hero draws its photo at a little over half the width, so across
+ * a 1280 desktop the browser takes the 1024 pixel cut where the full bleed
+ * hero takes the 1600.
+ */
+export const SplitWidths: Story = {
+	args: {
+		layout: "split",
+		image: {
+			src: "/images/bakery-band.svg",
+			alt: "Loaves cooling on a rack",
+			sources: cuts("split"),
+		},
+	},
+	play: async ({ canvas }) => {
+		const photo = canvas.getByRole<HTMLImageElement>("img", {
+			name: "Loaves cooling on a rack",
+		});
+		await waitFor(() => expect(photo.currentSrc).toMatch(/cut=split-1024$/));
 	},
 };

@@ -44,6 +44,42 @@ export interface BrandLogo {
 	onDark?: string;
 }
 
+/** One file of a picture's set of widths: where it is, and how many pixels wide the file is. */
+export interface ImageSource {
+	/** Where the file is, as a page's `src` is; it takes the site's base path. Required. */
+	src: string;
+	/** The file's own width in pixels, written into `srcset` as its `w` descriptor. */
+	width: number;
+}
+
+/**
+ * The widths a picture comes in, so the browser fetches the smallest file
+ * that fills the room the piece draws it in (a phone takes the narrow cut, a
+ * wide screen the wide one), rather than one file for every screen. Every
+ * piece that draws a page's lead picture takes it beside its one `src`
+ * (`Hero`'s `image`, `FullBleedVideo`'s `posterSet`, `ImageFrame`, and a
+ * `BlogPost`'s `image`), and renders `srcset` and `sizes` from it on the same
+ * `<img>`. Left out, the piece draws its `src` alone, as it always has; the
+ * `src` stays the picture for a browser that reads no `srcset`.
+ */
+export interface ImageSet {
+	/**
+	 * The same picture cut at several widths, each with its file's own width,
+	 * e.g. 640, 1024, and 1600 pixels. Each path takes the site's base path as
+	 * `src` does, and a cut with no width above zero is left out. Defaults to
+	 * none, which renders no `srcset`.
+	 */
+	sources?: ImageSource[];
+	/**
+	 * How wide the picture is drawn, as a `sizes` list, which the browser
+	 * reads to choose among `sources` before any layout. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. Defaults to the
+	 * piece's own width (`100vw` for a full bleed picture, about half the
+	 * screen beside a split hero's copy), so set it only when a site draws the
+	 * picture narrower. Read only with `sources`.
+	 */
+	sizes?: string;
+}
+
 /**
  * The recipient half of a sent artifact's lockup: the business a document
  * was prepared for, whose mark follows the sender's wordmark after a times

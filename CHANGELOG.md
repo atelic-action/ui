@@ -2,6 +2,30 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.18.0
+
+A Lead Picture Comes in a Set of Widths, So a Phone Fetches a Phone's Cut.
+
+New props and two new exported types, so this is a minor release. A site that sets none of them gets the same pages as on 10.17.1, markup included.
+
+### What a Site May Do
+
+1. Give `Hero`'s `image` a set of widths: `sources`, each cut's path and its file's own width in pixels, and optionally `sizes`. The picture renders `srcset` and `sizes` on the same `<img>`, so the browser fetches the smallest cut that fills the room, and stays eager and at high priority. `sizes` defaults to `100vw` over the photo and to `(min-width: 900px) 54vw, 100vw` in the split layout, where the photo takes a little over half the hero beside the copy. `image={{ src: "/images/hero-1024.webp", alt, sources: [{ src: "/images/hero-640.webp", width: 640 }, { src: "/images/hero-1024.webp", width: 1024 }, { src: "/images/hero-1600.webp", width: 1600 }] }}`.
+2. Give `FullBleedVideo`'s poster the same set with `posterSet` (`{ sources, sizes }`), `sizes` defaulting to `100vw`; `poster` stays the picture for a browser that reads no `srcset`.
+3. Give `ImageFrame` `sources` and `sizes` beside `src`, `sizes` defaulting to `100vw`, the widest a frame can be drawn; a frame drawn in a column or a card says how wide it is with `sizes`, or the browser fetches more than it needs. Its `width`, `height`, and `priority` work as before.
+4. Give a `BlogPost`'s `image` the same set, which its lead picture renders through `ImageFrame`.
+5. Name the shapes with `ImageSet` and `ImageSource` from `@atelic-action/ui/sections` or `@atelic-action/ui/primitives`.
+
+Each cut's path takes the base path as `src` does, and a cut with no path or no width above zero is left out. The package makes no cuts: a site supplies the files. For a full bleed hero or poster, cut the photo at about 640, 1024, and 1600 pixels wide (a 390 phone at twice its density takes the 1024, a laptop the 1600), each as WebP under the image budget, and keep `src` the middle cut. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut.
+
+### What Every Site Sees
+
+Nothing.
+
+### What a Site Must Do
+
+Nothing.
+
 ## 10.17.1
 
 Nothing to do for a site. Each of a `ReviewCarousel`'s dots is now a 24px square to tap, WCAG 2.2's least target size, where it was the 8px dot alone, so Lighthouse's touch target check passes. The dot drawn inside is the same size and color as before, the squares touch without overlapping, and the drawn dots now sit 16px apart, where they sat 8px apart. The first dot still lines up with the reviewer's name above it, the focus ring still circles the dot itself, and the controls row keeps its height until the arrows wrap. A card with more dots than fit beside the arrows (eight or more on a 390px phone) sets the arrows on a line of their own under the dots, still at the right. For a reader who asks for less motion, the current dot now changes at once; the rule that meant to stop its slide sat before the rule it undid and lost to it.

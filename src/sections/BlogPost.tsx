@@ -3,6 +3,7 @@ import { displayDate } from "../lib/displayDate";
 import { ImageFrame } from "../primitives/ImageFrame";
 import { type ProseBlock, ProseBlocks } from "../primitives/ProseBlocks";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 import type { Surface } from "./siteConfig";
 
 export interface BlogPostDoc {
@@ -15,8 +16,13 @@ export interface BlogPostDoc {
 	author?: string;
 	/** Reading time in minutes, when the caller has computed one. */
 	readingMinutes?: number;
-	/** The picture the post leads with, under the dateline and above the body. */
-	image?: { src: string; alt: string };
+	/**
+	 * The picture the post leads with, under the dateline and above the body,
+	 * loaded at once at high priority. It may carry a set of widths
+	 * (`sources`, `sizes`, the `ImageSet` every lead picture takes); drawn at
+	 * the page's width, its `sizes` defaults to `100vw`.
+	 */
+	image?: ImageSet & { src: string; alt: string };
 	blocks: ProseBlock[];
 }
 
@@ -109,7 +115,14 @@ export function BlogPost({
 				</p>
 
 				{doc.image ? (
-					<ImageFrame className="bp-image" src={doc.image.src} alt={doc.image.alt} priority />
+					<ImageFrame
+						className="bp-image"
+						src={doc.image.src}
+						alt={doc.image.alt}
+						sources={doc.image.sources}
+						sizes={doc.image.sizes}
+						priority
+					/>
 				) : null}
 
 				<ProseBlocks blocks={doc.blocks} className="bp-body" tableLabel={tableLabel} />
