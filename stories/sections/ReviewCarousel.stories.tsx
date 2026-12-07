@@ -381,6 +381,59 @@ export const MixedLengthsPhone: Story = {
 	globals: pin("phone"),
 };
 
+/** Each dot's square to tap: at least 24px each way, touching its neighbors and never over them. */
+function expectDotTargets(canvas: Canvas) {
+	const squares = within(carousel(canvas))
+		.getAllByRole("button", { name: /^Go to review/ })
+		.map((button) => button.getBoundingClientRect());
+	for (const square of squares) {
+		expect(square.width).toBeGreaterThanOrEqual(24);
+		expect(square.height).toBeGreaterThanOrEqual(24);
+	}
+	for (let i = 1; i < squares.length; i++) {
+		const [before, after] = [squares[i - 1], squares[i]];
+		const apart = after.left >= before.right - 0.5 || after.top >= before.bottom - 0.5;
+		expect(apart).toBe(true);
+	}
+}
+
+/** Every dot on a desktop is a full tap target, the drawn dot as small as ever. */
+export const DotTargets: Story = {
+	play: async ({ canvas }) => {
+		expectDotTargets(canvas);
+		const drawn = getComputedStyle(dot(canvas, 2), "::before");
+		await expect(drawn.width).toBe("8px");
+		await expect(drawn.height).toBe("8px");
+	},
+};
+
+/**
+ * Ten reviews, the most a card holds, on a phone: every dot keeps its full
+ * tap target, so the arrows take a line of their own under the dots, still
+ * at the right, and nothing reaches past the card.
+ */
+export const TenReviewsPhone: Story = {
+	args: {
+		items: Array.from({ length: 10 }, (_, i) => ({
+			...reviews[i % reviews.length],
+			by: `${reviews[i % reviews.length].by} (${i + 1})`,
+		})),
+	},
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent }) => {
+		expectDotTargets(canvas);
+		const card = carousel(canvas).getBoundingClientRect();
+		const last = dot(canvas, 10).getBoundingClientRect();
+		const arrow = next(canvas).getBoundingClientRect();
+		await expect(last.right).toBeLessThanOrEqual(card.right);
+		await expect(arrow.right).toBeLessThanOrEqual(card.right);
+		await expect(arrow.top).toBeGreaterThanOrEqual(last.bottom);
+		await expectNoSidewaysScroll();
+		await userEvent.click(dot(canvas, 10));
+		await expect(shown(canvas)).toHaveAccessibleName("Review 10 of 10");
+	},
+};
+
 /**
  * Every quote short: the card is as tall as the longest of them, never the
  * full box, so no gap opens under a short quote.
