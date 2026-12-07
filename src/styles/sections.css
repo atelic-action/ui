@@ -4045,7 +4045,6 @@
 		width: 24px;
 		height: 24px;
 		padding: 0;
-		border-radius: var(--radius-pill);
 		transition: width 0.25s ease;
 	}
 	.atelic-ui .rvc-dot::before {
@@ -4064,6 +4063,15 @@
 	}
 	.atelic-ui .rvc-dot.is-active::before {
 		background: var(--ink);
+	}
+	/* Forced colors replace backgrounds, so the dot is drawn as a border. */
+	@media (forced-colors: active) {
+		.atelic-ui .rvc-dot::before {
+			background: ButtonText;
+		}
+		.atelic-ui .rvc-dot:not(.is-active)::before {
+			background: GrayText;
+		}
 	}
 	/* After the rules it undoes, which it matches in specificity. */
 	@media (prefers-reduced-motion: reduce) {

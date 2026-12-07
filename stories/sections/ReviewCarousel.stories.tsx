@@ -382,25 +382,25 @@ export const MixedLengthsPhone: Story = {
 };
 
 /** Each dot's square to tap: at least 24px each way, touching its neighbors and never over them. */
-function expectDotTargets(canvas: Canvas) {
+async function expectDotTargets(canvas: Canvas) {
 	const squares = within(carousel(canvas))
 		.getAllByRole("button", { name: /^Go to review/ })
 		.map((button) => button.getBoundingClientRect());
 	for (const square of squares) {
-		expect(square.width).toBeGreaterThanOrEqual(24);
-		expect(square.height).toBeGreaterThanOrEqual(24);
+		await expect(square.width).toBeGreaterThanOrEqual(24);
+		await expect(square.height).toBeGreaterThanOrEqual(24);
 	}
 	for (let i = 1; i < squares.length; i++) {
 		const [before, after] = [squares[i - 1], squares[i]];
 		const apart = after.left >= before.right - 0.5 || after.top >= before.bottom - 0.5;
-		expect(apart).toBe(true);
+		await expect(apart).toBe(true);
 	}
 }
 
 /** Every dot on a desktop is a full tap target, the drawn dot as small as ever. */
 export const DotTargets: Story = {
 	play: async ({ canvas }) => {
-		expectDotTargets(canvas);
+		await expectDotTargets(canvas);
 		const drawn = getComputedStyle(dot(canvas, 2), "::before");
 		await expect(drawn.width).toBe("8px");
 		await expect(drawn.height).toBe("8px");
@@ -421,7 +421,7 @@ export const TenReviewsPhone: Story = {
 	},
 	globals: pin("phone"),
 	play: async ({ canvas, userEvent }) => {
-		expectDotTargets(canvas);
+		await expectDotTargets(canvas);
 		const card = carousel(canvas).getBoundingClientRect();
 		const last = dot(canvas, 10).getBoundingClientRect();
 		const arrow = next(canvas).getBoundingClientRect();
