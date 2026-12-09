@@ -4,6 +4,7 @@ import {
 	type CSSProperties,
 	type KeyboardEvent,
 	type MouseEvent,
+	type PointerEvent,
 	type ReactNode,
 	useCallback,
 	useEffect,
@@ -38,16 +39,39 @@ export interface MarqueeProps {
 	/**
 	 * Draws the toggle at the band's edge that stops and restarts the row.
 	 * Defaults to true. Turned off, the row itself is the control (WCAG
-	 * 2.2.2): a named group that takes focus and stands still under the
-	 * keyboard's focus, and a press on it (a click, a tap, a screen reader's
-	 * click, or Enter or Space while it has focus) stops it until the next
-	 * press, which lets it move though the pointer or the focus stays on it.
-	 * A finger that only lands on the band to scroll presses nothing, and a
-	 * press on a link inside the row is the link's. The group is drawn only
-	 * once the page knows the reader wants motion, never on the server.
+	 * 2.2.2): a named group in the tab order that stands still while it or
+	 * anything inside it has the keyboard's focus, and moves again when the
+	 * focus leaves. A tap on it (a touch or a pen) or a screen reader's click
+	 * (a click with no pointer before it) stops it until the next one, which
+	 * lets it move though the focus stays on it; so does a key in
+	 * `pauseKeys` while the row itself has focus. A mouse click on it does
+	 * nothing, neither stopping nor releasing it. A finger that only lands on
+	 * the band to scroll presses nothing, and a press on a link or a control
+	 * inside the row is that control's. The group is drawn only once the page
+	 * knows the reader wants motion, never on the server.
 	 */
 	pauseControl?: boolean;
-	/** What a screen reader calls the row when it is its own control and moving. Defaults to "Press to pause". */
+	/**
+	 * The keys, as `KeyboardEvent.key` names them, that stop the row and let
+	 * it go again while the row itself has focus, when it is its own control
+	 * (`pauseControl` off). Defaults to an empty list: no key stops it, and
+	 * the keyboard's way to stop it is focus. `["Enter", " "]` makes Enter
+	 * and Space press it as a tap does. A key in the list does nothing else
+	 * while the row has focus (Space no longer scrolls the page).
+	 */
+	pauseKeys?: readonly string[];
+	/**
+	 * The CSS cursor over the row, such as `"grab"` or `"pointer"`, with or
+	 * without the toggle. Defaults to `"default"`, the plain arrow, so the row
+	 * shows neither a hand nor a text cursor over its words. A link inside the
+	 * row keeps its own pointer.
+	 */
+	cursor?: CSSProperties["cursor"];
+	/**
+	 * What a screen reader calls the row when it is its own control and
+	 * moving, which a screen reader's click or a tap stops. Defaults to
+	 * "Press to pause".
+	 */
 	pressLabel?: string;
 	/** What a screen reader calls the row while a press holds it still. Defaults to "Press to play". */
 	resumeLabel?: string;
@@ -71,12 +95,15 @@ export interface MarqueeProps {
  * One row of anything that scrolls without end, at a pace. The row is
  * repeated until the loop shows no gap, measured in an effect, and every
  * copy after the first is hidden from assistive technology and kept out of
- * the tab order, so each item is read once and focused once.
+ * the tab order, so each item is read once and focused once. The cursor
+ * over the row is the plain arrow unless `cursor` says otherwise.
  *
  * The row stops in four ways (WCAG 2.2.2):
  *
- * 1. The toggle at the band's edge, or, with `pauseControl` off, a press on
- *    the row itself, which holds it still until the next press.
+ * 1. The toggle at the band's edge. With `pauseControl` off there is no
+ *    toggle, and a tap on the row, a screen reader's click on it, or a key
+ *    in `pauseKeys` holds it still until the next one. A mouse click does
+ *    nothing.
  * 2. A pointer resting on it, on a device that really hovers.
  * 3. The keyboard's focus on it or on anything inside it.
  * 4. `prefers-reduced-motion`: nothing moves, the copies are not drawn, the
@@ -90,6 +117,9 @@ export interface MarqueeProps {
  * The server draws two copies at a default length, which the first measure
  * corrects.
  */
+/** No key stops the row unless a page names one. */
+const NO_KEYS: readonly string[] = [];
+
 export function Marquee({
 	children,
 	speed = MARQUEE_SPEED,
@@ -97,6 +127,8 @@ export function Marquee({
 	ariaLabel = "Highlights",
 	pauseLabel = "Pause",
 	pauseControl = true,
+	pauseKeys = NO_KEYS,
+	cursor,
 	pressLabel = "Press to pause",
 	resumeLabel = "Press to play",
 	pausedLabel = "Paused",
@@ -129,9 +161,21 @@ export function Marquee({
 		setReleased(paused);
 		setPaused(!paused);
 	};
-	// A click, a tap, or a screen reader's click: never a pointer that only
-	// lands on the band to scroll the page.
+	// The kind of the last pointer pressed on the row ("mouse", "touch",
+	// "pen"), read and cleared by the click it leads to. A click is not a
+	// PointerEvent with a pointerType in every browser, so the press that
+	// came before it says which kind it was; a click with no pointer before
+	// it is a screen reader's.
+	const lastPointer = useRef<string | undefined>(undefined);
+	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+		lastPointer.current = event.pointerType;
+	};
+	// A tap or a screen reader's click: never a mouse click, and never a
+	// pointer that only lands on the band to scroll the page.
 	const onClick = (event: MouseEvent<HTMLDivElement>) => {
+		const pointer = lastPointer.current;
+		lastPointer.current = undefined;
+		if (pointer === "mouse") return;
 		// A press on a link or a control inside the row is that control's.
 		const target = event.target as Element;
 		if (
@@ -143,7 +187,7 @@ export function Marquee({
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
-		if (event.key !== "Enter" && event.key !== " ") return;
+		if (!pauseKeys.includes(event.key)) return;
 		event.preventDefault();
 		press();
 	};
@@ -271,6 +315,8 @@ export function Marquee({
 				role={pressable ? "group" : undefined}
 				aria-label={pressable ? (paused ? resumeLabel : pressLabel) : undefined}
 				aria-describedby={pressable ? statusId : undefined}
+				style={cursor ? { cursor } : undefined}
+				onPointerDown={pressable ? onPointerDown : undefined}
 				onClick={pressable ? onClick : undefined}
 				onKeyDown={pressable ? onKeyDown : undefined}
 				// A mouse leaving lets a resting pointer hold the row again; a touch

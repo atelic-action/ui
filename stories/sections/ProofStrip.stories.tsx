@@ -3,6 +3,7 @@ import { expect, within } from "storybook/test";
 import { StarRow } from "../../src/primitives";
 import { ProofStrip } from "../../src/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
+import { underPointer } from "../support/hover";
 import { pin } from "../support/viewports";
 
 /**
@@ -62,6 +63,48 @@ export const Phone: Story = {
 };
 
 export const AltSurface: Story = { args: { surface: "alt" } };
+
+/**
+ * One fact with an `href` is one link, its figure and label together, in the
+ * strip's own colors with no underline at rest; a resting pointer underlines
+ * it and the keyboard's focus rings it. The other facts stay plain text.
+ */
+export const LinkedFact: Story = {
+	args: {
+		items: [
+			{ value: "4.9", label: "212 reviews", href: "https://example.com/reviews" },
+			{ value: "Since 2014", label: "On Alder Street" },
+			{ value: "11 cafes", label: "Carry the morning bake" },
+		],
+	},
+	play: async ({ canvas, step }) => {
+		const link = canvas.getByRole("link", { name: "4.9 212 reviews" });
+		await step("one fact is a link, the rest plain", async () => {
+			await expect(canvas.getAllByRole("link")).toHaveLength(1);
+			await expect(link.closest("li")).toBe(facts(canvas)[0]);
+		});
+		await step("at rest it reads as the other facts do, with the pointer", async () => {
+			const value = within(link).getByText("4.9");
+			const plain = canvas.getByText("Since 2014");
+			await expect(getComputedStyle(value).color).toBe(getComputedStyle(plain).color);
+			await expect(getComputedStyle(value).textDecorationLine).toBe("none");
+			await expect(getComputedStyle(link).cursor).toBe("pointer");
+		});
+		await step("a resting pointer underlines it", async () => {
+			const media = underPointer(
+				link,
+				within(link).getByText("212 reviews"),
+				"text-decoration-line",
+				"underline",
+			);
+			await expect(media.length).toBeGreaterThan(0);
+		});
+		await step("the keyboard's focus rings it", async () => {
+			link.focus();
+			await expect(getComputedStyle(link).outlineStyle).toBe("solid");
+		});
+	},
+};
 
 /** Three facts and no name for the list. */
 export const Short: Story = {
