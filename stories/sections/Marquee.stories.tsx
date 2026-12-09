@@ -694,3 +694,104 @@ export const LinkedFactDark: Story = {
 		await expect(getComputedStyle(link).outlineColor).toBe(light);
 	},
 };
+
+const manyLinkedFacts = [
+	["4.9", "212 reviews on the map"],
+	["Since 2014", "On Alder Street by the mill"],
+	["1,200 loaves", "Baked every week before dawn"],
+	["11 cafes", "Carry the morning bake"],
+	["Two days", "Notice for a celebration cake"],
+	["Six ovens", "Fired from four in the morning"],
+	["Rye and spelt", "Milled a mile from the shop"],
+	["Open daily", "From seven until the bread runs out"],
+].map(([value, label]) => (
+	<ProofFact
+		key={value}
+		value={value}
+		label={label}
+		href={`https://example.com/${value.toLowerCase().replace(/[^a-z0-9]+/g, "")}`}
+	/>
+));
+
+/**
+ * Tabs through every link of the first copy and finds each one whole inside
+ * the band, clear of the toggle, with room for its focus ring; then tabs out
+ * and finds the row moving on from where the last link left it.
+ */
+const tabThroughLinks: Story["play"] = async ({ canvas, userEvent, step }) => {
+	const region = band(canvas, "Ways in");
+	const scroller = rows(region)[0].parentElement?.parentElement as HTMLElement;
+	const links = within(region).getAllByRole("link");
+	const toggle = within(region).queryByRole("button");
+	const visibleEnd = () =>
+		toggle ? toggle.getBoundingClientRect().left : scroller.getBoundingClientRect().right;
+	await step("the row is longer than the band, a link starting beyond it", async () => {
+		await expect(links).toHaveLength(8);
+		const right = scroller.getBoundingClientRect().right;
+		await expect(links.some((link) => link.getBoundingClientRect().left >= right)).toBe(true);
+	});
+	await step("each link the keyboard reaches shows whole, its ring unclipped", async () => {
+		const reached: string[] = [];
+		for (let at = 0; at < 12 && reached.length < links.length; at++) {
+			await userEvent.tab();
+			const focused = document.activeElement as HTMLElement;
+			if (!links.includes(focused)) continue;
+			reached.push(focused.textContent ?? "");
+			const style = getComputedStyle(focused);
+			const reach = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset);
+			const box = focused.getBoundingClientRect();
+			const clip = scroller.getBoundingClientRect();
+			await expect(box.left - reach).toBeGreaterThanOrEqual(clip.left);
+			await expect(box.right + reach).toBeLessThanOrEqual(visibleEnd());
+			await expect(box.top - reach).toBeGreaterThanOrEqual(clip.top);
+			await expect(box.bottom + reach).toBeLessThanOrEqual(clip.bottom);
+		}
+		await expect(reached).toHaveLength(links.length);
+	});
+};
+
+/** Then the focus leaves, and the row moves on from where the focus left it, with no jump back. */
+const leaveAndMove: Story["play"] = async ({ canvas, step }) => {
+	const region = band(canvas, "Ways in");
+	await step("the focus leaves, and the row moves on from where it stood", async () => {
+		const lead = rows(region)[0].getAnimations()[0];
+		const held = Number(lead.currentTime);
+		(document.activeElement as HTMLElement).blur();
+		await waitFor(() => expect(running(region).length).toBeGreaterThan(0));
+		// Moving on means a little later in the loop than where it stood,
+		// never back to where it was before the focus placed it.
+		await waitFor(() => expect(Number(lead.currentTime)).toBeGreaterThan(held));
+		await expect(Number(lead.currentTime) - held).toBeLessThan(2000);
+	});
+};
+
+/**
+ * The keyboard's focus on a link brings it into the band: the row's loop is
+ * set so the focused link, which may stand outside the band while its twin
+ * shows, sits whole inside it, and the row moves on from there when the
+ * focus leaves.
+ */
+export const FocusShowsLink: Story = {
+	args: { ariaLabel: "Ways in", children: manyLinkedFacts },
+	play: async (context) => {
+		await tabThroughLinks(context);
+		await leaveAndMove(context);
+	},
+};
+
+/** The same with no toggle, the row a tab stop of its own before its links. */
+export const FocusShowsLinkNoToggle: Story = {
+	...FocusShowsLink,
+	args: { ...FocusShowsLink.args, pauseControl: false },
+};
+
+/**
+ * Under reduced motion nothing moves and the row scrolls sideways; the
+ * keyboard's focus on a link scrolls it into the band, whole, its ring
+ * clear of the edge.
+ */
+export const FocusShowsLinkReducedMotion: Story = {
+	args: { ariaLabel: "Ways in", children: manyLinkedFacts },
+	beforeEach: withReducedMotion,
+	play: tabThroughLinks,
+};

@@ -2,6 +2,7 @@ import { Pause, Play } from "lucide-react";
 import {
 	Children,
 	type CSSProperties,
+	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
 	type PointerEvent,
@@ -13,7 +14,13 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { MARQUEE_SPEED, marqueeCopies, marqueeDuration } from "../lib/marquee";
+import {
+	MARQUEE_SPEED,
+	marqueeCopies,
+	marqueeDuration,
+	marqueeFocusTarget,
+	marqueeFocusTime,
+} from "../lib/marquee";
 import type { Surface } from "./siteConfig";
 
 /** What `Marquee` takes: the row, its pace, and how it is stopped. */
@@ -114,6 +121,13 @@ export interface MarqueeProps {
  * press that lets the row go outranks a resting pointer and the focus the
  * press left behind, until the pointer or the focus leaves.
  *
+ * The keyboard's focus on an item in the row brings that item into the
+ * band, whole, with room at the edge it was nearest (an item wider than the
+ * band shows its start), and clear of the toggle (WCAG 2.4.7 and 2.4.11).
+ * A moving row is set to that point in its loop, every copy in step, and
+ * moves on from there when the focus leaves; a row standing still under
+ * reduced motion is scrolled there.
+ *
  * The server draws two copies at a default length, which the first measure
  * corrects.
  */
@@ -184,6 +198,57 @@ export function Marquee({
 		)
 			return;
 		press();
+	};
+	// The keyboard's focus on an item of the row brings that item into the
+	// band, whole, with room at the edge it was nearest. Moving, the focused
+	// item is always in the first copy (the rest are kept out of the tab
+	// order), which may stand outside the band while a reader sees its twin,
+	// so the loop's time is moved, every copy in step; the focus already
+	// holds the row still, and it moves on from there when the focus leaves.
+	// The time, never a transform or a scroll of the row's own, so nothing
+	// fights the animation. Standing still under reduced motion, the row is
+	// a sideways scroller, and it is scrolled to the same place, since the
+	// browser's own scroll on focus may not happen or may leave the item's
+	// focus ring cut at the edge.
+	const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+		const band = bandRef.current;
+		const first = rowRef.current;
+		const target = event.target as HTMLElement;
+		if (!band || !first?.contains(target)) return;
+		let keyboard = false;
+		try {
+			keyboard = target.matches(":focus-visible");
+		} catch {
+			keyboard = false;
+		}
+		if (!keyboard) return;
+		// Moving, a focus that scrolled the clipped row on its own is undone
+		// first: the loop's time places the item instead.
+		if (!still && band.scrollLeft !== 0) band.scrollLeft = 0;
+		const box = band.getBoundingClientRect();
+		const item = target.getBoundingClientRect();
+		const shown = item.left - box.left;
+		if (still) {
+			const to = marqueeFocusTarget({ shown, width: item.width, band: band.clientWidth });
+			if (to !== undefined) band.scrollLeft += shown - to;
+			return;
+		}
+		const animations = [
+			...(trackRef.current?.querySelectorAll<HTMLElement>(":scope > .marquee-group") ?? []),
+		].flatMap((group) => group.getAnimations?.().slice(0, 1) ?? []);
+		const copy = first.getBoundingClientRect();
+		const toggle = band.parentElement?.querySelector(":scope > .marquee-pause");
+		const covered = toggle ? Math.max(0, box.right - toggle.getBoundingClientRect().left) : 0;
+		const time = marqueeFocusTime({
+			place: item.left - copy.left,
+			shown,
+			width: item.width,
+			band: band.clientWidth - covered,
+			row: copy.width,
+			duration: Number(animations[0]?.effect?.getComputedTiming().duration),
+		});
+		if (time === undefined) return;
+		for (const animation of animations) animation.currentTime = time;
 	};
 	const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
 		if (event.target !== event.currentTarget) return;
@@ -304,7 +369,7 @@ export function Marquee({
 		>
 			{/* Focusable only when it stands still and is wider than the band, so a keyboard can scroll it. */}
 			{/* With no toggle the row is a named group that takes focus and answers a press; the role is set with the handlers, which the linter cannot see through the condition. */}
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: the handlers are set only with role="group", when the row is its own control */}
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: the press handlers are set only with role="group", when the row is its own control, and the focus handler only places the row for an item that already takes focus */}
 			{/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: the name is set only with role="group" */}
 			<div
 				ref={bandRef}
@@ -323,6 +388,7 @@ export function Marquee({
 				// or a pen leaves on every lift, and a device that hovers keeps its
 				// :hover after a tap, so its release stays until focus leaves or the
 				// next press.
+				onFocus={motion !== "unknown" && measured ? onFocus : undefined}
 				onPointerLeave={
 					pressable && released
 						? (event) => {

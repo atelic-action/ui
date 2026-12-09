@@ -19,7 +19,8 @@ New props, so this is a minor release. A site that sets none of them and keeps i
 1. A `Marquee` with `pauseControl={false}` no longer stops on a mouse click: a click with a mouse neither stops the row nor lets it go. A tap (a touch or a pen) and a screen reader's click still stop it until the next one, and its `pressLabel`, `resumeLabel`, and `pausedLabel` still name those.
 2. Enter and Space no longer stop that row, since `pauseKeys` is empty by default; Space scrolls the page again while the row has focus. The row is still a named tab stop that stands still while it or anything in it has the keyboard's focus, and moves again once the focus leaves, which is the keyboard's way to stop it. A resting pointer still stops it on a device that hovers, and reduced motion is unchanged.
 3. Every `Marquee` row, with its toggle or without, shows the plain arrow, where a row with no toggle showed a hand and the words in any row showed a text cursor. A link in the row keeps its pointer.
-4. A `Marquee`'s row now clips 4px beyond its items above and below, with the room given back by a negative margin, so the band keeps its height and a focus ring around a link in the row shows whole. The ring around the focused row itself is drawn those 4px further out.
+4. The keyboard's focus on a link or control in a `Marquee`'s row now brings it into the band, whole and clear of the toggle, with room at the edge it was nearest, where it could sit outside the band or cut by its edge while the reader saw its unfocused twin. A moving row is set to that point in its loop and moves on from there when the focus leaves; under reduced motion the row is scrolled there.
+5. A `Marquee`'s row now clips 4px beyond its items above and below, with the room given back by a negative margin, so the band keeps its height and a focus ring around a link in the row shows whole. The ring around the focused row itself is drawn those 4px further out.
 
 ### What a Site Must Do
 
