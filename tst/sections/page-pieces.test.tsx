@@ -88,8 +88,11 @@ describe("ProofStrip", () => {
 				]}
 			/>,
 		);
-		const link = screen.getByRole("link", { name: "4.9 312 reviews" });
+		const link = screen.getByRole("link", { name: /312 reviews/ });
 		expect(link).toHaveClass("proof-fact-link");
+		// A comma said between the parts, never seen; the browser's name is checked in the story.
+		expect(link).toHaveTextContent("4.9, 312 reviews");
+		expect(link.querySelector(".visually-hidden")).toHaveTextContent(",");
 		expect(link).toHaveAttribute("href", "https://example.com/reviews");
 		expect(link).not.toHaveAttribute("target");
 		expect(screen.getAllByRole("link")).toHaveLength(1);
@@ -108,10 +111,10 @@ describe("ProofStrip", () => {
 				]}
 			/>,
 		);
-		const away = screen.getByRole("link", { name: "4.9 312 reviews" });
+		const away = screen.getByRole("link", { name: /312 reviews/ });
 		expect(away).toHaveAttribute("target", "_blank");
 		expect(away).toHaveAttribute("rel", "noopener");
-		expect(screen.getByRole("link", { name: "Call Any day" })).not.toHaveAttribute("target");
+		expect(screen.getByRole("link", { name: /Any day/ })).not.toHaveAttribute("target");
 	});
 });
 

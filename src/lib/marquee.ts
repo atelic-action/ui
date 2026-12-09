@@ -97,3 +97,37 @@ export function marqueeFocusTime(
 	const slid = Math.max(0, place - target);
 	return ((slid / row) * duration) % duration;
 }
+
+/**
+ * How far, in pixels, a box's shadows reach past its start edge, from its
+ * computed `box-shadow` (`rgb(0, 0, 0) 0px 0px 0px 6px, ...`): each outer
+ * shadow's spread and blur less its offset to the end. A marquee's toggle
+ * draws a collar this way, and the collar covers the row as the button
+ * does. An inset shadow reaches nowhere, and `none` reaches 0.
+ */
+export function marqueeShadowReach(boxShadow: string): number {
+	let reach = 0;
+	let depth = 0;
+	let start = 0;
+	const shadows: string[] = [];
+	for (let at = 0; at < boxShadow.length; at++) {
+		const char = boxShadow[at];
+		if (char === "(") depth++;
+		else if (char === ")") depth--;
+		else if (char === "," && depth === 0) {
+			shadows.push(boxShadow.slice(start, at));
+			start = at + 1;
+		}
+	}
+	shadows.push(boxShadow.slice(start));
+	for (const shadow of shadows) {
+		if (/\binset\b/.test(shadow)) continue;
+		const lengths = [...shadow.replace(/\([^)]*\)/g, "").matchAll(/(-?[\d.]+)px/g)].map((m) =>
+			Number(m[1]),
+		);
+		if (lengths.length < 2) continue;
+		const [x = 0, , blur = 0, spread = 0] = lengths;
+		reach = Math.max(reach, spread + blur - x);
+	}
+	return reach;
+}

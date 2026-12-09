@@ -78,7 +78,9 @@ export const LinkedFact: Story = {
 		],
 	},
 	play: async ({ canvas, step }) => {
-		const link = canvas.getByRole("link", { name: "4.9 212 reviews" });
+		// Its name says the figure and the label apart, a comma between them (the
+		// test library spaces the figure's block from the comma; a browser does not).
+		const link = canvas.getByRole("link", { name: /^4\.9 ?, 212 reviews$/ });
 		await step("one fact is a link, the rest plain", async () => {
 			await expect(canvas.getAllByRole("link")).toHaveLength(1);
 			await expect(link.closest("li")).toBe(facts(canvas)[0]);
@@ -99,9 +101,10 @@ export const LinkedFact: Story = {
 			);
 			await expect(media.length).toBeGreaterThan(0);
 		});
-		await step("the keyboard's focus rings it", async () => {
+		await step("the keyboard's focus rings it in its own words' color", async () => {
 			link.focus();
 			await expect(getComputedStyle(link).outlineStyle).toBe("solid");
+			await expect(getComputedStyle(link).outlineColor).toBe(getComputedStyle(link).color);
 		});
 	},
 };

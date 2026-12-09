@@ -33,24 +33,27 @@ export interface ProofFactProps extends ProofItem {
  * keep the classes `ProofStrip` has always worn, so a site's overrides
  * still reach them). With `href` the whole fact is one link that keeps the
  * fact's colors and the pointer cursor, underlined under a resting pointer
- * and ringed under the keyboard's focus; in a `Marquee` a press on it is the
- * link's, never the row's.
+ * and ringed in its words' color under the keyboard's focus, and named by
+ * its figure and its label with a pause between ("4.9, 312 reviews"); in a
+ * `Marquee` a press on it is the link's, never the row's.
  */
 export function ProofFact({ value, label, href, newTab = false, as: Tag = "div" }: ProofFactProps) {
-	const body = (
-		<>
-			<strong className="proof-strip-value">{value}</strong>
-			<span className="proof-strip-label">{label}</span>
-		</>
-	);
+	const figure = <strong className="proof-strip-value">{value}</strong>;
+	const caption = <span className="proof-strip-label">{label}</span>;
 	return (
 		<Tag className="proof-fact">
 			{href ? (
 				<a className="proof-fact-link" href={href} {...newTabProps(href, newTab)}>
-					{body}
+					{figure}
+					{/* A link's name runs its parts together, so a pause is said between them. */}
+					<span className="visually-hidden">, </span>
+					{caption}
 				</a>
 			) : (
-				body
+				<>
+					{figure}
+					{caption}
+				</>
 			)}
 		</Tag>
 	);

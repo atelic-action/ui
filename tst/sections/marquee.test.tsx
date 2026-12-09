@@ -98,16 +98,17 @@ describe("Marquee as its own control", () => {
 				<a href="/menu">See the menu</a>
 			</Marquee>,
 		);
-		return () => screen.getByRole("group", { name: /^Press to (pause|play)$/ });
+		return () => screen.getByRole("group");
 	};
 	const paused = (row: HTMLElement) => row.hasAttribute("data-paused");
+	// jsdom has no PointerEvent, so a pointer event carries its kind by hand.
+	const pointer = (on: Element, type: string, pointerType: string, init: MouseEventInit = {}) => {
+		const event = new MouseEvent(type, { bubbles: true, ...init });
+		Object.defineProperty(event, "pointerType", { value: pointerType });
+		fireEvent(on, event);
+	};
 	const press = (row: HTMLElement, pointerType?: string, on: Element = row) => {
-		if (pointerType) {
-			// jsdom has no PointerEvent, so the press carries its kind by hand.
-			const down = new MouseEvent("pointerdown", { bubbles: true });
-			Object.defineProperty(down, "pointerType", { value: pointerType });
-			fireEvent(on, down);
-		}
+		if (pointerType) pointer(on, "pointerdown", pointerType);
 		fireEvent.click(on);
 	};
 
@@ -115,7 +116,7 @@ describe("Marquee as its own control", () => {
 		const row = draw();
 		press(row(), "mouse");
 		expect(paused(row())).toBe(false);
-		expect(row()).toHaveAccessibleName("Press to pause");
+		expect(row()).toHaveAccessibleName("Moving row, still while focused");
 		// Stopped by a tap, a mouse click does not let it go either.
 		press(row(), "touch");
 		press(row(), "mouse");
@@ -132,7 +133,23 @@ describe("Marquee as its own control", () => {
 		press(row(), "pen");
 		expect(paused(row())).toBe(false);
 		expect(row()).toHaveAttribute("data-released");
-		expect(row()).toHaveAccessibleName("Press to pause");
+		expect(row()).toHaveAccessibleName("Moving row, still while focused");
+	});
+
+	it("is named by what holds it, unless a key presses it", () => {
+		const { unmount } = render(
+			<Marquee pauseControl={false} focusLabel="Facts, still while focused">
+				<span>One</span>
+			</Marquee>,
+		);
+		expect(screen.getByRole("group")).toHaveAccessibleName("Facts, still while focused");
+		unmount();
+		render(
+			<Marquee pauseControl={false} pauseKeys={["Enter"]}>
+				<span>One</span>
+			</Marquee>,
+		);
+		expect(screen.getByRole("group")).toHaveAccessibleName("Press to pause");
 	});
 
 	it("stops on a screen reader's click, which has no pointer before it", () => {
@@ -144,6 +161,37 @@ describe("Marquee as its own control", () => {
 	it("forgets the mouse once its click is read, so a screen reader's click after it still counts", () => {
 		const row = draw();
 		press(row(), "mouse");
+		press(row());
+		expect(paused(row())).toBe(true);
+	});
+
+	it("forgets a mouse press dragged off the row, so a screen reader's click after it still counts", () => {
+		const row = draw();
+		pointer(row(), "pointerdown", "mouse");
+		// React hears a pointer leave from the pointer moving out to the page.
+		pointer(row(), "pointerout", "mouse", { relatedTarget: document.body });
+		press(row());
+		expect(paused(row())).toBe(true);
+	});
+
+	it("forgets a cancelled mouse press", () => {
+		const row = draw();
+		pointer(row(), "pointerdown", "mouse");
+		pointer(row(), "pointercancel", "mouse");
+		press(row());
+		expect(paused(row())).toBe(true);
+	});
+
+	it("forgets a mouse press just after its lift, and ignores the click the lift makes", async () => {
+		const row = draw();
+		pointer(row(), "pointerdown", "mouse");
+		pointer(row(), "pointerup", "mouse");
+		fireEvent.click(row());
+		expect(paused(row())).toBe(false);
+		// A lift with no click on the row: once the lift is past, a click with no pointer counts.
+		pointer(row(), "pointerdown", "mouse");
+		pointer(row(), "pointerup", "mouse");
+		await new Promise((done) => setTimeout(done, 0));
 		press(row());
 		expect(paused(row())).toBe(true);
 	});

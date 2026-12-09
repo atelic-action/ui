@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, waitFor, within } from "storybook/test";
+import { marqueeShadowReach } from "../../src/lib/marquee";
 import { StarRow } from "../../src/primitives";
 import { Marquee, ProofFact } from "../../src/sections";
 import { longProofFacts, proofFacts } from "../fixtures/sections";
@@ -334,10 +335,17 @@ export const ReducedMotionFits: Story = {
 	},
 };
 
-/** The group the row becomes with no toggle, named by `pressLabel` (or `resumeLabel` while a press holds it). */
+/** The name the moving row with no toggle has by default, when no key presses it. */
+const MOVING = "Moving row, still while focused";
+
+/**
+ * The group the row becomes with no toggle, named by `focusLabel` (by
+ * `pressLabel` when `pauseKeys` names a key, and by `resumeLabel` while a
+ * press holds it).
+ */
 const pressRow = (
 	canvas: ReturnType<typeof within>,
-	name: string | RegExp = /^Press to (pause|play)$/,
+	name: string | RegExp = /^(Moving row, still while focused|Press to (pause|play))$/,
 	band_ = "Why the line is long",
 ) => within(band(canvas, band_)).getByRole("group", { name });
 
@@ -352,21 +360,23 @@ const cursorOver = (element: Element) => getComputedStyle(element).cursor;
 
 /**
  * With `pauseControl` off there is no toggle; the moving row itself
- * replaces it. The row is a named group in the tab order: it stands still
- * while it or anything in it has the keyboard's focus, and while a pointer
- * rests on it on a device that really hovers. A tap on it or a screen
- * reader's click stops it until the next one, its name turning to
- * `resumeLabel` and its description to `pausedLabel` while held; a mouse
- * click does nothing, and no key does unless `pauseKeys` names it. The
- * cursor over it is the plain arrow. Under reduced motion nothing moves and
- * none of this is drawn.
+ * replaces it. The row is a named group in the tab order, named by
+ * `focusLabel`, a statement of what holds it: it stands still while it or
+ * anything in it has the keyboard's focus, and while a pointer rests on it
+ * on a device that really hovers. A tap on it or a screen reader's click
+ * that arrives with no pointer stops it until the next one, its name
+ * turning to `resumeLabel` and its description to `pausedLabel` while held;
+ * a mouse click does nothing, a desktop screen reader's click that arrives
+ * as one included, and no key does unless `pauseKeys` names it. The cursor
+ * over it is the plain arrow. Under reduced motion nothing moves and none
+ * of this is drawn.
  */
 export const NoPauseControl: Story = {
 	args: { pauseControl: false },
 	play: async ({ canvas, step }) => {
 		await step("no toggle is drawn, and the row is a named tab stop", async () => {
 			await expect(within(band(canvas)).queryByRole("button")).toBeNull();
-			const row = pressRow(canvas, "Press to pause");
+			const row = pressRow(canvas, MOVING);
 			await expect(row).toHaveAttribute("tabindex", "0");
 			await expect(row).toHaveAccessibleDescription("");
 			await expect(running(band(canvas)).length).toBeGreaterThan(0);
@@ -384,17 +394,17 @@ export const NoPauseControlMouse: Story = {
 	play: async ({ canvas, userEvent, step }) => {
 		const region = band(canvas);
 		await step("a mouse click leaves it moving and named as before", async () => {
-			const row = pressRow(canvas, "Press to pause");
+			const row = pressRow(canvas, MOVING);
 			await userEvent.click(row);
 			await expect(row).not.toHaveAttribute("data-paused");
-			await expect(row).toHaveAccessibleName("Press to pause");
+			await expect(row).toHaveAccessibleName(MOVING);
 			await expect(row).toHaveAccessibleDescription("");
 			// The click's focus holds the row while it stays; gone, the row moves.
 			row.blur();
 			await expect(running(region).length).toBeGreaterThan(0);
 		});
 		await step("stopped by a tap, a mouse click does not let it go", async () => {
-			await tap(userEvent)(pressRow(canvas, "Press to pause"));
+			await tap(userEvent)(pressRow(canvas, MOVING));
 			await userEvent.click(pressRow(canvas, "Press to play"));
 			const row = pressRow(canvas, "Press to play");
 			await expect(row).toHaveAttribute("data-paused");
@@ -432,12 +442,12 @@ export const NoPauseControlKeys: Story = {
 		const region = band(canvas);
 		await step("Enter and Space press nothing; the focus alone holds it", async () => {
 			await userEvent.tab();
-			const row = pressRow(canvas, "Press to pause");
+			const row = pressRow(canvas, MOVING);
 			await expect(row).toHaveFocus();
 			await userEvent.keyboard("{Enter}");
 			await userEvent.keyboard(" ");
 			await expect(row).not.toHaveAttribute("data-paused");
-			await expect(row).toHaveAccessibleName("Press to pause");
+			await expect(row).toHaveAccessibleName(MOVING);
 			await expect(row).toHaveAccessibleDescription("");
 			await expect(running(region)).toHaveLength(0);
 		});
@@ -471,7 +481,7 @@ export const NoPauseControlPauseKeys: Story = {
 export const NoPauseControlCursor: Story = {
 	args: { pauseControl: false, cursor: "grab", ariaLabel: "Ways in", children: links },
 	play: async ({ canvas }) => {
-		const row = pressRow(canvas, "Press to pause", "Ways in");
+		const row = pressRow(canvas, MOVING, "Ways in");
 		await expect(cursorOver(row)).toBe("grab");
 		await expect(cursorOver(within(row).getByRole("link", { name: "Order ahead" }))).toBe(
 			"pointer",
@@ -501,7 +511,7 @@ export const ArrowCursor: Story = {
 const tapTwice: Story["play"] = async ({ canvas, userEvent, step }) => {
 	const region = band(canvas);
 	await step("a tap stops it, named for the tap that lets it go, and told", async () => {
-		await tap(userEvent)(pressRow(canvas, "Tap to stop the facts"));
+		await tap(userEvent)(pressRow(canvas, "The facts, still while focused"));
 		const row = pressRow(canvas, "Tap to start the facts");
 		await expect(running(region)).toHaveLength(0);
 		await expect(row).toHaveAccessibleDescription("Stopped");
@@ -511,7 +521,7 @@ const tapTwice: Story["play"] = async ({ canvas, userEvent, step }) => {
 		await tap(userEvent)(row);
 		await expect(row).toHaveFocus();
 		await expect(running(region).length).toBeGreaterThan(0);
-		await expect(row).toHaveAccessibleName("Tap to stop the facts");
+		await expect(row).toHaveAccessibleName("The facts, still while focused");
 		await expect(row).toHaveAccessibleDescription("");
 	});
 };
@@ -520,7 +530,7 @@ export const NoPauseControlTap: Story = {
 	args: {
 		pauseControl: false,
 		pausedLabel: "Stopped",
-		pressLabel: "Tap to stop the facts",
+		focusLabel: "The facts, still while focused",
 		resumeLabel: "Tap to start the facts",
 	},
 	play: tapTwice,
@@ -539,10 +549,10 @@ export const NoPauseControlTapPhone: Story = {
 export const NoPauseControlClickOnly: Story = {
 	args: { pauseControl: false },
 	play: async ({ canvas }) => {
-		const row = pressRow(canvas, "Press to pause");
+		const row = pressRow(canvas, MOVING);
 		row.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
 		await new Promise((done) => requestAnimationFrame(() => done(null)));
-		await expect(row).toHaveAccessibleName("Press to pause");
+		await expect(row).toHaveAccessibleName(MOVING);
 		row.click();
 		await waitFor(() =>
 			expect(pressRow(canvas, "Press to play")).toHaveAccessibleDescription("Paused"),
@@ -554,11 +564,11 @@ export const NoPauseControlClickOnly: Story = {
 export const NoPauseControlLinks: Story = {
 	args: { pauseControl: false, ariaLabel: "Ways in", children: links },
 	play: async ({ canvas, userEvent }) => {
-		const row = pressRow(canvas, "Press to pause", "Ways in");
+		const row = pressRow(canvas, MOVING, "Ways in");
 		const link = within(row).getByRole("link", { name: "Order ahead" });
 		await userEvent.click(link);
 		await tap(userEvent)(link);
-		await expect(row).toHaveAccessibleName("Press to pause");
+		await expect(row).toHaveAccessibleName(MOVING);
 		await expect(row).toHaveAccessibleDescription("");
 	},
 };
@@ -600,14 +610,14 @@ export const NoPauseControlTouch: Story = {
 			);
 		};
 		await step("a tap stops the row", async () => {
-			await tapAndLeave(pressRow(canvas, "Press to pause"));
+			await tapAndLeave(pressRow(canvas, MOVING));
 			await expect(running(region)).toHaveLength(0);
 		});
 		await step("a second tap lets it move, and the lift's leave keeps it moving", async () => {
 			await tapAndLeave(pressRow(canvas, "Press to play"));
 			await new Promise((done) => requestAnimationFrame(() => done(null)));
 			await expect(running(region).length).toBeGreaterThan(0);
-			await expect(pressRow(canvas, "Press to pause")).toHaveFocus();
+			await expect(pressRow(canvas, MOVING)).toHaveFocus();
 		});
 	},
 };
@@ -625,8 +635,8 @@ const linkedFacts = [
  */
 const linkedFact: Story["play"] = async ({ canvas, userEvent, step }) => {
 	const region = band(canvas);
-	const row = pressRow(canvas, "Press to pause");
-	const link = within(region).getByRole("link", { name: "4.9 212 reviews" });
+	const row = pressRow(canvas, MOVING);
+	const link = within(region).getByRole("link", { name: /^4\.9 ?, 212 reviews$/ });
 	const followed: boolean[] = [];
 	// Heard after the row's handler and before the story's guard stops the page leaving.
 	const hear = (event: MouseEvent) => {
@@ -650,7 +660,7 @@ const linkedFact: Story["play"] = async ({ canvas, userEvent, step }) => {
 			await userEvent.click(link);
 			await expect(followed).toEqual([true]);
 			await expect(row).not.toHaveAttribute("data-paused");
-			await expect(row).toHaveAccessibleName("Press to pause");
+			await expect(row).toHaveAccessibleName(MOVING);
 		});
 		await step("a tap follows it too, and leaves the row as it was", async () => {
 			await tap(userEvent)(link);
@@ -686,7 +696,7 @@ export const LinkedFactDark: Story = {
 	args: { pauseControl: false, ground: "dark", children: linkedFacts },
 	play: async ({ canvas }) => {
 		const region = band(canvas);
-		const link = within(region).getByRole("link", { name: "4.9 212 reviews" });
+		const link = within(region).getByRole("link", { name: /^4\.9 ?, 212 reviews$/ });
 		const light = resolvedColor(region, "var(--on-dark)");
 		await expect(getComputedStyle(within(link).getByText("4.9")).color).toBe(light);
 		link.focus();
@@ -723,8 +733,11 @@ const tabThroughLinks: Story["play"] = async ({ canvas, userEvent, step }) => {
 	const scroller = rows(region)[0].parentElement?.parentElement as HTMLElement;
 	const links = within(region).getAllByRole("link");
 	const toggle = within(region).queryByRole("button");
+	// The toggle and its collar cover the band's end.
 	const visibleEnd = () =>
-		toggle ? toggle.getBoundingClientRect().left : scroller.getBoundingClientRect().right;
+		toggle
+			? toggle.getBoundingClientRect().left - marqueeShadowReach(getComputedStyle(toggle).boxShadow)
+			: scroller.getBoundingClientRect().right;
 	await step("the row is longer than the band, a link starting beyond it", async () => {
 		await expect(links).toHaveLength(8);
 		const right = scroller.getBoundingClientRect().right;
@@ -747,6 +760,8 @@ const tabThroughLinks: Story["play"] = async ({ canvas, userEvent, step }) => {
 			await expect(box.bottom + reach).toBeLessThanOrEqual(clip.bottom);
 		}
 		await expect(reached).toHaveLength(links.length);
+		// The first link of the row among them, its ring whole at the band's start.
+		await expect(reached[0]).toBe(links[0].textContent);
 	});
 };
 
@@ -794,4 +809,34 @@ export const FocusShowsLinkReducedMotion: Story = {
 	args: { ariaLabel: "Ways in", children: manyLinkedFacts },
 	beforeEach: withReducedMotion,
 	play: tabThroughLinks,
+};
+
+/**
+ * A keyboard focus that arrives in a row a tap let go holds it again: the
+ * focused link is brought into the band and the row stands still under it,
+ * where the tap's release would have let it drift on.
+ */
+export const FocusAfterTapRelease: Story = {
+	args: { ariaLabel: "Ways in", pauseControl: false, children: manyLinkedFacts },
+	play: async ({ canvas, userEvent, step }) => {
+		const region = band(canvas, "Ways in");
+		const row = pressRow(canvas, MOVING, "Ways in");
+		await step("two taps stop the row and let it go", async () => {
+			await tap(userEvent)(row);
+			await tap(userEvent)(pressRow(canvas, "Press to play", "Ways in"));
+			await expect(row).toHaveAttribute("data-released");
+			await expect(running(region).length).toBeGreaterThan(0);
+		});
+		await step("tabbed to a link, the row holds still with the link in the band", async () => {
+			await userEvent.tab();
+			const link = document.activeElement as HTMLElement;
+			await expect(within(row).getAllByRole("link")).toContain(link);
+			await expect(row).not.toHaveAttribute("data-released");
+			await expect(running(region)).toHaveLength(0);
+			const box = link.getBoundingClientRect();
+			const clip = row.getBoundingClientRect();
+			await expect(box.left).toBeGreaterThanOrEqual(clip.left);
+			await expect(box.right).toBeLessThanOrEqual(clip.right);
+		});
+	},
 };

@@ -5,6 +5,7 @@ import {
 	marqueeDuration,
 	marqueeFocusTarget,
 	marqueeFocusTime,
+	marqueeShadowReach,
 } from "../../src/lib/marquee";
 
 describe("marqueeCopies", () => {
@@ -90,7 +91,14 @@ describe("marqueeFocusTime", () => {
 		expect(time).toBeCloseTo((376 / 2000) * 10_000);
 	});
 
-	it("stands at the loop's start for an item nearer its copy's start than the target", () => {
+	it("brings the first item of a copy to its room, an item's own padding holding it in", () => {
+		// 36px in, as an item's inline padding sets a link, and seen just past the start of a later loop.
+		const time = marqueeFocusTime({ ...loop, place: 36, shown: -1964, width: 180 });
+		expect(time).toBeCloseTo((12 / 2000) * 10_000);
+	});
+
+	it("stands at the loop's start for an item nearer its copy's start than the target, since no copy comes before the first", () => {
+		// Wrapping would set the first copy a whole row back, out of the band, with only its twin in view.
 		expect(marqueeFocusTime({ ...loop, place: 10, shown: -1990, width: 180 })).toBe(0);
 	});
 
@@ -108,5 +116,22 @@ describe("marqueeFocusTime", () => {
 		expect(
 			marqueeFocusTime({ ...loop, row: 0, place: 100, shown: -100, width: 180 }),
 		).toBeUndefined();
+	});
+});
+
+describe("marqueeShadowReach", () => {
+	it("is the outer shadow's spread and blur past the start, less its offset", () => {
+		expect(
+			marqueeShadowReach(
+				"rgba(21, 21, 21, 0.18) 0px 0px 0px 1px inset, rgb(255, 255, 255) 0px 0px 0px 6px",
+			),
+		).toBe(6);
+		expect(marqueeShadowReach("rgb(0, 0, 0) 2px 0px 4px 3px")).toBe(5);
+		expect(marqueeShadowReach("rgb(0, 0, 0) -2px 0px 0px 0px")).toBe(2);
+	});
+
+	it("reaches nowhere for none or an inset shadow alone", () => {
+		expect(marqueeShadowReach("none")).toBe(0);
+		expect(marqueeShadowReach("rgb(0, 0, 0) 0px 0px 0px 6px inset")).toBe(0);
 	});
 });

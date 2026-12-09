@@ -20,6 +20,7 @@ import {
 	marqueeDuration,
 	marqueeFocusTarget,
 	marqueeFocusTime,
+	marqueeShadowReach,
 } from "../lib/marquee";
 import type { Surface } from "./siteConfig";
 
@@ -49,10 +50,12 @@ export interface MarqueeProps {
 	 * 2.2.2): a named group in the tab order that stands still while it or
 	 * anything inside it has the keyboard's focus, and moves again when the
 	 * focus leaves. A tap on it (a touch or a pen) or a screen reader's click
-	 * (a click with no pointer before it) stops it until the next one, which
-	 * lets it move though the focus stays on it; so does a key in
+	 * that arrives with no pointer before it stops it until the next one,
+	 * which lets it move though the focus stays on it; so does a key in
 	 * `pauseKeys` while the row itself has focus. A mouse click on it does
-	 * nothing, neither stopping nor releasing it. A finger that only lands on
+	 * nothing, neither stopping nor releasing it, and a desktop screen
+	 * reader's click that arrives as a mouse click is ignored the same way:
+	 * focus is how such a reader holds the row. A finger that only lands on
 	 * the band to scroll presses nothing, and a press on a link or a control
 	 * inside the row is that control's. The group is drawn only once the page
 	 * knows the reader wants motion, never on the server.
@@ -75,12 +78,23 @@ export interface MarqueeProps {
 	 */
 	cursor?: CSSProperties["cursor"];
 	/**
-	 * What a screen reader calls the row when it is its own control and
-	 * moving, which a screen reader's click or a tap stops. Defaults to
-	 * "Press to pause".
+	 * What a screen reader calls the row when it is its own control, moving,
+	 * and `pauseKeys` names no key: a statement, since no key presses it and
+	 * the keyboard's focus is what holds it. Defaults to "Moving row, still
+	 * while focused".
+	 */
+	focusLabel?: string;
+	/**
+	 * What a screen reader calls the row when it is its own control, moving,
+	 * and `pauseKeys` names at least one key, which presses it as a tap does.
+	 * Defaults to "Press to pause".
 	 */
 	pressLabel?: string;
-	/** What a screen reader calls the row while a press holds it still. Defaults to "Press to play". */
+	/**
+	 * What a screen reader calls the row while a press (a tap, a click with
+	 * no pointer before it, or a key in `pauseKeys`) holds it still; the next
+	 * one lets it go. Defaults to "Press to play".
+	 */
 	resumeLabel?: string;
 	/** The row's description while a press holds it still, said once in a polite live region. Defaults to "Paused". */
 	pausedLabel?: string;
@@ -98,6 +112,9 @@ export interface MarqueeProps {
 	className?: string;
 }
 
+/** No key stops the row unless a page names one. */
+const NO_KEYS: readonly string[] = [];
+
 /**
  * One row of anything that scrolls without end, at a pace. The row is
  * repeated until the loop shows no gap, measured in an effect, and every
@@ -108,9 +125,12 @@ export interface MarqueeProps {
  * The row stops in four ways (WCAG 2.2.2):
  *
  * 1. The toggle at the band's edge. With `pauseControl` off there is no
- *    toggle, and a tap on the row, a screen reader's click on it, or a key
- *    in `pauseKeys` holds it still until the next one. A mouse click does
- *    nothing.
+ *    toggle, and a tap on the row, a screen reader's click that arrives
+ *    with no pointer before it, or a key in `pauseKeys` holds it still
+ *    until the next one. A mouse click does nothing, and a desktop screen
+ *    reader's click that arrives as a mouse click is ignored like any
+ *    other: focus is how such a reader holds the row. Named by
+ *    `focusLabel` unless `pauseKeys` names a key, then by `pressLabel`.
  * 2. A pointer resting on it, on a device that really hovers.
  * 3. The keyboard's focus on it or on anything inside it.
  * 4. `prefers-reduced-motion`: nothing moves, the copies are not drawn, the
@@ -123,17 +143,17 @@ export interface MarqueeProps {
  *
  * The keyboard's focus on an item in the row brings that item into the
  * band, whole, with room at the edge it was nearest (an item wider than the
- * band shows its start), and clear of the toggle (WCAG 2.4.7 and 2.4.11).
- * A moving row is set to that point in its loop, every copy in step, and
- * moves on from there when the focus leaves; a row standing still under
- * reduced motion is scrolled there.
+ * band shows its start), and clear of the toggle and its collar (WCAG 2.4.7
+ * and 2.4.11). A moving row is set to that point in its loop, every copy in
+ * step, and moves on from there when the focus leaves; a row standing still
+ * under reduced motion is scrolled there. An item of the first copy can
+ * stand no further from the band's start than it stands from its copy's
+ * start, since no copy comes before the first. A keyboard focus that
+ * arrives in a row a tap let go holds it again.
  *
  * The server draws two copies at a default length, which the first measure
  * corrects.
  */
-/** No key stops the row unless a page names one. */
-const NO_KEYS: readonly string[] = [];
-
 export function Marquee({
 	children,
 	speed = MARQUEE_SPEED,
@@ -143,6 +163,7 @@ export function Marquee({
 	pauseControl = true,
 	pauseKeys = NO_KEYS,
 	cursor,
+	focusLabel = "Moving row, still while focused",
 	pressLabel = "Press to pause",
 	resumeLabel = "Press to play",
 	pausedLabel = "Paused",
@@ -179,10 +200,20 @@ export function Marquee({
 	// "pen"), read and cleared by the click it leads to. A click is not a
 	// PointerEvent with a pointerType in every browser, so the press that
 	// came before it says which kind it was; a click with no pointer before
-	// it is a screen reader's.
+	// it is a screen reader's. A press that ends with no click on the row (a
+	// drag off it, a cancelled press) is forgotten when the pointer leaves
+	// or the press is cancelled, and just after the lift, so only the click
+	// that comes straight from a press is read by it.
 	const lastPointer = useRef<string | undefined>(undefined);
+	const forgetPointer = () => {
+		lastPointer.current = undefined;
+	};
 	const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
 		lastPointer.current = event.pointerType;
+	};
+	// The click a lift makes is sent in the same task as the lift, before this.
+	const onPointerUp = () => {
+		window.setTimeout(forgetPointer, 0);
 	};
 	// A tap or a screen reader's click: never a mouse click, and never a
 	// pointer that only lands on the band to scroll the page.
@@ -212,9 +243,9 @@ export function Marquee({
 	// focus ring cut at the edge.
 	const onFocus = (event: FocusEvent<HTMLDivElement>) => {
 		const band = bandRef.current;
-		const first = rowRef.current;
+		const track = trackRef.current;
 		const target = event.target as HTMLElement;
-		if (!band || !first?.contains(target)) return;
+		if (!band || !track) return;
 		let keyboard = false;
 		try {
 			keyboard = target.matches(":focus-visible");
@@ -222,6 +253,11 @@ export function Marquee({
 			keyboard = false;
 		}
 		if (!keyboard) return;
+		// A keyboard focus holds the row, even one a tap let go.
+		if (released) setReleased(false);
+		const groups = [...track.querySelectorAll<HTMLElement>(":scope > .marquee-group")];
+		const first = groups[0];
+		if (!first?.contains(target)) return;
 		// Moving, a focus that scrolled the clipped row on its own is undone
 		// first: the loop's time places the item instead.
 		if (!still && band.scrollLeft !== 0) band.scrollLeft = 0;
@@ -233,12 +269,19 @@ export function Marquee({
 			if (to !== undefined) band.scrollLeft += shown - to;
 			return;
 		}
-		const animations = [
-			...(trackRef.current?.querySelectorAll<HTMLElement>(":scope > .marquee-group") ?? []),
-		].flatMap((group) => group.getAnimations?.().slice(0, 1) ?? []);
+		const animations = groups.flatMap((group) => group.getAnimations?.().slice(0, 1) ?? []);
 		const copy = first.getBoundingClientRect();
-		const toggle = band.parentElement?.querySelector(":scope > .marquee-pause");
-		const covered = toggle ? Math.max(0, box.right - toggle.getBoundingClientRect().left) : 0;
+		// What lies over the band's end: the toggle, with the collar its
+		// shadow draws around it.
+		const toggle = band.parentElement?.querySelector<HTMLElement>(":scope > .marquee-pause");
+		const covered = toggle
+			? Math.max(
+					0,
+					box.right -
+						toggle.getBoundingClientRect().left +
+						marqueeShadowReach(getComputedStyle(toggle).boxShadow),
+				)
+			: 0;
 		const time = marqueeFocusTime({
 			place: item.left - copy.left,
 			shown,
@@ -378,21 +421,32 @@ export function Marquee({
 				data-released={(pressable && released) || undefined}
 				tabIndex={pressable || (still && row.overflows) ? 0 : undefined}
 				role={pressable ? "group" : undefined}
-				aria-label={pressable ? (paused ? resumeLabel : pressLabel) : undefined}
+				aria-label={
+					pressable
+						? paused
+							? resumeLabel
+							: pauseKeys.length > 0
+								? pressLabel
+								: focusLabel
+						: undefined
+				}
 				aria-describedby={pressable ? statusId : undefined}
 				style={cursor ? { cursor } : undefined}
 				onPointerDown={pressable ? onPointerDown : undefined}
+				onPointerUp={pressable ? onPointerUp : undefined}
+				onPointerCancel={pressable ? forgetPointer : undefined}
 				onClick={pressable ? onClick : undefined}
 				onKeyDown={pressable ? onKeyDown : undefined}
+				onFocus={motion !== "unknown" && measured ? onFocus : undefined}
 				// A mouse leaving lets a resting pointer hold the row again; a touch
 				// or a pen leaves on every lift, and a device that hovers keeps its
 				// :hover after a tap, so its release stays until focus leaves or the
 				// next press.
-				onFocus={motion !== "unknown" && measured ? onFocus : undefined}
 				onPointerLeave={
-					pressable && released
+					pressable
 						? (event) => {
-								if (event.pointerType === "mouse") setReleased(false);
+								forgetPointer();
+								if (released && event.pointerType === "mouse") setReleased(false);
 							}
 						: undefined
 				}
