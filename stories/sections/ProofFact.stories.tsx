@@ -40,3 +40,32 @@ export const Words: Story = {
 		await expect(canvas.getByText("Since 2014")).toBeVisible();
 	},
 };
+
+/**
+ * With `href` the figure and its label are one link, in the fact's own
+ * colors, with no underline at rest and the pointer over it.
+ */
+export const Linked: Story = {
+	args: { href: "https://example.com/reviews" },
+	play: async ({ canvas }) => {
+		const link = canvas.getByRole("link", { name: /212 reviews/ });
+		await expect(link).toHaveAttribute("href", "https://example.com/reviews");
+		await expect(link).not.toHaveAttribute("target");
+		await expect(link).toContainElement(canvas.getByText("4.9"));
+		await expect(getComputedStyle(link).color).toBe(
+			getComputedStyle(link.parentElement as HTMLElement).color,
+		);
+		await expect(getComputedStyle(link).textDecorationLine).toBe("none");
+		await expect(getComputedStyle(link).cursor).toBe("pointer");
+	},
+};
+
+/** `newTab` opens the linked fact in a new tab. */
+export const LinkedNewTab: Story = {
+	args: { href: "https://example.com/reviews", newTab: true },
+	play: async ({ canvas }) => {
+		const link = canvas.getByRole("link", { name: /212 reviews/ });
+		await expect(link).toHaveAttribute("target", "_blank");
+		await expect(link).toHaveAttribute("rel", "noopener");
+	},
+};

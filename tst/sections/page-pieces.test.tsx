@@ -78,6 +78,44 @@ describe("ProofStrip", () => {
 		expect(within(list).getAllByRole("listitem")).toHaveLength(2);
 		expect(container.querySelector(".proof-strip")).toHaveClass("surface-alt");
 	});
+
+	it("makes a fact with an href one link, its value and label together, and leaves the rest plain", () => {
+		const { container } = render(
+			<ProofStrip
+				items={[
+					{ value: "4.9", label: "312 reviews", href: "https://example.com/reviews" },
+					{ value: "Since 2009", label: "Family owned" },
+				]}
+			/>,
+		);
+		const link = screen.getByRole("link", { name: /312 reviews/ });
+		expect(link).toHaveClass("proof-fact-link");
+		// A comma said between the parts, never seen; the browser's name is checked in the story.
+		expect(link).toHaveTextContent("4.9, 312 reviews");
+		expect(link.querySelector(".visually-hidden")).toHaveTextContent(",");
+		expect(link).toHaveAttribute("href", "https://example.com/reviews");
+		expect(link).not.toHaveAttribute("target");
+		expect(screen.getAllByRole("link")).toHaveLength(1);
+		const plain = container.querySelectorAll(".proof-fact")[1];
+		expect(plain?.innerHTML).toBe(
+			'<strong class="proof-strip-value">Since 2009</strong><span class="proof-strip-label">Family owned</span>',
+		);
+	});
+
+	it("opens a linked fact in a new tab only when asked, and never a protocol link", () => {
+		render(
+			<ProofStrip
+				items={[
+					{ value: "4.9", label: "312 reviews", href: "https://example.com/reviews", newTab: true },
+					{ value: "Call", label: "Any day", href: "tel:+15555550100", newTab: true },
+				]}
+			/>,
+		);
+		const away = screen.getByRole("link", { name: /312 reviews/ });
+		expect(away).toHaveAttribute("target", "_blank");
+		expect(away).toHaveAttribute("rel", "noopener");
+		expect(screen.getByRole("link", { name: /Any day/ })).not.toHaveAttribute("target");
+	});
 });
 
 describe("Hero split layout", () => {

@@ -2372,6 +2372,29 @@
 		font-size: var(--proof-label-size);
 		color: var(--ink-soft);
 	}
+	/* A fact that is a link (href): the value and the label in one link that
+	   keeps the fact's own colors and shape, with no underline at rest. The
+	   pointer says it can be followed, even in a Marquee whose row wears the
+	   arrow; a resting pointer underlines it, and the keyboard's focus rings
+	   it in its own words' color, legible on any ground they are. */
+	.atelic-ui .proof-fact-link {
+		display: flex;
+		flex-direction: column;
+		gap: inherit;
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+		cursor: pointer;
+		border-radius: var(--radius-sm);
+	}
+	.atelic-ui .proof-fact-link:hover :is(.proof-strip-value, .proof-strip-label) {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.atelic-ui .proof-fact-link:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: 2px;
+	}
 
 	/* ---- HoursTable (hours-table.css) ---- */
 	.atelic-ui .hours-row {
@@ -2678,8 +2701,17 @@
 	.atelic-ui .marquee-band.surface-alt {
 		--_marquee-ground: var(--surface-alt);
 	}
+	/* The row clips 4px beyond its items above and below, the margin giving
+	   the room back, so a focus ring around a link in the row shows whole
+	   while the band keeps its height. It wears the plain arrow, with its
+	   toggle or as its own control, so its words show no text cursor and the
+	   row no hand; `cursor` sets another on the element. A link inside keeps
+	   its pointer. */
 	.atelic-ui .marquee {
 		overflow: hidden;
+		padding-block: 4px;
+		margin-block: -4px;
+		cursor: default;
 	}
 	.atelic-ui .marquee-track {
 		display: flex;
@@ -2723,8 +2755,7 @@
 			animation-play-state: paused;
 		}
 	}
-	/* With no toggle the row is its own control: a press holds it still. */
-	.atelic-ui .marquee.is-pressable {
+	.atelic-ui .marquee a[href] {
 		cursor: pointer;
 	}
 	@keyframes marquee-scroll {
