@@ -1883,6 +1883,66 @@
 	.atelic-ui .feature-detail-points .feature-detail-link {
 		font-size: 1rem;
 	}
+	/* The marks under the points: a clear gap over them in either layout,
+	   since a mark's license usually asks for clear space around it. */
+	.atelic-ui .feature-detail .feature-detail-marks {
+		margin-top: 28px;
+	}
+	.atelic-ui .feature-detail-points .feature-detail-marks {
+		margin-top: 12px;
+	}
+
+	/* ---- MarkRow ---- */
+	/* Other organizations' marks at one height, whole and untinted, wrapping
+	   where they do not fit. */
+	.atelic-ui .mark-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 20px 32px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.atelic-ui .mark-row li {
+		display: flex;
+	}
+	.atelic-ui .mark-row a {
+		display: flex;
+	}
+	.atelic-ui .mark-row img {
+		display: block;
+		width: auto;
+		height: var(--mark-height);
+		max-width: 100%;
+		object-fit: contain;
+	}
+	/* The marks pinned over the photo's lower corner, on a card of their own:
+	   a mark is supplied on a light ground, so the card gives it one whatever
+	   the photo behind it is. */
+	.atelic-ui .feature-detail-media {
+		position: relative;
+	}
+	.atelic-ui .feature-detail-media-marks {
+		position: absolute;
+		left: 16px;
+		bottom: 16px;
+		max-width: calc(100% - 32px);
+		padding: 14px 18px;
+		background: var(--mark-ground);
+		border-radius: var(--radius-lg);
+		box-shadow: var(--shadow-md);
+		--mark-height: 60px;
+	}
+	@media (max-width: 640px) {
+		.atelic-ui .feature-detail-media-marks {
+			left: 12px;
+			bottom: 12px;
+			max-width: calc(100% - 24px);
+			padding: 10px 14px;
+			--mark-height: 44px;
+		}
+	}
 
 	/* ---- FeatureGrid (feature-grid.css) ---- */
 	/* Numbered feature/service card grid. */

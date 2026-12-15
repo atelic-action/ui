@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 import { FeatureDetail } from "../../src/sections";
-import { image, unbroken } from "../fixtures/sections";
+import { image, marks, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
 
@@ -293,6 +293,49 @@ export const HeadingAbovePhone: Story = {
 	globals: pin("phone"),
 	play: async ({ canvas }) => {
 		await expect(linkBox(canvas).bottom).toBeLessThanOrEqual(photoBox(canvas).top);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/** Marks under the points: the row sits in the copy column, below the ticks. */
+export const MarksUnderPoints: Story = {
+	args: { marks },
+	play: async ({ canvas }) => {
+		const mark = canvas.getByRole("img", { name: "Guild of Master Bakers, certified member" });
+		const ticks = canvas.getByText("Sliced on request").getBoundingClientRect();
+		await expect(mark.getBoundingClientRect().top).toBeGreaterThan(ticks.bottom);
+		await expect(mark.getBoundingClientRect().right).toBeLessThan(photoBox(canvas).left);
+	},
+};
+
+/** Marks on the media: a card pinned inside the photo's lower left corner. */
+export const MarksOnMedia: Story = {
+	args: { marks: [marks[0]], marksOn: "media" },
+	play: async ({ canvas }) => {
+		const mark = canvas
+			.getByRole("img", { name: "Guild of Master Bakers, certified member" })
+			.getBoundingClientRect();
+		const photo = photoBox(canvas);
+		await expect(mark.height).toBe(60);
+		await expect(mark.left).toBeGreaterThan(photo.left);
+		await expect(mark.right).toBeLessThan(photo.right);
+		await expect(mark.bottom).toBeLessThan(photo.bottom);
+		await expect(mark.top).toBeGreaterThan(photo.top + photo.height / 2);
+	},
+};
+
+/** On a phone the card shrinks and stays inside the photo. */
+export const MarksOnMediaPhone: Story = {
+	args: { marks: [marks[0]], marksOn: "media" },
+	globals: pin("phone"),
+	play: async ({ canvas }) => {
+		const mark = canvas
+			.getByRole("img", { name: "Guild of Master Bakers, certified member" })
+			.getBoundingClientRect();
+		const photo = photoBox(canvas);
+		await expect(mark.height).toBe(44);
+		await expect(mark.left).toBeGreaterThan(photo.left);
+		await expect(mark.bottom).toBeLessThan(photo.bottom);
 		await expectNoSidewaysScroll();
 	},
 };

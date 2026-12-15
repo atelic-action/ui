@@ -36,6 +36,7 @@ export {
 } from "./HighlightCard";
 export { ImageFrame, type ImageFrameProps } from "./ImageFrame";
 export { Lead, type LeadProps } from "./Lead";
+export { type Mark, MarkRow, type MarkRowProps } from "./MarkRow";
 export { PhoneLink, type PhoneLinkProps, phoneHref } from "./PhoneLink";
 export {
 	type ProseBlock,
