@@ -1892,35 +1892,10 @@
 		margin-top: 12px;
 	}
 
-	/* ---- MarkRow ---- */
-	/* Other organizations' marks at one height, whole and untinted, wrapping
-	   where they do not fit. */
-	.atelic-ui .mark-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 20px 32px;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.atelic-ui .mark-row li {
-		display: flex;
-	}
-	.atelic-ui .mark-row a {
-		display: flex;
-	}
-	.atelic-ui .mark-row img {
-		display: block;
-		width: auto;
-		height: var(--mark-height);
-		max-width: 100%;
-		object-fit: contain;
-	}
 	/* The marks pinned over the photo's lower corner, on a card of their own:
 	   a mark is supplied on a light ground, so the card gives it one whatever
 	   the photo behind it is. */
-	.atelic-ui .feature-detail-media {
+	.atelic-ui .feature-detail-media-frame {
 		position: relative;
 	}
 	.atelic-ui .feature-detail-media-marks {

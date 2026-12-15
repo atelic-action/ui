@@ -3,12 +3,13 @@ import { useWithBase } from "../routing/BasePathProvider";
 
 /** One mark: another organization's logo, shown as that organization supplies it. */
 export interface Mark {
-	/** The logo file, on a clear ground: the row sets it on the page's own. */
+	/** The logo file, as the organization supplies it, on its own white ground. Under the points it draws on the page as is; the media card sets it on `--mark-ground`. */
 	src: string;
 	/** What the mark says, for a reader who cannot see it. */
 	alt: string;
-	/** The file's own width and height in pixels, so the page holds its place before it loads. */
+	/** The file's own width in pixels, so the page holds its place before it loads. Required. */
 	width: number;
+	/** The file's own height in pixels, with `width`. Required; the row draws every mark at `--mark-height`. */
 	height: number;
 	/** The organization's page that bears the mark out. Left out, the mark is a picture alone. */
 	href?: string;
@@ -16,7 +17,9 @@ export interface Mark {
 
 /** What `MarkRow` takes: its marks in order. */
 export interface MarkRowProps {
+	/** The marks, drawn in this order. Required. */
 	marks: Mark[];
+	/** An extra class on the list, for a parent's spacing. Default: none. */
 	className?: string;
 }
 

@@ -108,12 +108,12 @@ export function FeatureDetail({
 	);
 	const shownMarks = marks ?? [];
 	const hasMarks = shownMarks.length > 0;
+	const marksUnderPoints = hasMarks && marksOn === "points";
+	const marksOnMedia = hasMarks && marksOn === "media";
 	const points = (
 		<>
 			{ticks && ticks.length > 0 && <TickList items={ticks} className="detail-ticks" />}
-			{hasMarks && marksOn === "points" && (
-				<MarkRow marks={shownMarks} className="feature-detail-marks" />
-			)}
+			{marksUnderPoints && <MarkRow marks={shownMarks} className="feature-detail-marks" />}
 			{link && (
 				<a
 					className="feature-detail-link"
@@ -126,16 +126,25 @@ export function FeatureDetail({
 		</>
 	);
 	const aspectRatio = heading === "above" ? "16/10" : "4/3";
+	const frame = (
+		<ImageFrame
+			src={image?.src}
+			alt={image?.alt}
+			placeholder={placeholder}
+			aspectRatio={aspectRatio}
+		/>
+	);
+	// The marks card is pinned to the photo itself, so the photo gets a frame of
+	// its own to measure from: the media wrapper can be stretched taller than it.
 	const media = (
 		<div className="feature-detail-media">
-			<ImageFrame
-				src={image?.src}
-				alt={image?.alt}
-				placeholder={placeholder}
-				aspectRatio={aspectRatio}
-			/>
-			{hasMarks && marksOn === "media" && (
-				<MarkRow marks={shownMarks} className="feature-detail-media-marks" />
+			{marksOnMedia ? (
+				<div className="feature-detail-media-frame">
+					{frame}
+					<MarkRow marks={shownMarks} className="feature-detail-media-marks" />
+				</div>
+			) : (
+				frame
 			)}
 		</div>
 	);
@@ -144,9 +153,7 @@ export function FeatureDetail({
 		// row reads as it looks.
 		// With no ticks and no link there is nothing to put beside the photo, so no
 		// empty column is rendered and the photo takes the row.
-		const hasPoints = Boolean(
-			(ticks && ticks.length > 0) || (hasMarks && marksOn === "points") || link,
-		);
+		const hasPoints = Boolean((ticks && ticks.length > 0) || marksUnderPoints || link);
 		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
 		return (
 			<article

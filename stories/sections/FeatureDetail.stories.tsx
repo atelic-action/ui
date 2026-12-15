@@ -339,3 +339,29 @@ export const MarksOnMediaPhone: Story = {
 		await expectNoSidewaysScroll();
 	},
 };
+
+/** With the heading above and the marks on the media, the card sits over the photo itself, not the column. */
+export const HeadingAboveMarksOnMedia: Story = {
+	args: { ...aboveArgs, marks: [marks[0]], marksOn: "media" },
+	play: async ({ canvas }) => {
+		const mark = canvas
+			.getByRole("img", { name: "Guild of Master Bakers, certified member" })
+			.getBoundingClientRect();
+		const photo = photoBox(canvas);
+		await expect(mark.left).toBeGreaterThan(photo.left);
+		await expect(mark.bottom).toBeLessThan(photo.bottom);
+		await expect(mark.top).toBeGreaterThan(photo.top + photo.height / 2);
+	},
+};
+
+/** With the heading above and nothing else for the points column, marks alone fill it. */
+export const HeadingAboveMarksOnly: Story = {
+	args: { ...aboveArgs, ticks: undefined, link: undefined, marks },
+	play: async ({ canvas }) => {
+		const mark = canvas
+			.getByRole("img", { name: "Guild of Master Bakers, certified member" })
+			.getBoundingClientRect();
+		await expect(mark.right).toBeLessThan(photoBox(canvas).left);
+		await expect(mark.height).toBe(88);
+	},
+};
