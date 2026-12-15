@@ -1,9 +1,12 @@
 import { renderHook } from "@testing-library/react";
 import {
+	challengeRefusal,
+	isFailedChallengeCode,
 	loadTurnstile,
 	TOKEN_WAIT_MS,
 	TURNSTILE_SCRIPT_URL,
 	type TurnstileAPI,
+	TurnstileChallengeFailed,
 	type TurnstileRenderOptions,
 	useTurnstile,
 } from "../../src/lib/turnstile";
@@ -90,6 +93,42 @@ describe("loadTurnstile", () => {
 	});
 });
 
+describe("isFailedChallengeCode", () => {
+	it.each(["600010", "600000", "600999", "300030", "300010"])(
+		"reads %s as a challenge Cloudflare failed",
+		(code) => {
+			expect(isFailedChallengeCode(code)).toBe(true);
+		},
+	);
+
+	it.each([
+		"110200",
+		"110100",
+		"30003",
+		"500010",
+		"110600",
+		"200500",
+		"400020",
+		"60001",
+		"6000100",
+		"",
+	])("reads %s as a check that could not run", (code) => {
+		expect(isFailedChallengeCode(code)).toBe(false);
+	});
+});
+
+describe("challengeRefusal", () => {
+	it("says the check failed and nothing was sent, with the code, under its own name", () => {
+		const failure = new TurnstileChallengeFailed("600010");
+		const report = challengeRefusal("Contact form", "message", failure);
+		expect(report.message).toBe(
+			"Contact form: the spam check failed, and the message was not sent: The Turnstile challenge failed (600010)",
+		);
+		expect(report.name).toBe("SpamCheckRefusal");
+		expect(report.cause).toBe(failure);
+	});
+});
+
 describe("useTurnstile", () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -132,10 +171,85 @@ describe("useTurnstile", () => {
 	});
 
 	it("rejects with Cloudflare's code when the challenge errors", async () => {
-		const api = fakeTurnstile((options) => options["error-callback"]("300030"));
+		const api = fakeTurnstile((options) => options["error-callback"]("110200"));
 		window.turnstile = api as unknown as TurnstileAPI;
 		const { result } = mounted();
-		await expect(result.current.token()).rejects.toThrow("The Turnstile challenge failed (300030)");
+		await expect(result.current.token()).rejects.toThrow("The Turnstile challenge failed (110200)");
+	});
+
+	it("rejects a challenge Cloudflare failed as one, with its code", async () => {
+		const api = fakeTurnstile((options) => options["error-callback"]("600010"));
+		window.turnstile = api as unknown as TurnstileAPI;
+		const { result } = mounted();
+		const error = await result.current.token().catch((caught: unknown) => caught);
+		expect(error).toBeInstanceOf(TurnstileChallengeFailed);
+		expect((error as TurnstileChallengeFailed).code).toBe("600010");
+		expect((error as Error).message).toBe("The Turnstile challenge failed (600010)");
+	});
+
+	it("rejects a challenge failed before any submit as one, at once", async () => {
+		let options: TurnstileRenderOptions | undefined;
+		const api = {
+			render: vi.fn((_container: HTMLElement, given: TurnstileRenderOptions) => {
+				options = given;
+				return "widget-1";
+			}),
+			execute: vi.fn(),
+			reset: vi.fn(),
+			remove: vi.fn(),
+		};
+		window.turnstile = api as unknown as TurnstileAPI;
+		// The container is on the page, as the form's is, so the widget is kept.
+		const { result } = renderHook(() => useTurnstile("site-key"));
+		const container = document.body.appendChild(document.createElement("div"));
+		result.current.containerRef.current = container;
+		result.current.prepare();
+		await vi.waitFor(() => expect(api.render).toHaveBeenCalledOnce());
+		options?.["error-callback"]("600010");
+		const error = await result.current.token().catch((caught: unknown) => caught);
+		expect(error).toBeInstanceOf(TurnstileChallengeFailed);
+		expect(api.execute).not.toHaveBeenCalled();
+		expect(api.render).toHaveBeenCalledOnce();
+		container.remove();
+	});
+
+	it.each(["110200", "400020"])(
+		"rejects any other code (%s) as a check that could not run",
+		async (code) => {
+			const api = fakeTurnstile((options) => options["error-callback"](code));
+			window.turnstile = api as unknown as TurnstileAPI;
+			const { result } = mounted();
+			const error = await result.current.token().catch((caught: unknown) => caught);
+			expect(error).toBeInstanceOf(Error);
+			expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
+			expect((error as Error).message).toBe(`The Turnstile challenge failed (${code})`);
+		},
+	);
+
+	it("rejects a script that fails, a browser that cannot run it, and a wait that runs out as checks that could not run", async () => {
+		const failed = mounted();
+		const loading = failed.result.current.token().catch((caught: unknown) => caught);
+		scripts()[0]?.dispatchEvent(new Event("error"));
+		expect(await loading).not.toBeInstanceOf(TurnstileChallengeFailed);
+		failed.unmount();
+
+		window.turnstile = fakeTurnstile((options) =>
+			options["unsupported-callback"](),
+		) as unknown as TurnstileAPI;
+		const unsupported = mounted();
+		const refused = await unsupported.result.current.token().catch((caught: unknown) => caught);
+		expect(String(refused)).toContain("cannot run");
+		expect(refused).not.toBeInstanceOf(TurnstileChallengeFailed);
+		unsupported.unmount();
+
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		window.turnstile = fakeTurnstile(() => {}) as unknown as TurnstileAPI;
+		const silent = mounted();
+		const waiting = silent.result.current.token().catch((caught: unknown) => caught);
+		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS);
+		const timedOut = await waiting;
+		expect(String(timedOut)).toContain("no token within");
+		expect(timedOut).not.toBeInstanceOf(TurnstileChallengeFailed);
 	});
 
 	it("rejects when the browser cannot run the challenge, then and on every later ask", async () => {
@@ -220,7 +334,7 @@ describe("useTurnstile", () => {
 		await vi.waitFor(() => expect(api.render).toHaveBeenCalledTimes(2));
 		// The first widget's token arrives late: it resolves nothing.
 		rendered[0]?.callback("late");
-		rendered[0]?.["error-callback"]("300030");
+		rendered[0]?.["error-callback"]("110200");
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(second).toBeUndefined();
 		rendered[1]?.callback("fresh");
@@ -244,7 +358,7 @@ describe("useTurnstile", () => {
 		result.current.prepare();
 		await vi.waitFor(() => expect(api.render).toHaveBeenCalledOnce());
 		// An error with no submit waiting, then the widget recovers on its own.
-		options?.["error-callback"]("300030");
+		options?.["error-callback"]("110200");
 		options?.callback("recovered");
 		await expect(result.current.token()).resolves.toBe("tok");
 	});

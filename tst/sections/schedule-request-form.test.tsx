@@ -1,5 +1,12 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ScheduleConfig } from "../../src/forms/scheduleConfig";
+import {
+	TOKEN_WAIT_MS,
+	TURNSTILE_SCRIPT_URL,
+	type TurnstileAPI,
+	type TurnstileRenderOptions,
+} from "../../src/lib/turnstile";
+import { CATCHER_GLOBAL, type Catcher } from "../../src/monitoring/catcher";
 import { ScheduleRequestForm } from "../../src/sections/ScheduleRequestForm";
 
 const CONFIG: ScheduleConfig = {
@@ -362,5 +369,161 @@ describe("ScheduleRequestForm", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Back to What" }));
 		expect(screen.getByRole("heading", { name: "What can we help with?" })).toHaveFocus();
 		expect(screen.getByLabelText(/At your property/)).toBeChecked();
+	});
+});
+
+describe("ScheduleRequestForm with the guard", () => {
+	const GUARD = { siteKey: "1x00000000000000000000BB" };
+	const BLOCKED = "We could not send this from your browser. Please call us instead.";
+	const posted = () => JSON.parse(String(vi.mocked(fetch).mock.calls[0]?.[1]?.body));
+	const scripts = () =>
+		Array.from(document.head.querySelectorAll(`script[src="${TURNSTILE_SCRIPT_URL}"]`));
+
+	/** A catcher already wired to the SDK, so a report lands in `report`. */
+	function listening() {
+		const report = vi.fn();
+		(window as unknown as Record<string, Catcher>)[CATCHER_GLOBAL] = {
+			q: [],
+			max: 20,
+			dropped: 0,
+			push: vi.fn(),
+			onError: vi.fn(),
+			onRejection: vi.fn(),
+			report,
+		};
+		return report;
+	}
+
+	/** A stand in whose widgets answer as the test says, one answer per widget. */
+	function widgets(answers: ((options: TurnstileRenderOptions) => void)[]) {
+		const rendered: TurnstileRenderOptions[] = [];
+		const api = {
+			render: vi.fn((_container: HTMLElement, given: TurnstileRenderOptions) => {
+				rendered.push(given);
+				return `widget-${rendered.length}`;
+			}),
+			execute: vi.fn((id: string) => {
+				const at = Number(id.split("-")[1]) - 1;
+				const options = rendered[at];
+				if (options) answers[at]?.(options);
+			}),
+			reset: vi.fn(),
+			remove: vi.fn(),
+			rendered,
+		};
+		window.turnstile = api as unknown as TurnstileAPI;
+		return api;
+	}
+
+	function toTheSend(onLead = vi.fn()) {
+		renderForm({ guard: GUARD, onLead });
+		chooseWhat();
+		chooseWhen();
+		fillWho();
+		return onLead;
+	}
+
+	const sendRequest = () => fireEvent.click(continueButton(/Send Request/));
+
+	beforeEach(() => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 })),
+		);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		delete window.turnstile;
+		delete (window as unknown as Record<string, unknown>)[CATCHER_GLOBAL];
+		for (const script of scripts()) script.remove();
+	});
+
+	it("posts nothing on a challenge Cloudflare failed, shows the blocked message, and reports it once", async () => {
+		const report = listening();
+		widgets([(o) => o["error-callback"]("600010")]);
+		const onLead = toTheSend();
+		sendRequest();
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expect(onLead).not.toHaveBeenCalled();
+		expect(continueButton(/Send Request/)).not.toBeDisabled();
+		expect(report).toHaveBeenCalledOnce();
+		const [error, kind] = report.mock.calls[0] ?? [];
+		expect(kind).toBe("handled");
+		expect((error as Error).message).toBe(
+			"Schedule form: the spam check failed, and the request was not sent: The Turnstile challenge failed (600010)",
+		);
+		expect((error as Error).name).toBe("SpamCheckRefusal");
+	});
+
+	it("sends on the next press, from a fresh widget", async () => {
+		listening();
+		const api = widgets([(o) => o["error-callback"]("600010"), (o) => o.callback("token-ok")]);
+		toTheSend();
+		sendRequest();
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		sendRequest();
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		expect(posted().turnstile).toBe("token-ok");
+		expect(api.render).toHaveBeenCalledTimes(2);
+	});
+
+	it("posts nothing on a challenge failed before the send", async () => {
+		const report = listening();
+		const api = widgets([]);
+		toTheSend();
+		fireEvent.focus(screen.getByLabelText("First name"));
+		await waitFor(() => expect(api.render).toHaveBeenCalledOnce());
+		api.rendered[0]?.["error-callback"]("600010");
+		sendRequest();
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expect(api.execute).not.toHaveBeenCalled();
+		expect(report).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		[
+			"a code outside the failed family",
+			(o: TurnstileRenderOptions) => o["error-callback"]("110200"),
+		],
+		["a browser that cannot run it", (o: TurnstileRenderOptions) => o["unsupported-callback"]()],
+	])("still sends with an empty token on %s, reported as could not run", async (_name, answer) => {
+		const report = listening();
+		widgets([answer]);
+		toTheSend();
+		sendRequest();
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		expect(posted().turnstile).toBe("");
+		expect(report).toHaveBeenCalledOnce();
+		expect(String(report.mock.calls[0]?.[0])).toContain(
+			"Schedule form: the spam check could not run, and the request was sent without it:",
+		);
+	});
+
+	it("still sends with an empty token when the script fails to load", async () => {
+		const report = listening();
+		toTheSend();
+		sendRequest();
+		await waitFor(() => expect(scripts()).toHaveLength(1));
+		scripts()[0]?.dispatchEvent(new Event("error"));
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		expect(posted().turnstile).toBe("");
+		expect(String(report.mock.calls[0]?.[0])).toContain("did not load");
+	});
+
+	it("still sends with an empty token when no token arrives in time", async () => {
+		const report = listening();
+		widgets([() => {}]);
+		toTheSend();
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		sendRequest();
+		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS);
+		vi.useRealTimers();
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		expect(posted().turnstile).toBe("");
+		expect(String(report.mock.calls[0]?.[0])).toContain("no token within");
 	});
 });

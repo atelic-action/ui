@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect, fn, type Mock, spyOn, waitFor, within } from "storybook/test";
+import type { TurnstileAPI, TurnstileRenderOptions } from "../../src/lib/turnstile";
 import { ContactForm, type ContactFormProps } from "../../src/sections";
 import { exampleProvider } from "../fixtures/primitives";
 import { resolvedColor } from "../support/color";
@@ -30,6 +31,33 @@ const sent = (call = 0) => {
 };
 
 const onLead = fn();
+
+/**
+ * A stand in for Cloudflare Turnstile on the page: the first widget fails
+ * the challenge with Cloudflare's `600010`, as a headless browser does, and
+ * every later one passes it, as a person's does.
+ */
+const failingOnce = () => {
+	const rendered: TurnstileRenderOptions[] = [];
+	const api: TurnstileAPI = {
+		render: (_container, options) => {
+			rendered.push(options);
+			return `widget-${rendered.length}`;
+		},
+		execute: (id) => {
+			const at = Number(id.split("-")[1]) - 1;
+			const options = rendered[at];
+			if (at === 0) options?.["error-callback"]("600010");
+			else options?.callback(`token-${at + 1}`);
+		},
+		reset: () => {},
+		remove: () => {},
+	};
+	window.turnstile = api;
+	return () => {
+		delete window.turnstile;
+	};
+};
 
 /**
  * Lets a visitor send the business a message; use it for a plain request, and
@@ -387,6 +415,39 @@ export const Blocked: Story = {
 			await expect(canvas.queryByText(/Something went wrong/)).toBeNull();
 			await expect(relay).toHaveBeenCalledOnce();
 			await expect(onLead).not.toHaveBeenCalled();
+		});
+	},
+};
+
+/**
+ * Cloudflare failed the spam check's challenge (a `300***` or `600***` code, as a
+ * headless browser gets): nothing is posted, the default blocked message
+ * shows, and no lead counts. The form stays usable, and the next press runs
+ * a fresh challenge, which a person passes, and sends.
+ */
+export const ChallengeFailed: Story = {
+	beforeEach: failingOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	play: async ({ canvas, userEvent, step }) => {
+		await step("sent, the blocked message shows and nothing is posted", async () => {
+			await fillIn(canvas, userEvent);
+			await userEvent.click(send(canvas));
+			await expect(
+				await canvas.findByText(
+					"We could not send this from your browser. Please call us instead.",
+				),
+			).toBeVisible();
+			await expect(canvas.getByRole("status")).toHaveTextContent("Please call us instead.");
+			await expect(relay).not.toHaveBeenCalled();
+			await expect(onLead).not.toHaveBeenCalled();
+		});
+		await step("the form stays usable, and the next press sends with a token", async () => {
+			await expect(send(canvas)).toBeEnabled();
+			await userEvent.click(send(canvas));
+			await waitFor(() => expect(relay).toHaveBeenCalledOnce());
+			await expect(sent().turnstile).toBe("token-2");
+			await expect(await canvas.findByText(/Thank you\./)).toBeVisible();
+			await expect(onLead).toHaveBeenCalledOnce();
 		});
 	},
 };

@@ -2,6 +2,22 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.21.0
+
+A Form Refuses to Send When Cloudflare Fails Its Spam Check.
+
+A change in how the guarded forms behave, so this is a minor release. No prop, config key, or endpoint changes.
+
+### What Every Site Sees
+
+1. When Cloudflare Turnstile fails the challenge on a `ContactForm` or a `ScheduleRequestForm` that sets `guard` (a `300***` or `600***` error code, the two families Cloudflare lists as a challenge failure with bot behavior detected, the second of which a headless browser gets), the form now sends nothing. Until now it sent the message with an empty token, which the endpoint delivers unchecked. The visitor sees the form's blocked message, the one a 403 from the guard or a 429 shows, and the form stays usable: pressing send again runs a fresh challenge, so a person who hit a passing fault gets through. No lead event fires, and `ContactForm`'s `onError` is called with `{ blocked: true }`.
+2. The refusal is reported once under the `handled` kind, in its own words ("the spam check failed, and the message was not sent", with the code) and under its own error name, `SpamCheckRefusal`, so it groups as a different issue from a check that could not run.
+3. Every other way the check can fail behaves as on 10.20.0: the script did not load, no token arrived in time, the browser cannot run the challenge, or Cloudflare answered any other code (a site key or a domain it refuses). Each is reported in the same words as before, and the message is sent with an empty token.
+
+### What a Site Must Do
+
+Nothing. A site that sets no `blockedMessage` now shows the default, "We could not send this from your browser. Please call us instead.", to a visitor whose challenge failed; check that it reads well on the page, or set `blockedMessage` with the business's phone link.
+
 ## 10.20.0
 
 A Business Can Show Another Organization's Mark.

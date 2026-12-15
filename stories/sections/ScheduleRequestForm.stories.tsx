@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, type Mock, spyOn, waitFor, within } from "storybook/test";
+import type { TurnstileAPI, TurnstileRenderOptions } from "../../src/lib/turnstile";
 import { ScheduleRequestForm } from "../../src/sections";
 import { exampleProvider } from "../fixtures/primitives";
 import { schedule, scheduleToday } from "../fixtures/sections";
@@ -26,6 +27,33 @@ const posted = () =>
 	JSON.parse(String((endpoint.mock.calls[0]?.[1] as RequestInit | undefined)?.body));
 
 const onLead = fn();
+
+/**
+ * A stand in for Cloudflare Turnstile on the page: the first widget fails
+ * the challenge with Cloudflare's `600010`, as a headless browser does, and
+ * every later one passes it, as a person's does.
+ */
+const failingOnce = () => {
+	const rendered: TurnstileRenderOptions[] = [];
+	const api: TurnstileAPI = {
+		render: (_container, options) => {
+			rendered.push(options);
+			return `widget-${rendered.length}`;
+		},
+		execute: (id) => {
+			const at = Number(id.split("-")[1]) - 1;
+			const options = rendered[at];
+			if (at === 0) options?.["error-callback"]("600010");
+			else options?.callback(`token-${at + 1}`);
+		},
+		reset: () => {},
+		remove: () => {},
+	};
+	window.turnstile = api;
+	return () => {
+		delete window.turnstile;
+	};
+};
 
 const consent = {
 	text: "By checking, you agree that we may text you about your request. We never share your information for marketing. You can opt out at any time. Message and data rates apply. Consent is not a condition of purchase.",
@@ -295,6 +323,47 @@ export const DayRefused: Story = {
 			"Our office is closed that day.",
 		);
 		await expect(canvas.getByRole("heading", { name: "When works for you?" })).toBeVisible();
+	},
+};
+
+/**
+ * Cloudflare failed the spam check's challenge (a `300***` or `600***` code, as a
+ * headless browser gets): nothing is posted, the blocked message shows in
+ * the alert over the step, and no lead counts. The next press runs a fresh
+ * challenge, which a person passes, and sends.
+ */
+export const ChallengeFailed: Story = {
+	beforeEach: failingOnce,
+	args: {
+		guard: { siteKey: "1x00000000000000000000BB" },
+		initial: {
+			kind: "wedding",
+			material: "buttercream",
+			mode: "visit",
+			day: "2026-12-02",
+			time: "09:00",
+			...who,
+		},
+		initialStep: 2,
+	},
+	play: async ({ canvas, userEvent, step }) => {
+		await step("sent, the blocked message shows and nothing is posted", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Send Request" }));
+			await expect(await canvas.findByRole("alert")).toHaveTextContent(
+				"We could not send this from your browser. Please call us instead.",
+			);
+			await expect(endpoint).not.toHaveBeenCalled();
+			await expect(onLead).not.toHaveBeenCalled();
+		});
+		await step("the next press sends with a token, and the request is received", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Send Request" }));
+			await waitFor(() => expect(endpoint).toHaveBeenCalledOnce());
+			await expect(posted().turnstile).toBe("token-2");
+			await expect(
+				await canvas.findByRole("heading", { name: "We have your request, Robin." }),
+			).toBeVisible();
+			await expect(onLead).toHaveBeenCalledOnce();
+		});
 	},
 };
 

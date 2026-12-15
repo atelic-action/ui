@@ -45,7 +45,7 @@ import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/hon
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { useTurnstile } from "../lib/turnstile";
+import { challengeRefusal, TurnstileChallengeFailed, useTurnstile } from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
 import {
 	type AddressParts,
@@ -269,12 +269,20 @@ export interface ScheduleRequestFormProps {
 	address?: ScheduleRequestAddress;
 	/** The text consent checkbox; none when left out. */
 	consent?: ScheduleRequestConsent;
-	/** Cloudflare Turnstile by the widget's site key, run at the send as `ContactForm` runs it. */
+	/**
+	 * Cloudflare Turnstile by the widget's site key, run at the send as
+	 * `ContactForm` runs it, under the same rule (10.21.0): a challenge
+	 * Cloudflare failed (its `300***` and `600***` codes) posts nothing, shows
+	 * `blockedMessage` with the form still usable, counts no lead, and is
+	 * reported once as the spam check failing and the request not sent; a
+	 * check that could not run is reported in other words and the request
+	 * is sent with an empty token, which the endpoint delivers unchecked.
+	 */
 	guard?: { siteKey: string };
 	labels?: Partial<ScheduleRequestLabels>;
 	/** The message under each refused field, each replacing its default. */
 	errorText?: Partial<Record<ScheduleRequestField, string>>;
-	/** The words for a send stopped as a bot's (a 403 from the guard, or a 429). */
+	/** The words for a send stopped as a bot's (a 403 from the guard, a 429, or a challenge Cloudflare failed). */
 	blockedMessage?: ReactNode;
 	/** The words for a send that failed. */
 	errorMessage?: ReactNode;
@@ -346,8 +354,9 @@ type Errors = Partial<Record<ScheduleRequestField, true>>;
  * what to fix and focus on the first field to fix; a new step puts focus on
  * its heading. A send the endpoint refuses with a step's `code` (a day or a
  * time it will not take, say) goes back to that step with the endpoint's
- * own words; a send stopped as a bot's (a 403 from the guard, or a 429)
- * shows `blockedMessage`, and any other failure `errorMessage`. The request
+ * own words; a send stopped as a bot's (a 403 from the guard, a 429, or a
+ * challenge Cloudflare failed, which posts nothing) shows `blockedMessage`,
+ * and any other failure `errorMessage`. The request
  * received says it is a request and not a booked appointment, reads it
  * back, says the office confirms within the promise, gives the phone, and
  * says a copy is on its way only when the endpoint sent one. Every send
@@ -546,6 +555,13 @@ export function ScheduleRequestForm({
 				try {
 					token = await turnstile.token();
 				} catch (error) {
+					// A challenge Cloudflare failed sends nothing (ContactForm says
+					// why); a check that could not run sends without a token.
+					if (error instanceof TurnstileChallengeFailed) {
+						reportError(challengeRefusal("Schedule form", "request", error), "handled");
+						setNotice(blockedMessage);
+						return;
+					}
 					reportError(
 						new Error(
 							`Schedule form: the spam check could not run, and the request was sent without it: ${error instanceof Error ? error.message : String(error)}`,
