@@ -29,7 +29,7 @@ import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/hon
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { useTurnstile } from "../lib/turnstile";
+import { challengeRefusal, TurnstileChallengeFailed, useTurnstile } from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
 import {
 	type AddressParts,
@@ -122,7 +122,7 @@ export interface ContactFormConsent {
 
 /** What `onError` is told of a failed send beside the endpoint's words. */
 export interface ContactFormFailure {
-	/** Stopped as a bot's: a 403 from the guard, or a rate limit's 429. */
+	/** Stopped as a bot's: a 403 from the guard, a rate limit's 429, or a challenge Cloudflare failed. */
 	blocked: boolean;
 }
 
@@ -199,7 +199,8 @@ export interface ContactFormProps {
 	 * answer not named below (a 502, a 500).
 	 * A 400 shows the endpoint's own words for what to fix in its place,
 	 * since trying again would not help, and a send stopped as a bot's (a
-	 * 403 from the guard, or any 429) shows `blockedMessage`.
+	 * 403 from the guard, any 429, or a challenge Cloudflare failed) shows
+	 * `blockedMessage`.
 	 */
 	errorMessage?: string;
 	/**
@@ -208,7 +209,8 @@ export interface ContactFormProps {
 	 * the endpoint's own words when it refused what was written (a field over
 	 * its limit), which are the visitor's to read, and nothing otherwise.
 	 * The second argument says whether the send was stopped as a bot's
-	 * (`blocked`: a 403 from the guard, or a rate limit's 429), so a site
+	 * (`blocked`: a 403 from the guard, a rate limit's 429, or a challenge
+	 * Cloudflare failed, which posts nothing), so a site
 	 * that shows failures itself can say "call us instead" rather than "try
 	 * again" (9.2.0). The form's own message still shows unless
 	 * `inlineError` is false. A throw from it is swallowed.
@@ -276,26 +278,33 @@ export interface ContactFormProps {
 	 * as `turnstile`, and the widget is reset after every submit, since a
 	 * token is good once. When the thanks replaces the form and a new form
 	 * comes back on "send another", the old widget is removed and a new one
-	 * rendered. A check that cannot run (the script fails to load, the
-	 * challenge errors, the browser cannot run it, no token in ten seconds)
-	 * is reported once through `reportError`, under the `handled` kind, and
-	 * the message is sent all the same with an empty token, which the
-	 * endpoint delivers unchecked, so a visitor is never stopped by a check
-	 * that could not load and sees the ordinary thanks. An error the widget
-	 * raised before the submit (a site key or a domain Cloudflare refuses)
-	 * fails the next submit at once rather than after the ten seconds. A
-	 * widget that failed a submit, for any reason but a browser that cannot
-	 * run the challenge at all, is dropped, so the next focus or submit
-	 * renders a fresh one, and a token that arrives late from a dropped
-	 * widget is ignored. It runs only when the form posts to an `endpoint`;
-	 * with the mail handoff alone it does nothing.
+	 * rendered. A challenge Cloudflare failed (its `600***` codes, bot
+	 * behavior detected) is refused (10.21.0): nothing is posted, the form
+	 * shows `blockedMessage` and stays usable, `onError` is told it was
+	 * blocked, no lead is counted, and it is reported once through
+	 * `reportError`, under the `handled` kind, as the spam check failing
+	 * and the message not sent, with the code. A check that could not run
+	 * (the script fails to load, the widget errors with any other code, the
+	 * browser cannot run it, no token in ten seconds) is reported once
+	 * under the `handled` kind in other words, and the message is sent all
+	 * the same with an empty token, which the endpoint delivers unchecked,
+	 * so a visitor is never stopped by a check that could not run and sees
+	 * the ordinary thanks. An error the widget raised before the submit (a
+	 * site key or a domain Cloudflare refuses, or a failed challenge) fails
+	 * the next submit at once rather than after the ten seconds, by the same
+	 * rule. A widget that failed a submit, for any reason but a browser that
+	 * cannot run the challenge at all, is dropped, so the next focus or
+	 * submit renders a fresh one, and a token that arrives late from a
+	 * dropped widget is ignored. It runs only when the form posts to an
+	 * `endpoint`; with the mail handoff alone it does nothing.
 	 */
 	guard?: { siteKey: string };
 	/**
-	 * The site's words for a send the endpoint stopped as a bot's (a 403
-	 * from the guard) or a platform's rate limit stopped (a 429), with the
-	 * way to reach the business instead, such as its phone link. A neutral
-	 * default (9.2.0).
+	 * The site's words for a send stopped as a bot's: the endpoint's guard
+	 * refused it (a 403), a platform's rate limit stopped it (a 429), or the
+	 * form refused it after Cloudflare failed the challenge (10.21.0), with
+	 * the way to reach the business instead, such as its phone link. A
+	 * neutral default (9.2.0).
 	 */
 	blockedMessage?: ReactNode;
 }
@@ -571,15 +580,23 @@ export function ContactForm({
 		setBlocked(false);
 		let refused: string | undefined;
 		let stopped = false;
-		// The spam check's token. A check that cannot run is reported and
-		// the message goes without a token: the endpoint lets it through,
-		// unvouched, so a lead is never lost to a check that did not load.
+		// The spam check's token. A challenge Cloudflare failed sends nothing:
+		// the visitor sees the blocked message and may press send again, on a
+		// fresh widget. A check that cannot run is reported and the message
+		// goes without a token: the endpoint lets it through, unvouched, so a
+		// lead is never lost to a check that did not load.
 		let token = "";
 		try {
 			if (checking) {
 				try {
 					token = await turnstile.token();
 				} catch (error) {
+					if (error instanceof TurnstileChallengeFailed) {
+						reportError(challengeRefusal("Contact form", "message", error), "handled");
+						stopped = true;
+						setBlocked(true);
+						throw error;
+					}
 					reportError(
 						new Error(
 							`Contact form: the spam check could not run, and the message was sent without it: ${error instanceof Error ? error.message : String(error)}`,

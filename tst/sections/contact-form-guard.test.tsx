@@ -322,6 +322,127 @@ describe("ContactForm with the guard", () => {
 	});
 });
 
+/** A stand in whose widgets fail or pass the challenge as the test says, one answer per widget. */
+function widgets(answers: ((options: TurnstileRenderOptions) => void)[]) {
+	const rendered: TurnstileRenderOptions[] = [];
+	const api = {
+		render: vi.fn((_container: HTMLElement, given: TurnstileRenderOptions) => {
+			rendered.push(given);
+			return `widget-${rendered.length}`;
+		}),
+		execute: vi.fn((id: string) => {
+			const at = Number(id.split("-")[1]) - 1;
+			const options = rendered[at];
+			if (options) answers[at]?.(options);
+		}),
+		reset: vi.fn(),
+		remove: vi.fn(),
+		rendered,
+	};
+	window.turnstile = api as unknown as TurnstileAPI;
+	return api;
+}
+
+const failChallenge = (options: TurnstileRenderOptions) => options["error-callback"]("600010");
+const passChallenge = (options: TurnstileRenderOptions) => options.callback("token-ok");
+const BLOCKED = "We could not send this from your browser. Please call us instead.";
+
+describe("ContactForm on a challenge Cloudflare failed", () => {
+	beforeEach(() => answering(200, { ok: true, receipt: false }));
+
+	it("posts nothing, shows the blocked message, counts no lead, and reports it once in its own words", async () => {
+		const report = listening();
+		widgets([failChallenge]);
+		const onLead = vi.fn();
+		const onError = vi.fn();
+		render(<ContactForm {...BASE} onLead={onLead} onError={onError} guard={GUARD} />);
+		fillIn();
+		send();
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(screen.queryByText("Sending failed.")).toBeNull();
+		expect(onLead).not.toHaveBeenCalled();
+		expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
+		expect(report).toHaveBeenCalledOnce();
+		const [error, kind] = report.mock.calls[0] ?? [];
+		expect(kind).toBe("handled");
+		expect((error as Error).message).toBe(
+			"Contact form: the spam check failed, and the message was not sent: The Turnstile challenge failed (600010)",
+		);
+		expect((error as Error).name).toBe("SpamCheckRefusal");
+		expect((error as Error).message).not.toContain("robin@example.com");
+	});
+
+	it("stays usable, so a second press runs a fresh widget and sends", async () => {
+		listening();
+		const api = widgets([failChallenge, passChallenge]);
+		render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await screen.findByText(BLOCKED);
+		expect(screen.getByRole("button", { name: /Send Message/ })).not.toBeDisabled();
+		send();
+		await screen.findByText("Thank you.");
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(posted().turnstile).toBe("token-ok");
+		expect(api.render).toHaveBeenCalledTimes(2);
+		expect(screen.queryByText(BLOCKED)).toBeNull();
+	});
+
+	it("posts nothing on a challenge failed before the submit", async () => {
+		const report = listening();
+		const api = widgets([]);
+		render(<ContactForm {...BASE} guard={GUARD} />);
+		fireEvent.focus(screen.getByLabelText("Your name"));
+		await waitFor(() => expect(api.render).toHaveBeenCalledOnce());
+		api.rendered[0]?.["error-callback"]("600010");
+		fillIn();
+		send();
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(api.execute).not.toHaveBeenCalled();
+		expect(report).toHaveBeenCalledOnce();
+		expect(String(report.mock.calls[0]?.[0])).toContain("was not sent");
+	});
+
+	it.each([
+		[
+			"a code outside the failed family",
+			(o: TurnstileRenderOptions) => o["error-callback"]("110200"),
+			"(110200)",
+		],
+		[
+			"the generic 300 family",
+			(o: TurnstileRenderOptions) => o["error-callback"]("300030"),
+			"(300030)",
+		],
+		[
+			"a browser that cannot run it",
+			(o: TurnstileRenderOptions) => o["unsupported-callback"](),
+			"cannot run",
+		],
+	])(
+		"still sends with an empty token on %s, reported as could not run",
+		async (_name, answer, words) => {
+			const report = listening();
+			widgets([answer]);
+			render(<ContactForm {...BASE} guard={GUARD} />);
+			fillIn();
+			send();
+			await screen.findByText("Thank you.");
+			expect(fetch).toHaveBeenCalledOnce();
+			expect(posted().turnstile).toBe("");
+			expect(report).toHaveBeenCalledOnce();
+			const error = report.mock.calls[0]?.[0] as Error;
+			expect(error.message).toContain(
+				"Contact form: the spam check could not run, and the message was sent without it:",
+			);
+			expect(error.message).toContain(words);
+			expect(error.name).toBe("Error");
+		},
+	);
+});
+
 describe("ContactForm stopped as a bot's", () => {
 	it.each([
 		["a 403 from the guard", 403, { ok: false, code: "guard", error: "x" }],

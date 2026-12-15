@@ -19,6 +19,52 @@ export const TURNSTILE_SCRIPT_URL =
 /** The longest a submit waits for a token, the script's load included. */
 export const TOKEN_WAIT_MS = 10_000;
 
+/**
+ * Whether Cloudflare's error code says the visitor failed the challenge:
+ * the `600***` family, which Cloudflare lists as a challenge failure with
+ * bot behavior detected. Every other code (a site key or a domain refused,
+ * a timeout, a page that could not load the widget, the generic `300***`
+ * family) says the check could not run, and stays that.
+ */
+export function isFailedChallengeCode(code: string): boolean {
+	return /^600\d{3}$/.test(code);
+}
+
+/**
+ * The rejection of a challenge Cloudflare failed, carrying its code. A form
+ * refuses to send on this one and sends unchecked on every other rejection.
+ */
+export class TurnstileChallengeFailed extends Error {
+	/** Cloudflare's error code, such as `600010`. */
+	readonly code: string;
+
+	constructor(code: string) {
+		super(`The Turnstile challenge failed (${code})`);
+		this.name = "TurnstileChallengeFailed";
+		this.code = code;
+	}
+}
+
+/**
+ * What a form reports of a send a failed challenge stopped: its own words
+ * and its own name, `SpamCheckRefusal`, so it groups as a different issue
+ * from the report of a check that could not run, and carries the code.
+ * `form` names the form ("Contact form"), `what` the thing not sent
+ * ("message").
+ */
+export function challengeRefusal(
+	form: string,
+	what: string,
+	failure: TurnstileChallengeFailed,
+): Error {
+	const report = new Error(
+		`${form}: the spam check failed, and the ${what} was not sent: ${failure.message}`,
+		{ cause: failure },
+	);
+	report.name = "SpamCheckRefusal";
+	return report;
+}
+
 /** The options `turnstile.render` is handed, the ones the form sets. */
 export interface TurnstileRenderOptions {
 	sitekey: string;
@@ -95,8 +141,11 @@ export interface Turnstile {
 	prepare: () => void;
 	/**
 	 * Runs the challenge and resolves with its token. Waits for a load still
-	 * in flight. Rejects when the script fails to load, the challenge errors,
-	 * the browser cannot run it, or no token arrives within `TOKEN_WAIT_MS`.
+	 * in flight. Rejects with a `TurnstileChallengeFailed` when Cloudflare
+	 * failed the challenge (a `600***` code, at the submit or raised before
+	 * it), and with a plain error when the check could not run: the script
+	 * fails to load, the widget errors with any other code, the browser
+	 * cannot run it, or no token arrives within `TOKEN_WAIT_MS`.
 	 */
 	token: () => Promise<string>;
 	/** Spends the token: a token is good once, so the form resets after every submit. */
@@ -115,7 +164,10 @@ function asError(error: unknown): Error {
 /**
  * Turnstile for one form, by its site key; with none, `prepare` does
  * nothing and `token` refuses. The widget is removed when the form leaves
- * the page.
+ * the page. `token` tells the form's two cases apart: a challenge Cloudflare
+ * failed rejects with `TurnstileChallengeFailed`, which the form refuses to
+ * send on, and a check that could not run rejects with any other error,
+ * which the form reports and sends past without a token.
  */
 export function useTurnstile(siteKey: string | undefined): Turnstile {
 	const containerRef = useRef<HTMLDivElement>(null);
@@ -124,8 +176,9 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 	const unsupported = useRef(false);
 	/**
 	 * An error the widget raised while no submit was waiting (a site key
-	 * Cloudflare refuses, a domain it does not allow, at render): the next
-	 * submit rejects with it at once rather than waiting out the limit. That
+	 * Cloudflare refuses, a domain it does not allow, at render, or a failed
+	 * challenge): the next submit rejects with it at once rather than
+	 * waiting out the limit, a failed challenge still as one. That
 	 * rejection drops the widget, so the submit after renders a fresh one
 	 * and the error goes with it; a token that arrives clears it too.
 	 */
@@ -193,7 +246,9 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 				},
 				"error-callback": (code) => {
 					if (live.current !== generation) return true;
-					const error = new Error(`The Turnstile challenge failed (${code})`);
+					const error = isFailedChallengeCode(String(code))
+						? new TurnstileChallengeFailed(String(code))
+						: new Error(`The Turnstile challenge failed (${code})`);
 					const waiter = waiting.current;
 					waiting.current = null;
 					if (waiter) waiter.reject(error);
