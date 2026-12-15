@@ -3,6 +3,7 @@ import { newTabProps } from "../lib/newTabProps";
 import { Eyebrow, Lead } from "../primitives";
 import { Chip } from "../primitives/Chip";
 import { ImageFrame } from "../primitives/ImageFrame";
+import { type Mark, MarkRow } from "../primitives/MarkRow";
 import { TickList } from "../primitives/TickList";
 import { useWithBase } from "../routing/BasePathProvider";
 
@@ -25,6 +26,18 @@ export interface FeatureDetailProps {
 	tags?: string[];
 	lead?: ReactNode;
 	ticks?: ReactNode[];
+	/**
+	 * Marks the business is licensed to show (a certification, an
+	 * accreditation), each drawn whole and unaltered. `marksOn` says where.
+	 * Left out, none.
+	 */
+	marks?: Mark[];
+	/**
+	 * Where the marks sit: `points` sets them under the points, `media` pins
+	 * them on a card of their own over the photo's lower corner. Defaults to
+	 * `points`.
+	 */
+	marksOn?: "points" | "media";
 	image?: { src: string; alt: string };
 	/** Placeholder label rendered in the media frame until a real image exists. */
 	placeholder?: string;
@@ -66,6 +79,8 @@ export function FeatureDetail({
 	tags,
 	lead,
 	ticks,
+	marks,
+	marksOn = "points",
 	image,
 	placeholder,
 	flip = false,
@@ -91,9 +106,14 @@ export function FeatureDetail({
 			{lead && <Lead>{lead}</Lead>}
 		</>
 	);
+	const shownMarks = marks ?? [];
+	const hasMarks = shownMarks.length > 0;
+	const marksUnderPoints = hasMarks && marksOn === "points";
+	const marksOnMedia = hasMarks && marksOn === "media";
 	const points = (
 		<>
 			{ticks && ticks.length > 0 && <TickList items={ticks} className="detail-ticks" />}
+			{marksUnderPoints && <MarkRow marks={shownMarks} className="feature-detail-marks" />}
 			{link && (
 				<a
 					className="feature-detail-link"
@@ -106,14 +126,26 @@ export function FeatureDetail({
 		</>
 	);
 	const aspectRatio = heading === "above" ? "16/10" : "4/3";
+	const frame = (
+		<ImageFrame
+			src={image?.src}
+			alt={image?.alt}
+			placeholder={placeholder}
+			aspectRatio={aspectRatio}
+		/>
+	);
+	// The marks card is pinned to the photo itself, so the photo gets a frame of
+	// its own to measure from: the media wrapper can be stretched taller than it.
 	const media = (
 		<div className="feature-detail-media">
-			<ImageFrame
-				src={image?.src}
-				alt={image?.alt}
-				placeholder={placeholder}
-				aspectRatio={aspectRatio}
-			/>
+			{marksOnMedia ? (
+				<div className="feature-detail-media-frame">
+					{frame}
+					<MarkRow marks={shownMarks} className="feature-detail-media-marks" />
+				</div>
+			) : (
+				frame
+			)}
 		</div>
 	);
 	if (heading === "above") {
@@ -121,7 +153,7 @@ export function FeatureDetail({
 		// row reads as it looks.
 		// With no ticks and no link there is nothing to put beside the photo, so no
 		// empty column is rendered and the photo takes the row.
-		const hasPoints = Boolean((ticks && ticks.length > 0) || link);
+		const hasPoints = Boolean((ticks && ticks.length > 0) || marksUnderPoints || link);
 		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
 		return (
 			<article

@@ -2,6 +2,21 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.20.0
+
+A Business Can Show Another Organization's Mark.
+
+A new primitive and two new props, so this is a minor release. A site that sets none of them gets the same pages as on 10.19.0.
+
+### What a Site May Do
+
+1. Show the marks a business has earned and is licensed to show (a certification, an accreditation, a membership) with `MarkRow`, from `@atelic-action/ui/primitives`. Each `Mark` is the organization's own file with its alt text and its size, and an optional `href` to the page that bears it out. Every mark in a row is drawn at one height, whole, never tinted or cropped, and the row wraps where its marks do not fit. `--mark-height` sets the height, 88px by default.
+2. Set marks on a `FeatureDetail` with `marks`. `marksOn` says where: `points` (the default) sets them under the points, over the link, and `media` pins them on a card of their own over the photo's lower left corner, at 60px high, 44px on a phone. `--mark-ground` is the card's ground, white by default, since a mark is supplied on a white ground.
+
+### What a Site Must Do
+
+Nothing.
+
 ## 10.19.0
 
 A Marquee With No Button Answers a Tap, Not a Mouse, and a Proof Fact Can Be a Link.

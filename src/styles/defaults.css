@@ -99,6 +99,11 @@
 		--section-space: clamp(56px, 9vw, 120px);
 		--block-gap: 44px;
 		--card-min: 240px;
+		/* Another organization's mark (MarkRow): its height in a row, and the
+		   ground of the card that pins it over a photo. White, since a mark is
+		   supplied on a white ground and its license forbids recoloring it. */
+		--mark-height: 88px;
+		--mark-ground: #fff;
 
 		/* The optional tokens a theme sets to restyle one piece, each at the
 		   look the piece had before it was a token (README.md, Tokens): the

@@ -1467,4 +1467,32 @@
 	.atelic-ui .scroll-fade-box[data-fade-bottom] {
 		--_sf-to: calc(100% - min(2.5em, 30%));
 	}
+
+	/* ---- MarkRow ---- */
+	/* Other organizations' marks at one height, whole and untinted, wrapping
+	   where they do not fit. */
+	.atelic-ui .mark-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 20px 32px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.atelic-ui .mark-row li {
+		display: flex;
+		min-width: 0;
+	}
+	.atelic-ui .mark-row a {
+		display: flex;
+		min-width: 0;
+	}
+	.atelic-ui .mark-row img {
+		display: block;
+		width: auto;
+		height: var(--mark-height);
+		max-width: 100%;
+		object-fit: contain;
+	}
 }

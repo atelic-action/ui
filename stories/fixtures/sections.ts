@@ -687,3 +687,14 @@ export const longProofFacts = [
 	{ value: "Two days", label: "Notice for a cake, three for a tiered wedding cake" },
 	{ value: "Stone milled", label: "Flour from the Birchmoor mill, ground the week it is baked" },
 ];
+
+/** Two marks a business might be licensed to show, at different shapes. */
+export const marks = [
+	{
+		src: image("mark-guild"),
+		alt: "Guild of Master Bakers, certified member",
+		width: 300,
+		height: 120,
+	},
+	{ src: image("mark-grain"), alt: "Whole Grain Council, stamped", width: 200, height: 120 },
+];
