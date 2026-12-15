@@ -1898,7 +1898,7 @@
 	.atelic-ui .feature-detail-media-frame {
 		position: relative;
 	}
-	.atelic-ui .feature-detail-media-marks {
+	.atelic-ui .feature-detail-media .feature-detail-media-marks {
 		position: absolute;
 		left: 16px;
 		bottom: 16px;
@@ -1910,7 +1910,7 @@
 		--mark-height: 60px;
 	}
 	@media (max-width: 640px) {
-		.atelic-ui .feature-detail-media-marks {
+		.atelic-ui .feature-detail-media .feature-detail-media-marks {
 			left: 12px;
 			bottom: 12px;
 			max-width: calc(100% - 24px);

@@ -29,6 +29,7 @@ export {
 export { isHoneypotFilled } from "../lib/honeypot";
 export { type ClockOptions, formatClock, formatHoursRange, isClosed } from "../lib/hours";
 export { type EventParams, trackEvent } from "../lib/trackEvent";
+export type { Mark } from "../primitives/MarkRow";
 export {
 	SourceSelector,
 	type SourceSelectorProps,

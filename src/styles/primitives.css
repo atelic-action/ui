@@ -1482,9 +1482,11 @@
 	}
 	.atelic-ui .mark-row li {
 		display: flex;
+		min-width: 0;
 	}
 	.atelic-ui .mark-row a {
 		display: flex;
+		min-width: 0;
 	}
 	.atelic-ui .mark-row img {
 		display: block;
