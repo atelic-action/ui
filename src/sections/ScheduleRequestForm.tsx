@@ -272,7 +272,7 @@ export interface ScheduleRequestFormProps {
 	/**
 	 * Cloudflare Turnstile by the widget's site key, run at the send as
 	 * `ContactForm` runs it, under the same rule (10.21.0): a challenge
-	 * Cloudflare failed (its `600***` codes) posts nothing, shows
+	 * Cloudflare failed (its `300***` and `600***` codes) posts nothing, shows
 	 * `blockedMessage` with the form still usable, counts no lead, and is
 	 * reported once as the spam check failing and the request not sent; a
 	 * check that could not run is reported in other words and the request

@@ -327,7 +327,7 @@ export const DayRefused: Story = {
 };
 
 /**
- * Cloudflare failed the spam check's challenge (a `600***` code, as a
+ * Cloudflare failed the spam check's challenge (a `300***` or `600***` code, as a
  * headless browser gets): nothing is posted, the blocked message shows in
  * the alert over the step, and no lead counts. The next press runs a fresh
  * challenge, which a person passes, and sends.

@@ -278,7 +278,7 @@ export interface ContactFormProps {
 	 * as `turnstile`, and the widget is reset after every submit, since a
 	 * token is good once. When the thanks replaces the form and a new form
 	 * comes back on "send another", the old widget is removed and a new one
-	 * rendered. A challenge Cloudflare failed (its `600***` codes, bot
+	 * rendered. A challenge Cloudflare failed (its `300***` and `600***` codes, bot
 	 * behavior detected) is refused (10.21.0): nothing is posted, the form
 	 * shows `blockedMessage` and stays usable, `onError` is told it was
 	 * blocked, no lead is counted, and it is reported once through

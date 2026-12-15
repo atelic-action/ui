@@ -294,7 +294,7 @@ describe("ContactForm with the guard", () => {
 		const report = listening();
 		const api = fakeTurnstile();
 		api.execute.mockImplementation(() => {
-			api.render.mock.calls[0]?.[1]["error-callback"]("300030");
+			api.render.mock.calls[0]?.[1]["error-callback"]("110200");
 		});
 		render(<ContactForm {...BASE} guard={GUARD} />);
 		fillIn();
@@ -412,9 +412,9 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 			"(110200)",
 		],
 		[
-			"the generic 300 family",
-			(o: TurnstileRenderOptions) => o["error-callback"]("300030"),
-			"(300030)",
+			"a site key Cloudflare refuses",
+			(o: TurnstileRenderOptions) => o["error-callback"]("400020"),
+			"(400020)",
 		],
 		[
 			"a browser that cannot run it",

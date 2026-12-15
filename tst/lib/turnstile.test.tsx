@@ -94,15 +94,18 @@ describe("loadTurnstile", () => {
 });
 
 describe("isFailedChallengeCode", () => {
-	it.each(["600010", "600000", "600999"])("reads %s as a challenge Cloudflare failed", (code) => {
-		expect(isFailedChallengeCode(code)).toBe(true);
-	});
+	it.each(["600010", "600000", "600999", "300030", "300010"])(
+		"reads %s as a challenge Cloudflare failed",
+		(code) => {
+			expect(isFailedChallengeCode(code)).toBe(true);
+		},
+	);
 
 	it.each([
-		"300030",
-		"300010",
 		"110200",
 		"110100",
+		"30003",
+		"500010",
 		"110600",
 		"200500",
 		"400020",
@@ -168,10 +171,10 @@ describe("useTurnstile", () => {
 	});
 
 	it("rejects with Cloudflare's code when the challenge errors", async () => {
-		const api = fakeTurnstile((options) => options["error-callback"]("300030"));
+		const api = fakeTurnstile((options) => options["error-callback"]("110200"));
 		window.turnstile = api as unknown as TurnstileAPI;
 		const { result } = mounted();
-		await expect(result.current.token()).rejects.toThrow("The Turnstile challenge failed (300030)");
+		await expect(result.current.token()).rejects.toThrow("The Turnstile challenge failed (110200)");
 	});
 
 	it("rejects a challenge Cloudflare failed as one, with its code", async () => {
@@ -210,7 +213,7 @@ describe("useTurnstile", () => {
 		container.remove();
 	});
 
-	it.each(["300030", "110200"])(
+	it.each(["110200", "400020"])(
 		"rejects any other code (%s) as a check that could not run",
 		async (code) => {
 			const api = fakeTurnstile((options) => options["error-callback"](code));
@@ -331,7 +334,7 @@ describe("useTurnstile", () => {
 		await vi.waitFor(() => expect(api.render).toHaveBeenCalledTimes(2));
 		// The first widget's token arrives late: it resolves nothing.
 		rendered[0]?.callback("late");
-		rendered[0]?.["error-callback"]("300030");
+		rendered[0]?.["error-callback"]("110200");
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(second).toBeUndefined();
 		rendered[1]?.callback("fresh");
@@ -355,7 +358,7 @@ describe("useTurnstile", () => {
 		result.current.prepare();
 		await vi.waitFor(() => expect(api.render).toHaveBeenCalledOnce());
 		// An error with no submit waiting, then the widget recovers on its own.
-		options?.["error-callback"]("300030");
+		options?.["error-callback"]("110200");
 		options?.callback("recovered");
 		await expect(result.current.token()).resolves.toBe("tok");
 	});

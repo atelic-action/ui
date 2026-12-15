@@ -420,7 +420,7 @@ export const Blocked: Story = {
 };
 
 /**
- * Cloudflare failed the spam check's challenge (a `600***` code, as a
+ * Cloudflare failed the spam check's challenge (a `300***` or `600***` code, as a
  * headless browser gets): nothing is posted, the default blocked message
  * shows, and no lead counts. The form stays usable, and the next press runs
  * a fresh challenge, which a person passes, and sends.

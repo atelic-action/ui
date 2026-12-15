@@ -21,13 +21,13 @@ export const TOKEN_WAIT_MS = 10_000;
 
 /**
  * Whether Cloudflare's error code says the visitor failed the challenge:
- * the `600***` family, which Cloudflare lists as a challenge failure with
- * bot behavior detected. Every other code (a site key or a domain refused,
- * a timeout, a page that could not load the widget, the generic `300***`
- * family) says the check could not run, and stays that.
+ * the `300***` and `600***` families, which Cloudflare lists alike as a
+ * challenge failure with bot behavior detected. Every other code (a site
+ * key or a domain refused, a timeout, a page that could not load the
+ * widget) says the check could not run, and stays that.
  */
 export function isFailedChallengeCode(code: string): boolean {
-	return /^600\d{3}$/.test(code);
+	return /^[36]00\d{3}$/.test(code);
 }
 
 /**
@@ -142,8 +142,8 @@ export interface Turnstile {
 	/**
 	 * Runs the challenge and resolves with its token. Waits for a load still
 	 * in flight. Rejects with a `TurnstileChallengeFailed` when Cloudflare
-	 * failed the challenge (a `600***` code, at the submit or raised before
-	 * it), and with a plain error when the check could not run: the script
+	 * failed the challenge (a `300***` or `600***` code, at the submit or
+	 * raised before it), and with a plain error when the check could not run: the script
 	 * fails to load, the widget errors with any other code, the browser
 	 * cannot run it, or no token arrives within `TOKEN_WAIT_MS`.
 	 */
