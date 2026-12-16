@@ -41,3 +41,13 @@ export function attributesOf(log: SentLog): Record<string, string | number | boo
 		Object.entries(log.attributes).map(([name, { value }]) => [name, value]),
 	);
 }
+
+/** The events of the reports among the envelopes posted to the ingest, logs set aside. */
+export function reportEventsIn(
+	calls: [unknown, RequestInit | undefined][],
+	ingest: string,
+): Record<string, unknown>[] {
+	return calls
+		.filter(([url, init]) => String(url).startsWith(ingest) && !isLogEnvelope(init))
+		.map(([, init]) => JSON.parse(String(init?.body).split("\n")[2] ?? "{}"));
+}

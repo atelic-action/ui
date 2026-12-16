@@ -140,6 +140,26 @@ describe("the middleware's error reporting", () => {
 		const event = JSON.parse((init.body as string).split("\n")[2] as string);
 		expect(event.tags.source).toBe("middleware");
 		expect(event.request.url).toBe(`${ORIGIN}/writeup`);
+		expect(event).not.toHaveProperty("user");
+	});
+
+	it("carries the visitor's address on its report", async () => {
+		process.env.GATE_SESSION_SECRET = SECRET;
+		vi.stubEnv("SENTRY_DSN", "https://key@o1.ingest.example.com/7");
+		const fetch = vi.fn(async () => new Response("{}"));
+		vi.stubGlobal("fetch", fetch);
+		const broken = createMiddleware({
+			needsSession: () => {
+				throw new Error("the wall could not decide");
+			},
+		});
+		const visited = new Request(`${ORIGIN}/writeup`, {
+			headers: { "x-forwarded-for": "203.0.113.50" },
+		});
+		await expect(broken(visited)).rejects.toThrow("the wall could not decide");
+		const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+		const event = JSON.parse((init.body as string).split("\n")[2] as string);
+		expect(event.user).toEqual({ ip_address: "203.0.113.50" });
 	});
 
 	it("reports nothing for a pass or a block", async () => {

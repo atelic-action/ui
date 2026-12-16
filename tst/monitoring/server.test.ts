@@ -11,6 +11,7 @@ import {
 	reportServerError,
 	reportServerErrorLater,
 	scrub,
+	visitorIP,
 	withErrorReporting,
 } from "../../src/monitoring/server";
 
@@ -141,7 +142,9 @@ describe("buildEnvelope", () => {
 			url: "https://kestrelhollow.example.com/api/contact",
 			headers: { "User-Agent": "Mozilla/5.0 Test" },
 		});
-		const text = JSON.stringify(event);
+		// The visitor's address rides as Sentry's user alone, never among the request's headers.
+		expect(event.user).toEqual({ ip_address: "203.0.113.9" });
+		const text = JSON.stringify({ ...event, user: undefined });
 		for (const secret of [
 			"a@example.com",
 			"a%40example.com",
@@ -163,6 +166,143 @@ describe("buildEnvelope", () => {
 		expect(event.environment).toBe("preview");
 		expect(event.exception.values[0]).toEqual({ type: "Error", value: "relay down" });
 		expect(event.request).toBeUndefined();
+	});
+});
+
+describe("a report's visitor address", () => {
+	const from = (headers: Record<string, string>) =>
+		new Request("https://example.com/api/contact", { method: "POST", headers });
+	const userOf = (request?: Request) =>
+		lines(buildEnvelope(new Error("x"), DSN, request ? { request } : {}))[2].user;
+
+	it("is the first entry of x-forwarded-for, as Sentry's user, in v4 or v6", () => {
+		expect(userOf(from({ "x-forwarded-for": "203.0.113.9" }))).toEqual({
+			ip_address: "203.0.113.9",
+		});
+		expect(userOf(from({ "x-forwarded-for": " 198.51.100.4 , 192.0.2.1, 10.0.0.1" }))).toEqual({
+			ip_address: "198.51.100.4",
+		});
+		for (const address of [
+			"2001:db8::1",
+			"2001:DB8:0:0:8:800:200C:417A",
+			"2001:db8:85a3:0:0:8a2e:370:7334",
+			"::",
+			"::1",
+			"2001:db8::",
+			"::ffff:192.0.2.128",
+			"2001:db8:1:2:3:4:192.0.2.33",
+		]) {
+			expect(userOf(from({ "x-forwarded-for": address }))).toEqual({ ip_address: address });
+		}
+	});
+
+	it("sends no user at all with no request, no header, or an empty first entry", () => {
+		const events = [
+			lines(buildEnvelope(new Error("x"), DSN))[2],
+			lines(buildEnvelope(new Error("x"), DSN, { request: from({}) }))[2],
+			lines(buildEnvelope(new Error("x"), DSN, { request: from({ "x-forwarded-for": "" }) }))[2],
+			lines(
+				buildEnvelope(new Error("x"), DSN, {
+					request: from({ "x-forwarded-for": " , 192.0.2.1" }),
+				}),
+			)[2],
+		];
+		for (const event of events) expect(event).not.toHaveProperty("user");
+	});
+
+	it("never falls back to another header", () => {
+		expect(
+			userOf(
+				from({
+					"x-real-ip": "192.0.2.10",
+					"cf-connecting-ip": "192.0.2.11",
+					"true-client-ip": "192.0.2.12",
+					forwarded: "for=192.0.2.13",
+					"x-vercel-forwarded-for": "192.0.2.14",
+				}),
+			),
+		).toBeUndefined();
+	});
+
+	it("drops a first entry that is not shaped like an IP address", () => {
+		for (const value of [
+			"unknown",
+			"a@example.com",
+			"203.0.113.256",
+			"203.0.113",
+			"203.0.113.9.1",
+			"203.0.113.09",
+			"203.0.113.9:8080",
+			"[2001:db8::1]",
+			"[2001:db8::1]:443",
+			"2001:db8::1%eth0",
+			"2001:db8:::1",
+			"2001:db8::1::2",
+			"1:2:3:4:5:6:7",
+			"1:2:3:4:5:6:7:8:9",
+			"1::2:3:4:5:6:7:8",
+			"2001:db8::12345",
+			"2001:db8::g",
+			":2001:db8::1",
+			"2001:db8::1:",
+			"192.0.2.1::",
+			"::ffff:192.0.2.300",
+			"<script>",
+			"for=192.0.2.13",
+		]) {
+			expect(userOf(from({ "x-forwarded-for": value })), value).toBeUndefined();
+		}
+	});
+
+	it("drops a first entry longer than any IP address is written", () => {
+		const long = `${"0:".repeat(30)}1`;
+		expect(userOf(from({ "x-forwarded-for": long }))).toBeUndefined();
+		expect(userOf(from({ "x-forwarded-for": `2001:db8::${"0".repeat(64)}` }))).toBeUndefined();
+	});
+
+	it("reads the raw first entry for the guard, with no shape check, and nothing else", () => {
+		expect(visitorIP(from({ "x-forwarded-for": " unknown , 192.0.2.1" }))).toBe("unknown");
+		expect(visitorIP(from({ "x-real-ip": "192.0.2.10" }))).toBeUndefined();
+		expect(visitorIP(undefined)).toBeUndefined();
+	});
+
+	it("is never carried by a structured log", () => {
+		const envelope = buildLogEnvelope("Form submission: contact delivered", DSN, {
+			attributes: { route: "contact" },
+		});
+		expect(envelope).not.toContain("ip_address");
+		expect(envelope).not.toContain("user");
+	});
+
+	it("reaches the ingest from reportServerErrorLater, reportRefusedResponse, and withErrorReporting", async () => {
+		const fetch = vi.fn(async () => new Response("{}"));
+		vi.stubGlobal("fetch", fetch);
+		const request = from({ "x-forwarded-for": "2001:db8::7, 192.0.2.1" });
+		const held: Promise<unknown>[] = [];
+		const context = { waitUntil: (promise: Promise<unknown>) => void held.push(promise) };
+		reportServerErrorLater(new Error("later"), { dsn: DSN, request, context });
+		await reportRefusedResponse(new Response('{"name":"validation_error"}', { status: 422 }), {
+			dsn: DSN,
+			request,
+			context,
+			service: "Resend",
+		});
+		const handler = withErrorReporting(
+			async (_request: Request) => {
+				throw new Error("thrown");
+			},
+			{ dsn: DSN },
+		);
+		await expect(handler(request)).rejects.toThrow("thrown");
+		await Promise.all(held);
+		const users = (fetch.mock.calls as unknown as [string, RequestInit][]).map(
+			([, init]) => lines(init.body as string)[2].user,
+		);
+		expect(users).toEqual([
+			{ ip_address: "2001:db8::7" },
+			{ ip_address: "2001:db8::7" },
+			{ ip_address: "2001:db8::7" },
+		]);
 	});
 });
 

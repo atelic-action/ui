@@ -144,7 +144,11 @@ export interface RelayOptions {
 	 * is cut off and counts as down. Defaults to 8000.
 	 */
 	deadlineMs?: number;
-	/** The request being handled, for the reports; only its method, path, and user agent are read. */
+	/**
+	 * The request being handled, for the reports; only its method, path, and
+	 * user agent are read, and the visitor's IP address, which each report
+	 * carries as Sentry's user (10.22.0).
+	 */
 	request?: Request;
 	/** Tags for the reports beside the destination's name, e.g. `{ route: "contact" }`. */
 	tags?: Record<string, string>;

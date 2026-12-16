@@ -11,7 +11,7 @@ import {
 	type ScheduleFields,
 	scheduleConfigProblems,
 } from "../../src/forms/schedule";
-import { attributesOf, logsIn, type SentLog } from "./ingest";
+import { attributesOf, logsIn, reportEventsIn, type SentLog } from "./ingest";
 
 const FROM = "Alder Roofing <forms@example.com>";
 
@@ -627,5 +627,51 @@ describe("createScheduleRequest", () => {
 			'the kind "x" offers neither a visit nor a call',
 			"its hours close before they open",
 		]);
+	});
+});
+
+describe("the visitor's address in a schedule report", () => {
+	const INGEST = "https://o1.ingest.us.sentry.io/api/1/envelope/";
+
+	beforeEach(() => {
+		vi.stubEnv("RESEND_API_KEY", "re_test_key");
+		vi.stubEnv("SCHEDULE_TO", "office@example.com");
+		vi.stubEnv("SENTRY_DSN", "");
+		vi.stubEnv("VITE_SENTRY_DSN", "https://abc@o1.ingest.us.sentry.io/1");
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+	});
+
+	it("carries the address on the guard's report, never on the log", async () => {
+		const handler = createScheduleRequest({
+			from: FROM,
+			config: CONFIG,
+			now: NOW,
+			guard: {
+				name: "test",
+				tokenKey: "turnstile",
+				check: async () => ({ status: "unanswered", cause: new Error("the check could not run") }),
+			},
+		});
+		const response = await handler(
+			new Request("http://localhost/api/schedule", {
+				method: "POST",
+				headers: { "Content-Type": "application/json", "x-forwarded-for": "2001:db8::42" },
+				body: JSON.stringify({ ...VALID, turnstile: "token" }),
+			}),
+		);
+		expect(response.status).toBe(200);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const calls = vi.mocked(fetch).mock.calls as [unknown, RequestInit | undefined][];
+		const reports = reportEventsIn(calls, INGEST);
+		expect(reports).toHaveLength(1);
+		expect(reports[0]?.user).toEqual({ ip_address: "2001:db8::42" });
+		const logs = logsIn(calls, INGEST);
+		expect(logs).toHaveLength(1);
+		expect(JSON.stringify(logs[0])).not.toContain("2001:db8::42");
 	});
 });

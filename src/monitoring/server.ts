@@ -8,8 +8,12 @@
  *   import { reportServerError, reportServerErrorLater, withErrorReporting } from "@atelic-action/ui/monitoring/server";
  *
  * Privacy: a report carries the request's method and path, and its user
- * agent, never its body, its query string, or any other header. A contact
- * form's request holds a person's name, address, and message.
+ * agent, never its body, its query string, or any other header. A report
+ * made while handling a visitor's request also carries the visitor's IP
+ * address as the platform saw it (`x-forwarded-for`), as Sentry's user, so
+ * the report names the visitor rather than the function that sent it
+ * (10.22.0). A structured log never carries it. A contact form's request
+ * holds a person's name, address, and message.
  *
  * It also sends structured logs to Sentry Logs through the same envelope
  * transport (`logServerEvent`, `logServerEventLater`, 10.15.0), each carrying
@@ -35,7 +39,12 @@ export type ServerReportLevel = "fatal" | "error" | "warning" | "info" | "debug"
 export interface ServerReportOptions {
 	/** Defaults to `SENTRY_DSN`, then `VITE_SENTRY_DSN`, from the environment. */
 	dsn?: string;
-	/** The request being handled; only its method, path, and user agent are read. */
+	/**
+	 * The request being handled; only its method, path, and user agent are
+	 * read, and the visitor's IP address from `x-forwarded-for`, which the
+	 * report carries as Sentry's user (10.22.0). With no request the report
+	 * carries no user.
+	 */
 	request?: Request;
 	/** Tags beside the runtime's, e.g. `{ route: "contact" }`. */
 	tags?: Record<string, string>;
@@ -302,6 +311,63 @@ function requestOf(request: Request | undefined) {
 	};
 }
 
+/** The longest an IP address is written: an IPv6 address ending in a dotted IPv4 one. */
+const IP_MAX = 45;
+
+/** One group of an IPv6 address: one to four hex digits. */
+const IPV6_GROUP = /^[0-9a-f]{1,4}$/i;
+
+/**
+ * Whether text is an IPv6 address: eight groups, or fewer with one `::`
+ * standing for the rest, the last two of which may be written as a dotted
+ * IPv4 address. No zone, no brackets, no port.
+ */
+function isIPv6(text: string): boolean {
+	if (!/^[0-9a-f:.]+$/i.test(text)) return false;
+	const halves = text.split("::");
+	if (halves.length > 2) return false;
+	const groupsOf = (part: string) => (part === "" ? [] : part.split(":"));
+	const groups = [...groupsOf(halves[0]), ...(halves.length === 2 ? groupsOf(halves[1]) : [])];
+	let width = 0;
+	for (const [index, group] of groups.entries()) {
+		const last = index === groups.length - 1 && !text.endsWith("::");
+		if (last && group.includes(".")) {
+			if (!IPV4.test(group)) return false;
+			width += 2;
+		} else if (IPV6_GROUP.test(group)) {
+			width += 1;
+		} else {
+			return false;
+		}
+	}
+	return halves.length === 2 ? width <= 7 : width === 8;
+}
+
+/**
+ * The visitor's address as the platform saw it: the first entry of
+ * `x-forwarded-for`, as it was written. Undefined when the header is
+ * missing or its first entry is empty. No other header is ever read for it.
+ * The spam guard hands it to Turnstile; a report checks its shape first.
+ */
+export function visitorIP(request: Request | undefined): string | undefined {
+	const forwarded = request?.headers?.get?.("x-forwarded-for");
+	const first = forwarded?.split(",")[0]?.trim();
+	return first || undefined;
+}
+
+/**
+ * The visitor as a report may carry them: their IP address alone, as
+ * Sentry's `user.ip_address`, when the request's `x-forwarded-for` opens on
+ * an IPv4 or IPv6 address no longer than 45 characters. Anything else (no
+ * request, no header, a value of another shape) is no user at all, never an
+ * empty one.
+ */
+function userOf(request: Request | undefined): { ip_address: string } | undefined {
+	const address = visitorIP(request);
+	if (!address || address.length > IP_MAX) return undefined;
+	return IPV4.test(address) || isIPv6(address) ? { ip_address: address } : undefined;
+}
+
 /**
  * The envelope a report is sent as: the envelope header, the item header,
  * and the event, one JSON document to a line. Exported for the tests.
@@ -316,6 +382,7 @@ export function buildEnvelope(
 	const release = options.release ?? environmentValue("VERCEL_GIT_COMMIT_SHA");
 	const environment = options.environment ?? environmentValue("VERCEL_ENV");
 	const request = requestOf(options.request);
+	const user = userOf(options.request);
 	const event = {
 		event_id: id,
 		timestamp: now.getTime() / 1000,
@@ -326,6 +393,7 @@ export function buildEnvelope(
 		...(environment ? { environment } : {}),
 		tags: { runtime: runtime(), ...options.tags },
 		...(request ? { request } : {}),
+		...(user ? { user } : {}),
 		exception: { values: exceptionsOf(error) },
 	};
 	const header = { event_id: id, sent_at: now.toISOString(), dsn, sdk: SDK };
@@ -624,6 +692,13 @@ const SEP = "[\\s./\\u2010-\\u2015\\u2212-]";
 
 /** One part of a dotted IPv4 address, 0 to 255. */
 const OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+
+/**
+ * A dotted IPv4 address, each part 0 to 255 with no leading zero: the shape
+ * a report's visitor address must have (`userOf`). Declared here, below
+ * `OCTET`, since a module's constants are made in order.
+ */
+const IPV4 = new RegExp(`^(?:${OCTET}\\.){3}${OCTET}$`);
 
 /**
  * A date written with its day and month as one or two digits and the same

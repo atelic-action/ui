@@ -132,7 +132,10 @@ describe("relay", () => {
 		const email = scripted("email", delivered);
 		const crm = scripted("crm", down(new Error("crm answered 503")));
 		const running = relay(SUBMISSION, [email, crm], {
-			request: new Request("http://localhost/api/contact?x=1", { method: "POST" }),
+			request: new Request("http://localhost/api/contact?x=1", {
+				method: "POST",
+				headers: { "x-forwarded-for": "192.0.2.77" },
+			}),
 			tags: { route: "contact" },
 		});
 		await vi.advanceTimersByTimeAsync(1000);
@@ -145,6 +148,7 @@ describe("relay", () => {
 
 		const sent = await reports();
 		expect(sent).toHaveLength(1);
+		expect(sent[0]?.event.user).toEqual({ ip_address: "192.0.2.77" });
 		expect(sent[0]?.event.tags).toEqual({
 			runtime: "node",
 			route: "contact",

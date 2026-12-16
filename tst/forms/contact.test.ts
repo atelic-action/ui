@@ -11,7 +11,7 @@ import {
 import { turnstileGuard } from "../../src/forms/guard";
 import { DEFAULT_RECEIPT_NOTE } from "../../src/forms/receipt";
 import { type DestinationResult, down, refused, type Submission } from "../../src/forms/relay";
-import { attributesOf, isLogEnvelope, logsIn, type SentLog } from "./ingest";
+import { attributesOf, isLogEnvelope, logsIn, reportEventsIn, type SentLog } from "./ingest";
 
 const FROM = "Summit Movement Studio <forms@example.com>";
 /** The endpoint with the wait between tries cut to a millisecond, so a down destination's second try needs no clock. */
@@ -1948,5 +1948,64 @@ describe("the guard and the receipt", () => {
 				}),
 			).toThrow('"turnstile" is a key the endpoint reads for itself');
 		});
+	});
+});
+
+describe("the visitor's address in a report", () => {
+	const DSN = "https://abc@o1.ingest.us.sentry.io/1";
+	const INGEST = "https://o1.ingest.us.sentry.io/api/1/envelope/";
+
+	beforeEach(() => {
+		vi.stubEnv("RESEND_API_KEY", "re_test_key");
+		vi.stubEnv("SENTRY_DSN", "");
+		vi.stubEnv("VITE_SENTRY_DSN", DSN);
+		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.unstubAllGlobals();
+	});
+
+	/** A submission whose guard cannot answer and whose CRM is down, so two reports go out. */
+	async function submit(headers: Record<string, string>) {
+		const handler = createContact({
+			from: FROM,
+			retryWaitMs: 1,
+			guard: {
+				name: "test",
+				tokenKey: "turnstile",
+				check: async () => ({ status: "unanswered", cause: new Error("the check could not run") }),
+			},
+			destinations: [{ name: "crm", send: async () => down(new Error("crm answered 503")) }],
+		});
+		const response = await handler(
+			new Request("http://localhost/api/contact", {
+				method: "POST",
+				headers: { "Content-Type": "application/json", ...headers },
+				body: JSON.stringify({ ...VALID, turnstile: "token" }),
+			}),
+		);
+		expect(response.status).toBe(200);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const calls = vi.mocked(fetch).mock.calls as [unknown, RequestInit | undefined][];
+		return { reports: reportEventsIn(calls, INGEST), logs: logsIn(calls, INGEST) };
+	}
+
+	it("carries the address on the guard's report and the relay's, never on the log", async () => {
+		const { reports, logs } = await submit({ "x-forwarded-for": "198.51.100.23, 10.0.0.1" });
+		expect(reports.map((event) => (event.tags as Record<string, string>).reason)).toEqual([
+			"guard-unanswered",
+			"down",
+		]);
+		for (const event of reports) expect(event.user).toEqual({ ip_address: "198.51.100.23" });
+		expect(logs).toHaveLength(1);
+		expect(JSON.stringify(logs[0])).not.toContain("198.51.100.23");
+	});
+
+	it("sends no user when the request carries no x-forwarded-for", async () => {
+		const { reports } = await submit({ "x-real-ip": "198.51.100.23" });
+		expect(reports).toHaveLength(2);
+		for (const event of reports) expect(event).not.toHaveProperty("user");
 	});
 });
