@@ -8,7 +8,7 @@
  *   import { reportServerError, reportServerErrorLater, withErrorReporting } from "@atelic-action/ui/monitoring/server";
  *
  * Privacy: a report carries the request's method and path, and its user
- * agent, never its body, its query string, or any other header. A report
+ * agent, never its body or its query string. A report
  * made while handling a visitor's request also carries the visitor's IP
  * address as the platform saw it (`x-forwarded-for`), as Sentry's user, so
  * the report names the visitor rather than the function that sent it

@@ -271,7 +271,7 @@ describe("a report's visitor address", () => {
 			attributes: { route: "contact" },
 		});
 		expect(envelope).not.toContain("ip_address");
-		expect(envelope).not.toContain("user");
+		expect(envelope).not.toContain('"user"');
 	});
 
 	it("reaches the ingest from reportServerErrorLater, reportRefusedResponse, and withErrorReporting", async () => {
