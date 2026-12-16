@@ -28,6 +28,7 @@
  * no React, relative imports carrying `.js`.
  */
 import { within } from "../lib/within.js";
+import { visitorIP } from "../monitoring/server.js";
 
 /** What a guard made of one submission. */
 export type GuardVerdict =
@@ -136,13 +137,6 @@ function unanswered(message: string, cause?: unknown): GuardVerdict {
 		status: "unanswered",
 		cause: cause === undefined ? new Error(message) : new Error(message, { cause }),
 	};
-}
-
-/** The visitor's address as the platform saw it: the first entry of `x-forwarded-for`. */
-function visitorIP(request: Request): string | undefined {
-	const forwarded = request.headers?.get?.("x-forwarded-for");
-	const first = forwarded?.split(",")[0]?.trim();
-	return first || undefined;
 }
 
 /** The error codes of an answer, each one kept only when it is shaped like a code. */

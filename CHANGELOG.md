@@ -2,6 +2,26 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 10.22.0
+
+A Server Report Names the Visitor, Not the Function.
+
+A new field on every server report and one new export, so this is a minor release. No option, prop, or endpoint changes, and no call changes its shape.
+
+### What Every Site Sees
+
+1. A report sent from the server while handling a visitor's request (a form's function, the access gate's middleware, anything through `reportServerError`, `reportServerErrorLater`, `reportRefusedResponse`, or `withErrorReporting` with a `request`) now carries the visitor's IP address as Sentry's user, `user.ip_address`, so Sentry shows where the visitor was rather than the address of the Vercel function that posted the report. The address is the first entry of `x-forwarded-for`, as the platform saw it.
+2. The address is sent only when it is shaped like an IPv4 or IPv6 address of at most 45 characters. A report with no request (a canary run from a script, a build step), a request with no `x-forwarded-for`, or a first entry of any other shape sends no user at all. No other header is ever read for it.
+3. The one log each form submission writes is unchanged and carries no address. Browser reports are unchanged too: Sentry already records the visitor's address for those.
+
+### What a Site May Do
+
+1. Read the visitor's address from a request with `visitorIP(request)`, from `@atelic-action/ui/monitoring/server`: the first entry of `x-forwarded-for` as it was written, or undefined. The spam guard now reads it from there, with no change in what it sends Turnstile.
+
+### What a Site Must Do
+
+Nothing. A site whose privacy policy describes what its error reports hold should say that a report about a failed request may include the visitor's IP address.
+
 ## 10.21.0
 
 A Form Refuses to Send When Cloudflare Fails Its Spam Check.
