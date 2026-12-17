@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, type Mock, spyOn, waitFor, within } from "storybook/test";
-import type { TurnstileAPI, TurnstileRenderOptions } from "../../src/lib/turnstile";
 import { ScheduleRequestForm } from "../../src/sections";
 import { exampleProvider } from "../fixtures/primitives";
 import { schedule, scheduleToday } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
+import { askingOnce, failingOnce, unansweredOnce } from "../support/turnstile";
 import { pin } from "../support/viewports";
 
 /*
@@ -27,33 +27,6 @@ const posted = () =>
 	JSON.parse(String((endpoint.mock.calls[0]?.[1] as RequestInit | undefined)?.body));
 
 const onLead = fn();
-
-/**
- * A stand in for Cloudflare Turnstile on the page: the first widget fails
- * the challenge with Cloudflare's `600010`, as a headless browser does, and
- * every later one passes it, as a person's does.
- */
-const failingOnce = () => {
-	const rendered: TurnstileRenderOptions[] = [];
-	const api: TurnstileAPI = {
-		render: (_container, options) => {
-			rendered.push(options);
-			return `widget-${rendered.length}`;
-		},
-		execute: (id) => {
-			const at = Number(id.split("-")[1]) - 1;
-			const options = rendered[at];
-			if (at === 0) options?.["error-callback"]("600010");
-			else options?.callback(`token-${at + 1}`);
-		},
-		reset: () => {},
-		remove: () => {},
-	};
-	window.turnstile = api;
-	return () => {
-		delete window.turnstile;
-	};
-};
 
 const consent = {
 	text: "By checking, you agree that we may text you about your request. We never share your information for marketing. You can opt out at any time. Message and data rates apply. Consent is not a condition of purchase.",
@@ -365,6 +338,247 @@ export const ChallengeFailed: Story = {
 			await expect(onLead).toHaveBeenCalledOnce();
 		});
 	},
+};
+
+/** A request ready to send, on the last step, with the spam check on. */
+const readyToSend = {
+	guard: { siteKey: "1x00000000000000000000BB" },
+	initial: {
+		kind: "wedding",
+		material: "buttercream",
+		mode: "visit",
+		day: "2026-12-02",
+		time: "09:00",
+		...who,
+	},
+	initialStep: 2,
+} as const;
+
+/**
+ * The spam check gave no answer (here Cloudflare refused the widget with a
+ * code that is no failed challenge): no token, no send. Nothing is posted,
+ * the blocked message shows in the alert over the step, and no lead counts.
+ * The next press runs a fresh widget, which answers, and sends.
+ */
+export const CheckUnanswered: Story = {
+	beforeEach: unansweredOnce,
+	args: readyToSend,
+	play: async ({ canvas, userEvent, step }) => {
+		await step("sent, the blocked message shows and nothing is posted", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Send Request" }));
+			await expect(await canvas.findByRole("alert")).toHaveTextContent(
+				"We could not send this from your browser. Please call us instead.",
+			);
+			await expect(endpoint).not.toHaveBeenCalled();
+			await expect(onLead).not.toHaveBeenCalled();
+		});
+		await step("the next press sends with a token", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Send Request" }));
+			await waitFor(() => expect(endpoint).toHaveBeenCalledOnce());
+			await expect(posted().turnstile).toBe("token-2");
+			await expect(
+				await canvas.findByRole("heading", { name: "We have your request, Robin." }),
+			).toBeVisible();
+		});
+	},
+};
+
+/**
+ * Cloudflare doubts the visitor, so the managed widget asks them to act: its
+ * checkbox shows at the foot of the step while the request waits, and once
+ * it is ticked the request goes with its token.
+ */
+export const AskingToAct: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	play: async ({ canvas, userEvent, step }) => {
+		await step("sent, Cloudflare asks: its checkbox shows and nothing is posted", async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "Send Request" }));
+			await expect(
+				await canvas.findByRole("checkbox", { name: "Verify you are human" }),
+			).toBeVisible();
+			await new Promise((resolve) => setTimeout(resolve, 300));
+			await expect(endpoint).not.toHaveBeenCalled();
+			await expectNoSidewaysScroll();
+		});
+		await step("ticked, the request goes with its token and is received", async () => {
+			await userEvent.click(canvas.getByRole("checkbox", { name: "Verify you are human" }));
+			await waitFor(() => expect(endpoint).toHaveBeenCalledOnce());
+			await expect(posted().turnstile).toBe("token-1");
+			await expect(
+				await canvas.findByRole("heading", { name: "We have your request, Robin." }),
+			).toBeVisible();
+			await expect(onLead).toHaveBeenCalledOnce();
+		});
+	},
+};
+
+/** Refused by the spam check, with the site's words and a way to call. */
+const blockedAtTheButton = {
+	...readyToSend,
+	blockedMessage: (
+		<>
+			We could not send this from your browser. Please call us at{" "}
+			<a href="tel:+15555550142">(555) 555-0142</a>.
+		</>
+	),
+};
+
+/** Sent from the step's button, refused: where the failure lands, and how it reads. */
+const failsAtTheButton: Story["play"] = async ({ canvas, canvasElement, userEvent, step }) => {
+	const button = () => canvas.getByRole("button", { name: "Send Request" });
+	await step(
+		"sent from a button at the screen's bottom edge, the failure shows as an alert",
+		async () => {
+			// At once, not with the page's smooth scroll; the phone's bar is fixed there already.
+			button().scrollIntoView({ block: "end", behavior: "instant" });
+			await userEvent.click(button());
+			await expect(await canvas.findByRole("alert")).toHaveTextContent(/Please call us at/);
+			await expect(endpoint).not.toHaveBeenCalled();
+		},
+	);
+	await step("it sits under the fields, right over the button that sent", async () => {
+		const failure = canvas.getByRole("alert").getBoundingClientRect();
+		const fields = canvas.getByLabelText("First name").getBoundingClientRect();
+		await expect(failure.top).toBeGreaterThan(fields.bottom);
+		// On a phone the step's own button hides and the bar's twin, fixed over
+		// the foot of the screen, sends: the next step holds the failure clear of it.
+		const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+		if (bar && getComputedStyle(bar).position === "fixed") return;
+		const below = button().getBoundingClientRect();
+		await expect(failure.bottom).toBeLessThanOrEqual(below.top);
+		await expect(below.top - failure.bottom).toBeLessThanOrEqual(32);
+	});
+	await step("it is in view, clear of the phone's bar", async () => {
+		await waitFor(() => {
+			const failure = canvas.getByRole("alert").getBoundingClientRect();
+			const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+			const floor =
+				bar && getComputedStyle(bar).position === "fixed"
+					? bar.getBoundingClientRect().top
+					: window.innerHeight;
+			expect(failure.top).toBeGreaterThanOrEqual(0);
+			expect(failure.bottom).toBeLessThanOrEqual(floor);
+			// Where the step's own button shows, it stays in view under the failure.
+			if (floor === window.innerHeight) {
+				expect(button().getBoundingClientRect().bottom).toBeLessThanOrEqual(floor);
+			}
+		});
+	});
+	await step("its phone link reads as a link: underlined", async () => {
+		const link = within(canvas.getByRole("alert")).getByRole("link", { name: "(555) 555-0142" });
+		await expect(getComputedStyle(link).textDecorationLine).toContain("underline");
+		await expectNoSidewaysScroll();
+	});
+};
+
+/**
+ * A send's failure shows under the fields, directly over the step's button
+ * where the visitor pressed, and is brought into view when any of it is off
+ * screen. A link inside it is underlined.
+ */
+export const FailureOverTheButton: Story = {
+	beforeEach: failingOnce,
+	args: blockedAtTheButton,
+	play: failsAtTheButton,
+};
+
+/**
+ * The same on the narrowest phone, sent from the bar at the foot of the
+ * screen: the failure is brought into view clear of the bar over it.
+ */
+export const FailureOverTheButtonSmallPhone: Story = {
+	beforeEach: failingOnce,
+	args: blockedAtTheButton,
+	globals: pin("smallPhone"),
+	play: failsAtTheButton,
+};
+
+/** Where the screen ends for what the page draws: the phone's bar, or the bottom edge. */
+function floorOf(canvasElement: HTMLElement): number {
+	const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+	return bar && getComputedStyle(bar).position === "fixed"
+		? bar.getBoundingClientRect().top
+		: window.innerHeight;
+}
+
+/** Sent, Cloudflare asks: where its widget sits, and that the visitor is shown it. */
+const asksOutOfSight: Story["play"] = async ({ canvas, canvasElement, userEvent, step }) => {
+	const button = () => canvas.getByRole("button", { name: "Send Request" });
+	await step("sent from a button at the screen's bottom edge", async () => {
+		// At once, not with the page's smooth scroll; the phone's bar is fixed there already.
+		button().scrollIntoView({ block: "end", behavior: "instant" });
+		await userEvent.click(button());
+	});
+	const container = async () =>
+		(await canvas.findByRole("checkbox", { name: "Verify you are human" })).closest(
+			".contact-guard",
+		) as HTMLElement;
+	await step("the widget sits under the fields and over the step's buttons", async () => {
+		const widget = await container();
+		const fields = canvas.getByLabelText("First name").closest("form") as HTMLElement;
+		const actions = canvasElement.querySelector(".stf-actions") as HTMLElement;
+		await expect(fields.contains(widget)).toBe(true);
+		await expect(
+			widget.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+	await step("its checkbox is brought fully into view, clear of the phone's bar", async () => {
+		const widget = await container();
+		await waitFor(() => {
+			const box = widget.getBoundingClientRect();
+			expect(box.height).toBeGreaterThan(0);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(floorOf(canvasElement));
+		});
+		await expect(endpoint).not.toHaveBeenCalled();
+		await expectNoSidewaysScroll();
+	});
+	await step("ticked, the request goes with its token", async () => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Verify you are human" }));
+		await waitFor(() => expect(endpoint).toHaveBeenCalledOnce());
+		await expect(posted().turnstile).toBe("token-1");
+	});
+};
+
+/**
+ * Cloudflare asks a doubted visitor to act while its widget, at the foot of
+ * the step's fields, is out of sight: the form brings it into view once it
+ * has its height, so the visitor sees the checkbox the request waits on.
+ */
+export const AskingOutOfSight: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	decorators: [
+		(Story) => (
+			<>
+				<div style={{ height: "100vh" }} />
+				<Story />
+				<div style={{ height: "100vh" }} />
+			</>
+		),
+	],
+	play: asksOutOfSight,
+};
+
+/**
+ * The same on a phone, where the step's button is the bar's, fixed over the
+ * foot of the screen and over the widget at the end of a long step: the
+ * widget is brought into view above the bar.
+ */
+export const AskingOutOfSightPhone: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	globals: pin("phone"),
+	play: asksOutOfSight,
+};
+
+/** The same on the narrowest phone. */
+export const AskingOutOfSightSmallPhone: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	globals: pin("smallPhone"),
+	play: asksOutOfSight,
 };
 
 /** A tablet: one column, the summary in the bar at the foot of the screen. */

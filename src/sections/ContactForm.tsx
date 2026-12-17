@@ -27,9 +27,16 @@ import {
 import { type GooglePlacesOptions, googlePlacesProvider } from "../lib/googlePlaces";
 import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/honeypot";
 import { newTabProps } from "../lib/newTabProps";
+import { revealInView } from "../lib/revealInView";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { challengeRefusal, TurnstileChallengeFailed, useTurnstile } from "../lib/turnstile";
+import {
+	challengeRefusal,
+	challengeUnanswered,
+	TurnstileChallengeFailed,
+	type TurnstileTheme,
+	useTurnstile,
+} from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
 import {
 	type AddressParts,
@@ -122,7 +129,10 @@ export interface ContactFormConsent {
 
 /** What `onError` is told of a failed send beside the endpoint's words. */
 export interface ContactFormFailure {
-	/** Stopped as a bot's: a 403 from the guard, a rate limit's 429, or a challenge Cloudflare failed. */
+	/**
+	 * Stopped as a bot's: a 403 from the guard, a rate limit's 429, or a
+	 * spam check that failed or gave no answer, which posts nothing.
+	 */
 	blocked: boolean;
 }
 
@@ -199,8 +209,10 @@ export interface ContactFormProps {
 	 * answer not named below (a 502, a 500).
 	 * A 400 shows the endpoint's own words for what to fix in its place,
 	 * since trying again would not help, and a send stopped as a bot's (a
-	 * 403 from the guard, any 429, or a challenge Cloudflare failed) shows
-	 * `blockedMessage`.
+	 * 403 from the guard, any 429, or a spam check that failed or gave no
+	 * answer) shows `blockedMessage`. Whichever it is shows right over the
+	 * send button, where the visitor is looking, and is scrolled into view
+	 * when any of it is out of view (11.0.0).
 	 */
 	errorMessage?: string;
 	/**
@@ -209,8 +221,8 @@ export interface ContactFormProps {
 	 * the endpoint's own words when it refused what was written (a field over
 	 * its limit), which are the visitor's to read, and nothing otherwise.
 	 * The second argument says whether the send was stopped as a bot's
-	 * (`blocked`: a 403 from the guard, a rate limit's 429, or a challenge
-	 * Cloudflare failed, which posts nothing), so a site
+	 * (`blocked`: a 403 from the guard, a rate limit's 429, or a spam check
+	 * that failed or gave no answer, which posts nothing), so a site
 	 * that shows failures itself can say "call us instead" rather than "try
 	 * again" (9.2.0). The form's own message still shows unless
 	 * `inlineError` is false. A throw from it is swallowed.
@@ -227,8 +239,9 @@ export interface ContactFormProps {
 	/**
 	 * Called once for each human submission the endpoint accepted: never on a
 	 * press of the button, a failed send, a spam trap the endpoint drops (a
-	 * filled trap sent with no guard token; one sent with a token may be
-	 * passed and delivered, and counts), or the mailto handoff. Defaults to the GA4 `generate_lead` event with
+	 * filled trap sent with no guard token, which only a form running no
+	 * check sends; one sent with a token may be passed and delivered, and
+	 * counts), or the mailto handoff. Defaults to the GA4 `generate_lead` event with
 	 * `form_name: "contact"`, a silent no op on a page without the Google tag.
 	 * It is passed nothing, so no personal data can ride along.
 	 */
@@ -272,37 +285,49 @@ export interface ContactFormProps {
 	/**
 	 * The spam check, Cloudflare Turnstile, by the widget's site key (9.2.0).
 	 * The script loads once, on the form's first focus, never with the page;
-	 * the widget renders into a container the form owns, and its type,
-	 * invisible, is set where the widget is made in Cloudflare. The challenge
-	 * runs at submit, waiting for a script still loading, its token is posted
-	 * as `turnstile`, and the widget is reset after every submit, since a
-	 * token is good once. When the thanks replaces the form and a new form
-	 * comes back on "send another", the old widget is removed and a new one
-	 * rendered. A challenge Cloudflare failed (its `300***` and `600***` codes, bot
-	 * behavior detected) is refused (10.21.0): nothing is posted, the form
-	 * shows `blockedMessage` and stays usable, `onError` is told it was
-	 * blocked, no lead is counted, and it is reported once through
-	 * `reportError`, under the `handled` kind, as the spam check failing
-	 * and the message not sent, with the code. A check that could not run
-	 * (the script fails to load, the widget errors with any other code, the
-	 * browser cannot run it, no token in ten seconds) is reported once
-	 * under the `handled` kind in other words, and the message is sent all
-	 * the same with an empty token, which the endpoint delivers unchecked,
-	 * so a visitor is never stopped by a check that could not run and sees
-	 * the ordinary thanks. An error the widget raised before the submit (a
-	 * site key or a domain Cloudflare refuses, or a failed challenge) fails
-	 * the next submit at once rather than after the ten seconds, by the same
-	 * rule. A widget that failed a submit, for any reason but a browser that
-	 * cannot run the challenge at all, is dropped, so the next focus or
-	 * submit renders a fresh one, and a token that arrives late from a
-	 * dropped widget is ignored. It runs only when the form posts to an
-	 * `endpoint`; with the mail handoff alone it does nothing.
+	 * the widget renders into a container the form owns, beside the send
+	 * button. The widget is made in Cloudflare in managed mode and rendered
+	 * to show only when Cloudflare asks the visitor to act (11.0.0): most
+	 * visitors see nothing, and one it doubts gets a checkbox to click while
+	 * the form stays in its sending state. The challenge runs at submit,
+	 * waiting for a script still loading, its token is posted as `turnstile`,
+	 * and the widget is reset after every submit, since a token is good once.
+	 * When the thanks replaces the form and a new form comes back on "send
+	 * another", the old widget is removed and a new one rendered.
+	 *
+	 * No token, no send (11.0.0). A challenge Cloudflare failed (its `300***`
+	 * and `600***` codes, bot behavior detected) and a check that gave no
+	 * answer (the script fails to load, the widget errors with any other
+	 * code, the browser cannot run it, no token in twenty seconds, or a
+	 * checkbox the visitor was shown and did not answer before Turnstile's
+	 * own timeout or two minutes) are both refused: nothing is posted, the
+	 * form shows `blockedMessage` and stays usable, `onError` is told it was
+	 * blocked, and no lead is counted. Each is reported once through
+	 * `reportError`, under the `handled` kind, as its own issue: a failed
+	 * challenge as `SpamCheckRefusal` with the code, a check with no answer
+	 * as `SpamCheckUnanswered` with its cause. Pressing send again runs a
+	 * fresh widget, so a person who hit a passing fault gets through. An
+	 * error the widget raised before the submit (a site key or a domain
+	 * Cloudflare refuses, or a failed challenge) fails the next submit at
+	 * once rather than after the twenty seconds, by the same rule. A widget that
+	 * failed a submit, for any reason but a browser that cannot run the
+	 * challenge at all, is dropped, so the next focus or submit renders a
+	 * fresh one, and a token that arrives late from a dropped widget is
+	 * ignored. It runs only when the form posts to an `endpoint`; with the
+	 * mail handoff alone it does nothing.
+	 *
+	 * `theme` picks the widget's colors when it shows: "light", "dark", or
+	 * "auto", which follows the visitor's system preference. Defaults to
+	 * "auto", Cloudflare's own default; a site whose form sits on a light card
+	 * sets "light" so a visitor who prefers dark is not shown a dark checkbox
+	 * on it (11.0.0).
 	 */
-	guard?: { siteKey: string };
+	guard?: { siteKey: string; theme?: TurnstileTheme };
 	/**
 	 * The site's words for a send stopped as a bot's: the endpoint's guard
 	 * refused it (a 403), a platform's rate limit stopped it (a 429), or the
-	 * form refused it after Cloudflare failed the challenge (10.21.0), with
+	 * form refused it because the spam check failed (10.21.0) or gave no
+	 * answer (11.0.0), with
 	 * the way to reach the business instead, such as its phone link. A
 	 * neutral default (9.2.0).
 	 */
@@ -445,9 +470,10 @@ export function ContactForm({
 	// The check runs only on a send to the endpoint; the mail handoff alone
 	// posts nothing a token could go with, so it loads nothing.
 	const checking = endpoint ? guard : undefined;
-	const turnstile = useTurnstile(checking?.siteKey);
+	const turnstile = useTurnstile(checking?.siteKey, checking?.theme);
 	const formRef = useRef<HTMLFormElement>(null);
 	const thanksRef = useRef<HTMLDivElement>(null);
+	const failureRef = useRef<HTMLSpanElement>(null);
 	// The id of this fill, held across a resubmit of the same words and let
 	// go once a send goes through (lib/submissionId says why).
 	const held = useRef<HeldSubmission | null>(null);
@@ -470,6 +496,18 @@ export function ContactForm({
 		}
 		if (focusOn) setFocusOn(null);
 	}, [focusOn, splitName]);
+
+	// A send that failed shows its words over the send button; when any of
+	// them is out of view (a long message, a short screen), they are brought
+	// into it, with the button under them where the two fit on the screen,
+	// so the visitor can press again without hunting for it. Each failure is
+	// a fresh one, since a send puts the status back to sending first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: new words in the failure (blocked, the endpoint's refusal) are a new failure to bring into view
+	useLayoutEffect(() => {
+		if (status !== "failed") return;
+		const button = formRef.current?.querySelector<HTMLElement>(':scope > button[type="submit"]');
+		revealInView(failureRef.current, button);
+	}, [status, blocked, refusal]);
 
 	// A refused field says so and why: aria-invalid, and its message as its
 	// description, only while it is refused.
@@ -580,30 +618,25 @@ export function ContactForm({
 		setBlocked(false);
 		let refused: string | undefined;
 		let stopped = false;
-		// The spam check's token. A challenge Cloudflare failed sends nothing:
-		// the visitor sees the blocked message and may press send again, on a
-		// fresh widget. A check that cannot run is reported and the message
-		// goes without a token: the endpoint lets it through, unvouched, so a
-		// lead is never lost to a check that did not load.
+		// The spam check's token. No token, no send: a challenge Cloudflare
+		// failed and a check that gave no answer both post nothing, each
+		// reported as its own issue. The visitor sees the blocked message and
+		// may press send again, on a fresh widget.
 		let token = "";
 		try {
 			if (checking) {
 				try {
 					token = await turnstile.token();
 				} catch (error) {
-					if (error instanceof TurnstileChallengeFailed) {
-						reportError(challengeRefusal("Contact form", "message", error), "handled");
-						stopped = true;
-						setBlocked(true);
-						throw error;
-					}
 					reportError(
-						new Error(
-							`Contact form: the spam check could not run, and the message was sent without it: ${error instanceof Error ? error.message : String(error)}`,
-							{ cause: error },
-						),
+						error instanceof TurnstileChallengeFailed
+							? challengeRefusal("Contact form", "message", error)
+							: challengeUnanswered("Contact form", "message", error),
 						"handled",
 					);
+					stopped = true;
+					setBlocked(true);
+					throw error;
 				}
 			}
 			const content = contactFormBody(values, shape);
@@ -671,7 +704,8 @@ export function ContactForm({
 		// The conversion: only a relay the endpoint accepted counts, never a
 		// press of the button, a failed send, or a spam trap the endpoint drops
 		// (which it answers with the same success so the bot never learns): a
-		// filled trap with no token. A filled trap sent with a token may be a
+		// filled trap with no token, which a form that checks never sends. A
+		// filled trap sent with a token may be a
 		// person the guard passes, whose autofill filled it, so it counts. No
 		// personal data rides along. It sits outside the send's own try: a lead
 		// event that throws is no reason to tell the visitor a message that was
@@ -732,14 +766,12 @@ export function ContactForm({
 			onFocus={checking ? turnstile.prepare : undefined}
 			noValidate
 		>
-			{/* One shot status: the thanks or the failure is announced once when it
-			    appears (Component Rules 14). The region is always drawn, so a screen
-			    reader is already watching it when the words arrive. */}
+			{/* One shot status: the thanks is announced once when it appears
+			    (Component Rules 14). The region is always drawn, so a screen
+			    reader is already watching it when the words arrive. A failure has
+			    its own, over the send button. */}
 			<output className="form-status">
 				{status === "sent" && <span className="form-success">{successMessage}</span>}
-				{status === "failed" && (inlineError || !onError) && (
-					<span className="form-error">{blocked ? blockedMessage : (refusal ?? errorMessage)}</span>
-				)}
 			</output>
 			{errorSummary && refusedCount > 0 && (
 				<div className="form-alert" role="alert">
@@ -951,8 +983,24 @@ export function ContactForm({
 				<input id={idOf(TRAP_FIELD)} name={TRAP_FIELD} {...TRAP_INPUT_PROPS} />
 			</div>
 			{/* The spam check's widget, rendered here by the script once it loads.
-			    The widget made for the form is invisible, so nothing shows. */}
-			{checking && <div ref={turnstile.containerRef} className="contact-guard" />}
+			    It shows nothing unless Cloudflare asks the visitor to act, and
+			    then its checkbox sits right over the send button. */}
+			{checking && (
+				<div
+					ref={turnstile.containerRef}
+					className={turnstile.asking ? "contact-guard is-asking" : "contact-guard"}
+				/>
+			)}
+			{/* A send's failure, right over the send button where the visitor is
+			    looking (11.0.0), in its own one shot status region, drawn always
+			    as the thanks' is, and brought into view when any of it is not. */}
+			<output className="form-status">
+				{status === "failed" && (inlineError || !onError) && (
+					<span ref={failureRef} className="form-error">
+						{blocked ? blockedMessage : (refusal ?? errorMessage)}
+					</span>
+				)}
+			</output>
 			<Button type="submit" size="lg" arrow style={{ width: "100%" }}>
 				{status === "sending" ? labels.sending : labels.submit}
 			</Button>

@@ -392,7 +392,7 @@ describe("ContactForm with the opt in fields", () => {
 		change("Email", "robin@example.com");
 		change("Message", "Hi");
 		send();
-		await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Thank you."));
+		await waitFor(() => expect(screen.getAllByRole("status")[0]).toHaveTextContent("Thank you."));
 		expect(screen.getByRole("button", { name: /Send Message/ })).toBeInTheDocument();
 	});
 

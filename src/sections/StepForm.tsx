@@ -8,6 +8,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { revealInView } from "../lib/revealInView";
 import { PhoneLink } from "../primitives/PhoneLink";
 import type { Phone } from "../types";
 
@@ -79,6 +80,15 @@ export interface StepFormProps {
 	children: ReactNode;
 	/** A notice over the step, such as the count of fields to fix. */
 	alert?: ReactNode;
+	/**
+	 * A send's failure, such as the words for a send stopped as a bot's:
+	 * drawn under the step's fields, right over the step's button where the
+	 * visitor is looking, announced as an alert, and scrolled into view when
+	 * any of it is out of view, the bar at a phone's foot counted as out of
+	 * view, with the step's buttons under it where the two fit (11.0.0).
+	 * None by default.
+	 */
+	failure?: ReactNode;
 	/** The summary's rows, beside the step from 900px and in the phone's sheet. */
 	summary: StepFormSummaryRow[];
 	/** The standing line under the summary: what the business promises once this is sent. */
@@ -130,6 +140,7 @@ export function StepForm({
 	lead,
 	children,
 	alert,
+	failure,
 	summary,
 	promise,
 	sentence,
@@ -142,6 +153,8 @@ export function StepForm({
 	const formId = useId();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const titleRef = useRef<HTMLDivElement>(null);
+	const failureRef = useRef<HTMLDivElement>(null);
+	const actionsRef = useRef<HTMLDivElement>(null);
 	const sheetRef = useRef<HTMLDialogElement>(null);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const shownStep = useRef(current);
@@ -154,6 +167,14 @@ export function StepForm({
 		const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 		rootRef.current?.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
 	}, [current]);
+
+	// A failure is brought into view when any of it is out of view, with the
+	// step's buttons under it where the two fit on the screen. It runs after
+	// the step's own move above, so a failure that sends the visitor back to
+	// a step is the thing they are shown.
+	useEffect(() => {
+		if (failure) revealInView(failureRef.current, actionsRef.current);
+	}, [failure]);
 
 	// The sheet is the platform's modal dialog: it traps focus, Escape closes
 	// it, and focus goes back to the bar's summary when it does.
@@ -259,7 +280,13 @@ export function StepForm({
 					{children}
 				</form>
 
-				<div className="stf-actions">
+				{failure && (
+					<div ref={failureRef} className="form-error" role="alert">
+						{failure}
+					</div>
+				)}
+
+				<div ref={actionsRef} className="stf-actions">
 					{current > 0 && (
 						<button type="button" className="stf-back" onClick={onBack} disabled={busy}>
 							{labels.back}
@@ -298,7 +325,14 @@ export function StepForm({
 						>
 							<span>
 								<strong>{what}</strong>
-								{when && <em>{when}</em>}
+								{/* A space between the two lines, which draws nothing between
+								    blocks but keeps the button's text in its name. */}
+								{when && (
+									<>
+										{" "}
+										<em>{when}</em>
+									</>
+								)}
 							</span>
 							<ChevronUp aria-hidden="true" size={18} strokeWidth={2.25} />
 						</button>

@@ -1,12 +1,16 @@
-import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { revealOnceDrawn } from "./revealInView";
 
 /**
  * Cloudflare Turnstile in the browser, for the contact form's guard. The
  * script loads once, on demand (the form asks on its first focus, never at
  * render), and the widget is rendered explicitly into a container the form
- * owns, run only when the form asks for a token at submit. Whether it shows
- * anything is the widget's type, set where the widget is made in Cloudflare;
- * the form's is invisible.
+ * owns, run only when the form asks for a token at submit. The widget is
+ * made in Cloudflare in managed mode and rendered with the appearance
+ * `interaction-only` (11.0.0): most visitors never see it, and one Cloudflare
+ * doubts is shown a checkbox to click in the form's container, beside the
+ * send button. A widget still made invisible keeps working, and never shows
+ * anything.
  *
  * Nothing here touches `window` or `document` at module scope or during a
  * render, so the form prerenders.
@@ -16,15 +20,28 @@ import { type RefObject, useCallback, useEffect, useRef } from "react";
 export const TURNSTILE_SCRIPT_URL =
 	"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-/** The longest a submit waits for a token, the script's load included. */
-export const TOKEN_WAIT_MS = 10_000;
+/**
+ * The longest a submit waits for a token from a challenge that asks nothing
+ * of the visitor, the script's load included: twenty seconds (11.0.0, ten
+ * before), since a check that gives no answer now refuses the send, and in a
+ * cold browser on a slow connection the script alone can take five.
+ */
+export const TOKEN_WAIT_MS = 20_000;
+
+/**
+ * The longest a submit waits once Cloudflare asks the visitor to act: from
+ * the moment the checkbox shows, the twenty second clock stops, since a person
+ * needs time to see it and click, and this ceiling takes over. The wait ends
+ * sooner on the token, an error, or Turnstile's own timeout or expiry.
+ */
+export const INTERACTIVE_WAIT_MS = 120_000;
 
 /**
  * Whether Cloudflare's error code says the visitor failed the challenge:
  * the `300***` and `600***` families, which Cloudflare lists alike as a
  * challenge failure with bot behavior detected. Every other code (a site
  * key or a domain refused, a timeout, a page that could not load the
- * widget) says the check could not run, and stays that.
+ * widget) says the check gave no answer, and stays that.
  */
 export function isFailedChallengeCode(code: string): boolean {
 	return /^[36]00\d{3}$/.test(code);
@@ -32,7 +49,8 @@ export function isFailedChallengeCode(code: string): boolean {
 
 /**
  * The rejection of a challenge Cloudflare failed, carrying its code. A form
- * refuses to send on this one and sends unchecked on every other rejection.
+ * refuses to send on this one and on every other rejection alike, and
+ * reports the two apart.
  */
 export class TurnstileChallengeFailed extends Error {
 	/** Cloudflare's error code, such as `600010`. */
@@ -48,7 +66,7 @@ export class TurnstileChallengeFailed extends Error {
 /**
  * What a form reports of a send a failed challenge stopped: its own words
  * and its own name, `SpamCheckRefusal`, so it groups as a different issue
- * from the report of a check that could not run, and carries the code.
+ * from the report of a check that gave no answer, and carries the code.
  * `form` names the form ("Contact form"), `what` the thing not sent
  * ("message").
  */
@@ -65,15 +83,52 @@ export function challengeRefusal(
 	return report;
 }
 
+/**
+ * What a form reports of a send stopped because the check gave no answer
+ * (11.0.0): no token in time, a script that did not load, a widget that
+ * errored with a code other than a failed challenge's, a browser that cannot
+ * run it, or a challenge the visitor was asked to answer and did not. Its
+ * own name, `SpamCheckUnanswered`, keeps it a different issue from
+ * `challengeRefusal`'s, in words of the same shape. `form` and `what` are as
+ * there; `cause` is the rejection `token` gave.
+ */
+export function challengeUnanswered(form: string, what: string, cause: unknown): Error {
+	const said = cause instanceof Error ? cause.message : String(cause);
+	const report = new Error(
+		`${form}: the spam check gave no answer, and the ${what} was not sent: ${said}`,
+		{ cause },
+	);
+	report.name = "SpamCheckUnanswered";
+	return report;
+}
+
+/**
+ * The widget's colors when it shows: "light", "dark", or "auto", which
+ * follows the visitor's system preference and is Cloudflare's default.
+ */
+export type TurnstileTheme = "light" | "dark" | "auto";
+
 /** The options `turnstile.render` is handed, the ones the form sets. */
 export interface TurnstileRenderOptions {
 	sitekey: string;
 	/** Run the challenge only when `execute` is called. */
 	execution: "execute";
+	/** Show the widget only when Cloudflare asks the visitor to act. */
+	appearance: "interaction-only";
+	/** The widget's colors when it shows. */
+	theme: TurnstileTheme;
 	callback: (token: string) => void;
 	/** Handed Cloudflare's error code; answering true says the page handled it. */
 	"error-callback": (code: string) => boolean;
 	"unsupported-callback": () => void;
+	/** The challenge is about to ask the visitor to act: the checkbox shows. */
+	"before-interactive-callback": () => void;
+	/** The challenge has left its interactive step. */
+	"after-interactive-callback": () => void;
+	/** The visitor was asked to act and did not, within Cloudflare's time. */
+	"timeout-callback": () => void;
+	/** The token expired before it was used. */
+	"expired-callback": () => void;
 }
 
 /** The slice of Turnstile's API the form calls. Named here so a test can stand in for it. */
@@ -143,18 +198,31 @@ export interface Turnstile {
 	 * Runs the challenge and resolves with its token. Waits for a load still
 	 * in flight. Rejects with a `TurnstileChallengeFailed` when Cloudflare
 	 * failed the challenge (a `300***` or `600***` code, at the submit or
-	 * raised before it), and with a plain error when the check could not run: the script
-	 * fails to load, the widget errors with any other code, the browser
-	 * cannot run it, or no token arrives within `TOKEN_WAIT_MS`.
+	 * raised before it), and with a plain error when the check gave no
+	 * answer: the script fails to load, the widget errors with any other
+	 * code, the browser cannot run it, no token arrives within
+	 * `TOKEN_WAIT_MS`, or, once Cloudflare asked the visitor to act, none
+	 * arrives before Turnstile's own timeout or expiry or `INTERACTIVE_WAIT_MS`.
 	 */
 	token: () => Promise<string>;
 	/** Spends the token: a token is good once, so the form resets after every submit. */
 	reset: () => void;
+	/**
+	 * Whether Cloudflare is asking the visitor to act, from the moment the
+	 * checkbox shows until the wait on it ends, so the form can make room
+	 * for it. False whenever the widget shows nothing. As it turns true, the
+	 * hook brings the container into view, once the widget has its height,
+	 * so a checkbox drawn below the screen or under a bar fixed over its
+	 * foot is seen; the container's scroll margins say what counts as clear.
+	 */
+	asking: boolean;
 }
 
 interface Waiter {
 	resolve: (token: string) => void;
 	reject: (error: Error) => void;
+	/** Stops the twenty second clock and starts the ceiling on an interactive challenge. */
+	interactive: () => void;
 }
 
 function asError(error: unknown): Error {
@@ -163,17 +231,22 @@ function asError(error: unknown): Error {
 
 /**
  * Turnstile for one form, by its site key; with none, `prepare` does
- * nothing and `token` refuses. The widget is removed when the form leaves
+ * nothing and `token` refuses. `theme` is handed to the widget as it is
+ * rendered, "auto" when left out. The widget is removed when the form leaves
  * the page. `token` tells the form's two cases apart: a challenge Cloudflare
- * failed rejects with `TurnstileChallengeFailed`, which the form refuses to
- * send on, and a check that could not run rejects with any other error,
- * which the form reports and sends past without a token.
+ * failed rejects with `TurnstileChallengeFailed`, and a check that gave no
+ * answer rejects with any other error. The form refuses to send on both,
+ * and reports them as two issues.
  */
-export function useTurnstile(siteKey: string | undefined): Turnstile {
+export function useTurnstile(
+	siteKey: string | undefined,
+	theme: TurnstileTheme = "auto",
+): Turnstile {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const widget = useRef<Promise<{ api: TurnstileAPI; id: string }> | null>(null);
 	const waiting = useRef<Waiter | null>(null);
 	const unsupported = useRef(false);
+	const [asking, setAsking] = useState(false);
 	/**
 	 * An error the widget raised while no submit was waiting (a site key
 	 * Cloudflare refuses, a domain it does not allow, at render, or a failed
@@ -226,6 +299,12 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 		}
 		live.current += 1;
 		const generation = live.current;
+		/** Rejects the submit waiting on this widget, if one is. */
+		const fail = (error: Error) => {
+			const waiter = waiting.current;
+			waiting.current = null;
+			waiter?.reject(error);
+		};
 		const made = loadTurnstile().then((api) => {
 			const container = containerRef.current;
 			if (gone.current || !container) {
@@ -237,6 +316,8 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 			const id = api.render(container, {
 				sitekey: siteKey,
 				execution: "execute",
+				appearance: "interaction-only",
+				theme,
 				callback: (token) => {
 					if (live.current !== generation) return;
 					raised.current = null;
@@ -258,9 +339,23 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 				"unsupported-callback": () => {
 					if (live.current !== generation) return;
 					unsupported.current = true;
-					const waiter = waiting.current;
-					waiting.current = null;
-					waiter?.reject(new Error("This browser cannot run the Turnstile challenge"));
+					fail(new Error("This browser cannot run the Turnstile challenge"));
+				},
+				"before-interactive-callback": () => {
+					if (live.current !== generation) return;
+					setAsking(true);
+					waiting.current?.interactive();
+				},
+				// Leaving the interactive step changes nothing: the token or an
+				// error follows, and the ceiling still bounds the wait.
+				"after-interactive-callback": () => {},
+				"timeout-callback": () => {
+					if (live.current !== generation) return;
+					fail(new Error("The visitor did not answer the Turnstile challenge in time"));
+				},
+				"expired-callback": () => {
+					if (live.current !== generation) return;
+					fail(new Error("The Turnstile token expired before the form sent it"));
 				},
 			});
 			if (!id) throw new Error("Turnstile rendered no widget");
@@ -272,7 +367,7 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 			if (widget.current === made) widget.current = null;
 		});
 		widget.current = made;
-	}, [siteKey, drop]);
+	}, [siteKey, theme, drop]);
 
 	const token = useCallback((): Promise<string> => {
 		prepare();
@@ -280,17 +375,22 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 		if (!made) return Promise.reject(new Error("Turnstile has no site key"));
 		return new Promise<string>((resolve, reject) => {
 			let done = false;
+			const noToken = () =>
+				waiter.reject(new Error(`Turnstile sent no token within ${TOKEN_WAIT_MS} ms`));
+			let timer = setTimeout(noToken, TOKEN_WAIT_MS);
 			const waiter: Waiter = {
 				resolve: (value) => {
 					if (done) return;
 					done = true;
 					clearTimeout(timer);
+					setAsking(false);
 					resolve(value);
 				},
 				reject: (error) => {
 					if (done) return;
 					done = true;
 					clearTimeout(timer);
+					setAsking(false);
 					if (waiting.current === waiter) waiting.current = null;
 					// A widget that failed a submit is dropped, so the next focus or
 					// submit renders a fresh one; a browser that cannot run the
@@ -298,11 +398,20 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 					if (!unsupported.current && widget.current === made) drop();
 					reject(error);
 				},
+				interactive: () => {
+					if (done) return;
+					clearTimeout(timer);
+					timer = setTimeout(
+						() =>
+							waiter.reject(
+								new Error(
+									`The visitor did not answer the Turnstile challenge within ${INTERACTIVE_WAIT_MS} ms`,
+								),
+							),
+						INTERACTIVE_WAIT_MS,
+					);
+				},
 			};
-			const timer = setTimeout(
-				() => waiter.reject(new Error(`Turnstile sent no token within ${TOKEN_WAIT_MS} ms`)),
-				TOKEN_WAIT_MS,
-			);
 			made.then(
 				({ api, id }) => {
 					if (done) return;
@@ -333,12 +442,20 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 					api.reset(id);
 				} catch {
 					// A widget that cannot reset stays as it is; the next submit's
-					// wait still ends at its limit, and the form sends without a token.
+					// wait still ends at its limit, and the form sends nothing.
 				}
 			},
 			() => {},
 		);
 	}, []);
+
+	// A checkbox the visitor cannot see is a wait they never end. The real
+	// widget is still at no height when it says it will ask, and has its
+	// height a frame later, so the reveal waits for it.
+	useEffect(() => {
+		if (!asking) return;
+		return revealOnceDrawn(containerRef.current);
+	}, [asking]);
 
 	useEffect(() => {
 		gone.current = false;
@@ -349,5 +466,5 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 		};
 	}, [drop]);
 
-	return { containerRef, prepare, token, reset };
+	return { containerRef, prepare, token, reset, asking };
 }

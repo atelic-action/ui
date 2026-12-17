@@ -5,7 +5,7 @@
  *
  * A check answers one of three ways. `passed`: a person, by the check's
  * lights. `failed`: the check answered no, and the endpoint refuses the
- * submission. `unanswered`: the check could not answer (no token, no
+ * submission with a 403. `unanswered`: the check could not answer (no
  * secret, no answer in time, its own fault), and the endpoint lets the
  * submission through and reports it, because a lead lost to a check that
  * could not answer costs more than a stray piece of spam. An unanswered
@@ -14,15 +14,13 @@
  * `guard` with the guard's name and `reason: "guard-unanswered"`; an unset
  * secret is reported on production alone.
  *
- * A missing token is unanswered and `quiet`: the endpoint does not report
- * a token key that arrived empty, since a real visitor whose browser could
- * not run the check was already reported by the form, and a bot that sends
- * it empty would otherwise file one report for every submission. A body
- * with no token key at all is reported on production alone
+ * A missing token is `failed` once the secret is set (11.0.0): the form
+ * never sends without one, so a submission with an empty token, or with no
+ * token key at all, was posted some other way. A body with no token key at
+ * all is also reported on production alone
  * (`reason: "guard-no-token-key"`), since the form may be running no check
- * (a guard set in the function and not on the form) or the post was made
- * directly. Either way the submission is delivered
- * unchecked, with no receipt.
+ * (a guard set in the function and not on the form), which would refuse
+ * every visitor.
  *
  * Built with the gate (`@atelic-action/ui/forms/guard`): plain TypeScript,
  * no React, relative imports carrying `.js`.
@@ -39,12 +37,9 @@ export type GuardVerdict =
 	 * The check could not answer: the submission is let through and the
 	 * cause reported. `unset` marks a cause that is a missing setting (the
 	 * secret), which is reported on the production deploy alone, as the
-	 * endpoint's other unset settings are. `quiet` marks a missing token,
-	 * which the endpoint reports only when the body carried no token key at
-	 * all (and then on production alone); an empty token the form reported
-	 * itself, from the browser.
+	 * endpoint's other unset settings are.
 	 */
-	| { status: "unanswered"; cause: Error; unset?: boolean; quiet?: boolean };
+	| { status: "unanswered"; cause: Error; unset?: boolean };
 
 /** What a guard's `check` is handed beside the token. */
 export interface GuardContext {
@@ -86,8 +81,8 @@ export interface Guard {
 	 */
 	timeoutMs?: number;
 	/**
-	 * Checks the token the form sent, empty when it sent none. Must never
-	 * throw; the endpoint takes a throw as `unanswered` all the same. A
+	 * Checks the token the form sent, empty when it sent none (an empty
+	 * token is `failed` once the guard is set up). Must never throw; the endpoint takes a throw as `unanswered` all the same. A
 	 * cause carries no token and no secret.
 	 */
 	check(token: string, context: GuardContext): Promise<GuardVerdict>;
@@ -115,7 +110,8 @@ export const TURNSTILE_PRIVACY_ADDENDUM_URL =
 /**
  * The one sentence every site's privacy policy carries once its contact
  * form runs the guard. Cloudflare allows the invisible widget only on a site
- * whose privacy policy references its Turnstile Privacy Addendum, so each
+ * whose privacy policy references its Turnstile Privacy Addendum, and the
+ * managed widget the forms now render most visitors never see either, so each
  * site's policy imports this as a paragraph of its legal document, and a
  * change here reaches every policy on its next update of this package. The
  * address is written out because a legal document's blocks are plain text.
@@ -175,13 +171,13 @@ async function verdictOf(response: Response): Promise<GuardVerdict> {
  * platform gave one, and the request's own id (`requestID`) as the
  * idempotency key (the submission's id until 9.7.0, which a resubmit now
  * keeps, so a fresh token is never checked under an earlier token's key).
- * One try, cut off at `timeoutMs`. An empty token is unanswered without a
- * call, since a form that could not load the challenge sends none and its
- * visitor is still a lead. Only a token Cloudflare itself calls bad
- * (`REFUSING_CODES`) fails; everything else (`bad-request`, which Cloudflare
+ * One try, cut off at `timeoutMs`. An empty token fails without a call
+ * (11.0.0), since the form refuses to send without one and anything else is
+ * a direct post. A token in hand fails only when Cloudflare itself calls it
+ * bad (`REFUSING_CODES`); everything else (`bad-request`, which Cloudflare
  * answers when the endpoint's own request is malformed, `internal-error`, a
  * thrown fetch, the time limit, an answer that is not 2xx or not JSON) is
- * unanswered.
+ * Cloudflare failing rather than the visitor, and unanswered.
  *
  * A local run uses Cloudflare's documented test keys, never the live ones,
  * and no deployed environment ever carries them. Site keys:
@@ -199,7 +195,7 @@ async function verdictOf(response: Response): Promise<GuardVerdict> {
  * a function naming `turnstileGuard()` with no secret delivers every
  * submission unchecked, `createContact` throws for a receipt with no guard,
  * and a form handed a `guard` whose site key is undefined runs a check
- * that cannot run, reported on every send. The marketing template's
+ * that cannot run, and refuses and reports every send. The marketing template's
  * `api/contact.ts` and contact page are the wiring to copy. The guard is
  * proven on a production deploy with the real secret, where a made up token
  * is refused with a 403. Cloudflare lists the test keys on its Turnstile
@@ -222,9 +218,7 @@ export function turnstileGuard(options: TurnstileOptions = {}): Guard {
 					unset: true,
 				};
 			}
-			if (!token) {
-				return { status: "unanswered", cause: new Error("the form sent no token"), quiet: true };
-			}
+			if (!token) return { status: "failed", cause: new Error("the form sent no token") };
 			const remoteip = visitorIP(request);
 			return within(
 				timeoutMs,

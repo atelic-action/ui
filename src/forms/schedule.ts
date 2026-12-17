@@ -31,7 +31,8 @@
  * The visitor is answered 200 when any destination took the request
  * (`{ ok: true, receipt }`, `receipt` true only when the confirmation went),
  * 400 with a `code` naming the step (`what`, `when`, `who`) when the request
- * is refused, 403 when the guard refused it, 500 when it cannot deliver at
+ * is refused, 403 when the guard refused it (a bad token, or none at all
+ * once the guard is set up, 11.0.0), 500 when it cannot deliver at
  * all, and 502 when no destination took it, so a request nobody at the
  * business was told about is never answered as sent. A 502 carries
  * `renew: true` when every destination refused the request's id, which
@@ -694,13 +695,13 @@ export function createScheduleRequest(
 					{ id, requestID },
 					request,
 				);
+				reportVerdict(verdict, guard, data, request, tags);
 				if (verdict.status === "failed") {
 					record.guard = "refused";
 					return finish("refused", json(403, { ok: false, code: "guard", error: GUARD_REFUSAL }));
 				}
 				checked = verdict.status === "passed";
 				record.guard = checked ? "passed" : "unanswered";
-				reportVerdict(verdict, guard, data, request, tags);
 			}
 
 			// A filled trap the guard did not vouch for is dropped behind the

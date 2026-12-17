@@ -1,6 +1,8 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import {
 	challengeRefusal,
+	challengeUnanswered,
+	INTERACTIVE_WAIT_MS,
 	isFailedChallengeCode,
 	loadTurnstile,
 	TOKEN_WAIT_MS,
@@ -129,6 +131,24 @@ describe("challengeRefusal", () => {
 	});
 });
 
+describe("challengeUnanswered", () => {
+	it("says the check gave no answer and nothing was sent, with the cause, under its own name", () => {
+		const cause = new Error("Turnstile sent no token within 20000 ms");
+		const report = challengeUnanswered("Schedule form", "request", cause);
+		expect(report.message).toBe(
+			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 20000 ms",
+		);
+		expect(report.name).toBe("SpamCheckUnanswered");
+		expect(report.cause).toBe(cause);
+	});
+
+	it("words a cause that is no error as text", () => {
+		expect(challengeUnanswered("Contact form", "message", "gone").message).toBe(
+			"Contact form: the spam check gave no answer, and the message was not sent: gone",
+		);
+	});
+});
+
 describe("useTurnstile", () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -150,9 +170,26 @@ describe("useTurnstile", () => {
 		await expect(result.current.token()).resolves.toBe("tok");
 		expect(api.render).toHaveBeenCalledOnce();
 		expect(api.render.mock.calls[0]?.[0]).toBe(result.current.containerRef.current);
-		expect(api.options()).toMatchObject({ sitekey: "site-key", execution: "execute" });
+		expect(api.options()).toMatchObject({
+			sitekey: "site-key",
+			execution: "execute",
+			appearance: "interaction-only",
+			theme: "auto",
+		});
 		expect(api.execute).toHaveBeenCalledWith("widget-1");
 	});
+
+	it.each(["light", "dark", "auto"] as const)(
+		"hands the widget the theme it is given (%s)",
+		async (theme) => {
+			const api = fakeTurnstile();
+			window.turnstile = api as unknown as TurnstileAPI;
+			const { result } = renderHook(() => useTurnstile("site-key", theme));
+			result.current.containerRef.current = document.createElement("div");
+			await result.current.token();
+			expect(api.options()?.theme).toBe(theme);
+		},
+	);
 
 	it("waits for a script still loading when the token is asked for first", async () => {
 		const { result } = mounted();
@@ -363,7 +400,9 @@ describe("useTurnstile", () => {
 		await expect(result.current.token()).resolves.toBe("tok");
 	});
 
-	it("rejects when no token arrives within ten seconds", async () => {
+	it("rejects when no token arrives within twenty seconds", async () => {
+		// Twenty, not ten (11.0.0): a cold browser's script alone took nearly five.
+		expect(TOKEN_WAIT_MS).toBe(20_000);
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const api = fakeTurnstile(() => {});
 		window.turnstile = api as unknown as TurnstileAPI;
@@ -377,6 +416,113 @@ describe("useTurnstile", () => {
 		await vi.advanceTimersByTimeAsync(1);
 		await pending;
 		expect(String(settled)).toContain(`no token within ${TOKEN_WAIT_MS} ms`);
+	});
+
+	describe("when Cloudflare asks the visitor to act", () => {
+		/** A widget that asks the visitor to act when run, and answers only when the test says. */
+		function asking() {
+			const api = fakeTurnstile((options) => options["before-interactive-callback"]());
+			window.turnstile = api as unknown as TurnstileAPI;
+			const options = () => api.options() as TurnstileRenderOptions;
+			return { api, options };
+		}
+
+		it("brings its container into view as it starts asking, so the checkbox is seen", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			asking();
+			const { result, unmount } = mounted();
+			const container = result.current.containerRef.current as HTMLDivElement;
+			// Under a phone's screen, as a real site's long step left it.
+			container.getBoundingClientRect = () => ({ top: 1012, bottom: 1084, height: 72 }) as DOMRect;
+			container.scrollIntoView = vi.fn();
+			result.current.token().catch(() => {});
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(result.current.asking).toBe(true);
+			expect(container.scrollIntoView).toHaveBeenCalledOnce();
+			expect(container.scrollIntoView).toHaveBeenCalledWith(
+				expect.objectContaining({ block: "nearest" }),
+			);
+			unmount();
+		});
+
+		it("stops the twenty second clock and waits on the visitor, then resolves with their token", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			const { options } = asking();
+			const { result } = mounted();
+			let settled: unknown;
+			const pending = result.current.token().then((value) => {
+				settled = value;
+			});
+			await act(() => vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS * 5));
+			expect(settled).toBeUndefined();
+			expect(result.current.asking).toBe(true);
+			act(() => options().callback("clicked"));
+			await pending;
+			expect(settled).toBe("clicked");
+			expect(result.current.asking).toBe(false);
+		});
+
+		it("gives up at the ceiling as a check that gave no answer", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			const { api } = asking();
+			const { result } = mounted();
+			let settled: unknown;
+			const pending = result.current.token().catch((error: Error) => {
+				settled = error;
+			});
+			await vi.advanceTimersByTimeAsync(INTERACTIVE_WAIT_MS - 1);
+			expect(settled).toBeUndefined();
+			await act(() => vi.advanceTimersByTimeAsync(1));
+			await pending;
+			expect(String(settled)).toContain(`within ${INTERACTIVE_WAIT_MS} ms`);
+			expect(settled).not.toBeInstanceOf(TurnstileChallengeFailed);
+			expect(result.current.asking).toBe(false);
+			await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("widget-1"));
+		});
+
+		it.each([
+			[
+				"Turnstile's own timeout",
+				"timeout-callback",
+				"did not answer the Turnstile challenge in time",
+			],
+			["a token that expired", "expired-callback", "expired before the form sent it"],
+		] as const)("rejects on %s as a check that gave no answer", async (_name, callback, words) => {
+			const { options } = asking();
+			const { result } = mounted();
+			const pending = result.current.token().catch((error: unknown) => error);
+			await vi.waitFor(() => expect(result.current.asking).toBe(true));
+			act(() => options()[callback]());
+			const error = await pending;
+			expect(String(error)).toContain(words);
+			expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
+			expect(result.current.asking).toBe(false);
+		});
+
+		it("still rejects a failed challenge as one after asking", async () => {
+			const { options } = asking();
+			const { result } = mounted();
+			const pending = result.current.token().catch((error: unknown) => error);
+			await vi.waitFor(() => expect(result.current.asking).toBe(true));
+			act(() => {
+				options()["error-callback"]("600010");
+			});
+			expect(await pending).toBeInstanceOf(TurnstileChallengeFailed);
+			expect(result.current.asking).toBe(false);
+		});
+
+		it("is not asking before a challenge runs, and ignores a timeout with no submit waiting", async () => {
+			const { api, options } = asking();
+			const { result } = mounted();
+			expect(result.current.asking).toBe(false);
+			result.current.prepare();
+			await vi.waitFor(() => expect(api.render).toHaveBeenCalledOnce());
+			act(() => {
+				options()["timeout-callback"]();
+				options()["expired-callback"]();
+			});
+			expect(api.remove).not.toHaveBeenCalled();
+		});
 	});
 
 	it("refuses with no site key, loading nothing", async () => {

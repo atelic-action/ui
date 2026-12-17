@@ -1,6 +1,6 @@
 // @vitest-environment node
 
-import type { Guard } from "../../src/forms/guard";
+import { type Guard, turnstileGuard } from "../../src/forms/guard";
 import { type DestinationResult, refused, type Submission } from "../../src/forms/relay";
 import {
 	createScheduleRequest,
@@ -579,14 +579,53 @@ describe("createScheduleRequest", () => {
 			guard: {
 				name: "test",
 				tokenKey: "turnstile",
-				check: async () => ({ status: "unanswered", cause: new Error("down"), quiet: true }),
+				check: async () => ({ status: "unanswered", cause: new Error("down") }),
 			},
 			confirmation: {},
 		});
-		const response = await handler(request({ ...VALID, turnstile: "" }));
+		const response = await handler(request({ ...VALID, turnstile: "token" }));
 		await expect(response.json()).resolves.toEqual({ ok: true, receipt: false });
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect(sent(0).text).toContain("This one was not checked for spam.");
+	});
+
+	it.each([
+		["an empty token", { ...VALID, turnstile: "" }],
+		["no token key at all", VALID],
+	])(
+		"refuses %s with 403 once Turnstile's secret is set, asking Cloudflare nothing",
+		async (_name, body) => {
+			vi.stubEnv("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA");
+			const crm = { name: "crm", send: vi.fn(async () => refused(new Error("never"))) };
+			const handler = createScheduleRequest({
+				from: FROM,
+				config: CONFIG,
+				now: NOW,
+				guard: turnstileGuard(),
+				destinations: [crm],
+			});
+			const response = await handler(request(body));
+			expect(response.status).toBe(403);
+			await expect(response.json()).resolves.toMatchObject({ ok: false, code: "guard" });
+			expect(fetch).not.toHaveBeenCalled();
+			expect(crm.send).not.toHaveBeenCalled();
+		},
+	);
+
+	it("delivers a canary with no token to the canary inbox, the guard never asked", async () => {
+		vi.stubEnv("TURNSTILE_SECRET_KEY", "1x0000000000000000000000000000000AA");
+		vi.stubEnv("CONTACT_CANARY_TOKEN", "secret");
+		vi.stubEnv("CONTACT_CANARY_TO", "canary@example.com");
+		const handler = createScheduleRequest({
+			from: FROM,
+			config: CONFIG,
+			now: NOW,
+			guard: turnstileGuard(),
+		});
+		const response = await handler(request({ canary: "secret", kind: "repair", mode: "visit" }));
+		expect(response.status).toBe(200);
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(sent().to).toEqual(["canary@example.com"]);
 	});
 
 	it("sends a canary to the canary inbox alone, skipping the calendar", async () => {

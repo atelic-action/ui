@@ -64,8 +64,9 @@ describe("ContactForm, said to a screen reader", () => {
 	it("announces the thanks in a status region that is there before it arrives", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 200 })));
 		render(<ContactForm {...props} />);
-		const status = screen.getByRole("status");
+		const [status, failure] = screen.getAllByRole("status");
 		expect(status).toBeEmptyDOMElement();
+		expect(failure).toBeEmptyDOMElement();
 		fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Robin" } });
 		fireEvent.change(screen.getByLabelText("Email"), { target: { value: "robin@example.com" } });
 		fireEvent.change(screen.getByLabelText("Message"), {
@@ -74,19 +75,30 @@ describe("ContactForm, said to a screen reader", () => {
 		fireEvent.click(screen.getByRole("button", { name: /Send Message/ }));
 		await waitFor(() => expect(status).toHaveTextContent("Thank you, we will write back today."));
 		// The same region, not a new one, so a screen reader watching it hears it.
-		expect(screen.getByRole("status")).toBe(status);
+		expect(screen.getAllByRole("status")[0]).toBe(status);
 	});
 
-	it("announces a failed send in the same region", async () => {
+	it("announces a failed send in its own region, there before it arrives, right over the send button", async () => {
 		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 500 })));
 		render(<ContactForm {...props} />);
+		const failure = screen.getAllByRole("status")[1];
+		const button = screen.getByRole("button", { name: /Send Message/ });
+		expect(failure).toBeEmptyDOMElement();
+		// After every field and before the button, with nothing that draws between.
+		expect(
+			screen.getByLabelText("Message").compareDocumentPosition(failure as Node) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(failure?.nextElementSibling).toBe(button);
 		fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Robin" } });
 		fireEvent.change(screen.getByLabelText("Email"), { target: { value: "robin@example.com" } });
 		fireEvent.change(screen.getByLabelText("Message"), {
 			target: { value: "Two loaves, please." },
 		});
 		fireEvent.click(screen.getByRole("button", { name: /Send Message/ }));
-		await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Sending failed."));
+		await waitFor(() => expect(failure).toHaveTextContent("Sending failed."));
+		expect(screen.getAllByRole("status")[1]).toBe(failure);
+		expect(screen.getAllByRole("status")[0]).toBeEmptyDOMElement();
 	});
 
 	it("gives two forms on one page their own ids, so every label names its own field", () => {
