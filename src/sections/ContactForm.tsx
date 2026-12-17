@@ -43,7 +43,7 @@ import { GoogleMapsAttribution } from "../primitives/GoogleMapsAttribution";
 import { PhoneLink } from "../primitives/PhoneLink";
 import { SourceSelector } from "../primitives/SourceSelector";
 import { useWithBase } from "../routing/BasePathProvider";
-import { FormThanks, type FormThanksAction, type FormThanksLayout } from "./FormThanks";
+import { FormThanks, type FormThanksAction } from "./FormThanks";
 
 /** Every word the form draws that is not a visitor's, each with a neutral default. */
 export interface ContactFormLabels {
@@ -155,28 +155,39 @@ export interface ContactFormThanks {
 	 */
 	lead?: ContactThanksWords;
 	/**
-	 * What was sent, read back: the labels of its rows (services, topic,
-	 * address, and how to reach the visitor), or false for none. Shown by
-	 * default, each row only when the form drew its field and it was filled.
+	 * What was sent, read back in a fold under the heading, closed until the
+	 * visitor opens it: the labels of its rows (services, topic, address, and
+	 * how to reach the visitor), or false for none. Shown by default, each row
+	 * only when the form drew its field and it was filled; with no row to
+	 * show, no fold is drawn.
 	 */
 	summary?: false | Partial<Record<"services" | "topic" | "address" | "contact", string>>;
-	/** The steps that follow, as a numbered list. */
-	steps?: string[];
-	/** The heading over the steps. */
-	stepsHeading?: string;
-	/** The words of the control that brings the form back. */
-	again?: string;
-	/**
-	 * The next place to send the visitor, drawn as the thanks's primary
-	 * button with "send another" beside it as the quiet one. None by default.
-	 */
-	action?: FormThanksAction;
-	/** The heading over what was sent, where the design sets it apart. Defaults to "What you sent". */
+	/** The fold's label, over what was sent. Defaults to "What you sent". */
 	summaryHeading?: string;
+	/**
+	 * The steps that follow, any number, each numbered in the order given.
+	 * None by default; an empty list draws no heading and no list.
+	 */
+	steps?: string[];
+	/** The heading over the steps, drawn only with a step to head. None by default. */
+	stepsHeading?: string;
+	/**
+	 * The buttons that send the visitor on, any number, in the order given,
+	 * in a row that stacks full width on a phone (11.1.0). Each is a link with
+	 * a label and a look, the first primary and the rest secondary unless one
+	 * says otherwise. None by default.
+	 */
+	actions?: FormThanksAction[];
+	/**
+	 * The words of the control that brings the form back, after the actions.
+	 * Defaults to "Send another message"; false or an empty string draws none,
+	 * and with no actions either, no row of buttons is drawn at all.
+	 */
+	again?: string | false;
+	/** What the check beside the heading is called to a screen reader. Defaults to "Sent". */
+	markLabel?: string;
 	/** The level the heading is read at. Defaults to 3. */
 	headingLevel?: 2 | 3 | 4 | 5;
-	/** TEMPORARY, for the comparison only: which design the thanks draws. Defaults to "card". */
-	layout?: FormThanksLayout;
 }
 
 export interface ContactFormProps {
@@ -335,12 +346,6 @@ export interface ContactFormProps {
 	 * neutral default (9.2.0).
 	 */
 	blockedMessage?: ReactNode;
-	/**
-	 * TEMPORARY, for the thanks comparison only, never a release: starts the
-	 * form already sent with these words, so a page can draw the thanks with
-	 * no send. Removed before the version is bumped.
-	 */
-	previewSent?: { values: Partial<ContactFormValues>; receipt?: boolean };
 }
 
 function sendLead() {
@@ -428,7 +433,6 @@ export function ContactForm({
 	source,
 	guard,
 	blockedMessage = BLOCKED_MESSAGE,
-	previewSent,
 }: ContactFormProps) {
 	const withBase = useWithBase();
 	const labels = { ...LABELS, ...labelProps };
@@ -465,33 +469,15 @@ export function ContactForm({
 	const addressAttribution =
 		address?.attribution ?? (google ? <GoogleMapsAttribution /> : undefined);
 	const [errors, setErrors] = useState<ContactFormRefusals>({});
-	const [status, setStatus] = useState<Status>(previewSent ? "sent" : "idle");
+	const [status, setStatus] = useState<Status>("idle");
 	/** The endpoint's own words for refusing what was written, when it gave any. */
 	const [refusal, setRefusal] = useState<string | null>(null);
 	const [place, setPlace] = useState<AddressParts>(startAddress);
 	// Whether a chosen suggestion's parts are still on their way.
 	const choosing = useRef(false);
-	const [sentValues, setSentValues] = useState<ContactFormValues | null>(() =>
-		previewSent
-			? {
-					name: "",
-					firstName: "",
-					lastName: "",
-					email: "",
-					phone: "",
-					topic: "",
-					services: [],
-					address: { street: "", city: "", state: "", zip: "" },
-					message: "",
-					consent: false,
-					source: "",
-					company: "",
-					...previewSent.values,
-				}
-			: null,
-	);
+	const [sentValues, setSentValues] = useState<ContactFormValues | null>(null);
 	/** Whether the endpoint said a copy went back to the visitor. */
-	const [sentReceipt, setSentReceipt] = useState(previewSent?.receipt ?? false);
+	const [sentReceipt, setSentReceipt] = useState(false);
 	/** Whether the last send was stopped as a bot's or by a rate limit. */
 	const [blocked, setBlocked] = useState(false);
 	const [sourceAnswer, setSourceAnswer] = useState("");
@@ -1099,7 +1085,6 @@ function ContactThanks({
 
 	return (
 		<FormThanks
-			layout={thanks.layout}
 			titleRef={titleRef}
 			headingLevel={level}
 			title={read(thanks.title)}
@@ -1108,8 +1093,9 @@ function ContactThanks({
 			summaryHeading={thanks.summaryHeading ?? "What you sent"}
 			stepsHeading={thanks.stepsHeading}
 			steps={thanks.steps}
-			action={thanks.action}
-			again={thanks.again ?? "Send another message"}
+			actions={thanks.actions}
+			again={thanks.again === undefined ? "Send another message" : thanks.again || undefined}
+			markLabel={thanks.markLabel ?? "Sent"}
 			onAgain={onAgain}
 		/>
 	);

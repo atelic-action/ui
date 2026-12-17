@@ -139,6 +139,10 @@ export interface ScheduleRequestLabels {
 	/** The line under it: whether a copy went to the visitor decides its last words. */
 	doneLead: (email: string, receipt: boolean) => string;
 	doneNextHead: string;
+	/** The fold's label over the request read back (11.1.0). */
+	doneSummary: string;
+	/** What the check beside the heading is called to a screen reader (11.1.0). */
+	doneMark: string;
 	/** What happens next, in order. */
 	doneNext: (mode: ScheduleMode, within: string, receipt: boolean, next: string) => string[];
 	doneSooner: string;
@@ -205,6 +209,8 @@ const LABELS: ScheduleRequestLabels = {
 	doneLead: (email, receipt) =>
 		`This is a request, not a booked appointment yet.${receipt && email ? ` A copy is on its way to your email address.` : ""}`,
 	doneNextHead: "What Happens Next",
+	doneSummary: "What you sent",
+	doneMark: "Sent",
 	doneNext: (_mode, within, receipt, next) => [
 		...(receipt ? ["You get an email with a copy of this request."] : []),
 		`Our office confirms your time within ${within}, by phone or text.`,
@@ -1153,7 +1159,8 @@ function ScheduleRequestDone({
 				title={labels.doneTitle(values.firstName.trim())}
 				lead={labels.doneLead(values.email.trim(), receipt)}
 				rows={rows}
-				summaryHeading="What you sent"
+				summaryHeading={labels.doneSummary}
+				markLabel={labels.doneMark}
 				stepsHeading={labels.doneNextHead}
 				steps={labels.doneNext(mode, within, receipt, words.next)}
 				extra={

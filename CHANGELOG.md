@@ -2,6 +2,20 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 11.1.0
+
+A New Thanks After a Send: a Band, What Was Sent Folded Away, Any Number of Steps, and Buttons the Site Chooses.
+
+Nothing a site passes changes, but the thanks looks different on every site whose `ContactForm` has a `thanks`, and on every `ScheduleRequestForm`. Look at the sent state on the site's contact and schedule pages after taking this release.
+
+1. `ContactForm`'s thanks and `ScheduleRequestForm`'s request received are now drawn by one part. A band in the good tone carries a check, the heading, and the lead. What was sent is read back in a fold under it, closed until the visitor opens it, and drawn only when there is a row to show. Then come the steps, each numbered in a tinted circle, then a row of buttons that stacks full width on a phone. The heading still takes focus once the thanks is drawn, and it is still a heading by role.
+2. `thanks.steps` takes any number of steps; an empty list draws neither the steps' heading nor a list. A number of two digits keeps its circle, and every step's words start on one line.
+3. `thanks.actions` is new: any number of links under the thanks, `{ label, href, newTab?, variant? }`, drawn in the order given. The first is primary and the rest secondary unless one sets its own `variant`. None by default.
+4. `thanks.again` takes `false` (or an empty string) to draw no Send another control. With no actions as well, no row of buttons is drawn at all. Send another is now an outlined button, where it was an underlined text link.
+5. `thanks.summaryHeading` names the fold, "What you sent" by default, and `thanks.markLabel` names the check to a screen reader, "Sent" by default. `ScheduleRequestForm`'s labels gain the same pair, `doneSummary` and `doneMark`.
+6. The heading is in the site's heading color (`--heading-color`), no longer in the primary color.
+7. Gone, with nothing to do for any site we know of: the `.contact-thanks*` classes and the schedule form's `.srf-done` card. No site's own sheet names them. A site that styled them restyles `.form-thanks*`.
+
 ## 11.0.1
 
 The Spam Check Ends Cleanly: a Form Left Mid Send Reports Nothing, and a Stalled Script Is Loaded Afresh.

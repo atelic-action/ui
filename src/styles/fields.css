@@ -13,10 +13,14 @@
 	   that loads components.css alone still gets the multi select's label. Each reads
 	   the --field-label tokens, at the look .field label always had; the
 	   color falls back to --ink-soft where no --neutral-600 is mapped (an
-	   app). The note takes the body face, never the label's case. */
+	   app). The note takes the body face, never the label's case. A form's
+	   thanks wears the same look on its steps' heading and on the labels of
+	   what was sent, read back (11.1.0). */
 	.atelic-ui .field label,
 	.atelic-ui .address-search .address-search-label,
-	.atelic-ui .multi-select .multi-select-label {
+	.atelic-ui .multi-select .multi-select-label,
+	.atelic-ui .form-thanks-subhead,
+	.atelic-ui .form-thanks-summary dt {
 		font-family: var(--field-label-font, var(--font-mono));
 		font-size: var(--field-label-size);
 		font-weight: var(--field-label-weight, inherit);

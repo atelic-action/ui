@@ -1,9 +1,7 @@
-import { Check } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { Callout } from "../components/Callout";
 import { Disclosure } from "../components/Disclosure";
 import { Button } from "../primitives/Button";
-import { PrimaryButton, SecondaryButton } from "../primitives/CallToAction";
 
 /** One row of what was sent, read back: what it is, and what the visitor gave. */
 export interface FormThanksRow {
@@ -11,321 +9,159 @@ export interface FormThanksRow {
 	value: ReactNode;
 }
 
-/** The one place a thanks sends the visitor on to, drawn as its primary button. */
+/**
+ * One button under a thanks, a place to send the visitor on to. The buttons
+ * draw in the order given, in a row that stacks full width on a phone.
+ */
 export interface FormThanksAction {
 	label: string;
 	href: string;
-	/** Opens in a new tab, through `newTabProps`; never for a protocol link. */
+	/** Opens in a new tab, through `newTabProps`, which never opens a protocol link in one. Defaults to false. */
 	newTab?: boolean;
+	/**
+	 * The button's look: "primary", the filled button with the arrow, or
+	 * "secondary", the outlined one. Defaults to primary for the first button
+	 * and secondary for every one after it.
+	 */
+	variant?: "primary" | "secondary";
 }
 
-/**
- * TEMPORARY, for the comparison only: which of the three designs a thanks
- * draws, and the one it replaces. The final keeps one and drops this.
- */
-export type FormThanksLayout = "current" | "card" | "split" | "compact";
-
 export interface FormThanksProps {
-	layout?: FormThanksLayout;
 	/** Takes focus once the thanks is drawn, so a screen reader reads it. */
 	titleRef: RefObject<HTMLDivElement | null>;
+	/** The level the heading is read at; the steps' heading is one under it. */
 	headingLevel: number;
 	title: ReactNode;
-	/** The line under the heading; none draws no element. */
+	/** The line under the heading; null, false, or undefined draws none. */
 	lead?: ReactNode;
-	/** What was sent, read back; none draws no list. */
+	/** What was sent, read back; none draws no fold. */
 	rows: FormThanksRow[];
-	/** The heading over what was sent, where a design sets it apart. */
+	/** The fold's label, over what was sent. */
 	summaryHeading: string;
+	/** The heading over the steps; none draws the list alone. */
 	stepsHeading?: string;
+	/** The steps that follow, any number; none draws no heading and no list. */
 	steps?: ReactNode[];
 	/** Anything a form adds under the steps, such as its phone line. */
 	extra?: ReactNode;
-	action?: FormThanksAction;
-	/** The words of the control that brings the form back. */
-	again: string;
+	/** The buttons on, in the order given; none by default. */
+	actions?: FormThanksAction[];
+	/** The words of the control that brings the form back; none draws no control. */
+	again?: string;
 	onAgain: () => void;
+	/** What the check beside the heading is called to a screen reader. */
+	markLabel: string;
 	rootRef?: RefObject<HTMLDivElement | null>;
 	className?: string;
-	/** What the good tone's icon is called to a screen reader, in the compact design. */
-	markLabel?: string;
 }
 
 /**
  * The thanks a form draws once it is sent, shared by `ContactForm` and
- * `ScheduleRequestForm`: a check, the heading (focused when drawn, a heading
- * by role, Component Rules 21), the lead, what was sent read back, the steps
- * that follow, and the way on and the way back to the form. It wears a card
- * of its own, which it drops inside a `ContactSection` card, so a form
- * replaced by its thanks keeps the surface and width it had.
+ * `ScheduleRequestForm`. A band in the good tone carries a check, the heading
+ * (focused when drawn so a screen reader reads it, and a heading by role,
+ * Component Rules 21), and the lead. Under it, what was sent folds away in a
+ * native `Disclosure`, closed until opened, then the steps that follow, any
+ * number, each numbered, then a row of buttons: the site's links on, in its
+ * order, and the control that brings the form back. A part left empty draws
+ * nothing, so a thanks with no rows, no steps, and no buttons is the band alone.
  */
-export function FormThanks(props: FormThanksProps) {
-	const layout = props.layout ?? "card";
-	if (layout === "current") return <CurrentThanks {...props} />;
-	if (layout === "split") return <SplitThanks {...props} />;
-	if (layout === "compact") return <CompactThanks {...props} />;
-	return <CardThanks {...props} />;
-}
-
-function rootClass(layout: string, className?: string) {
-	return ["form-thanks", `is-${layout}`, className].filter(Boolean).join(" ");
-}
-
-function Title({
+export function FormThanks({
 	titleRef,
 	headingLevel,
-	children,
-}: {
-	titleRef: RefObject<HTMLDivElement | null>;
-	headingLevel: number;
-	children: ReactNode;
-}) {
-	return (
-		// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
-		<div
-			ref={titleRef}
-			className="form-thanks-title"
-			role="heading"
-			aria-level={headingLevel}
-			tabIndex={-1}
-		>
-			{children}
-		</div>
-	);
-}
-
-function Mark() {
-	return (
-		<div className="form-thanks-mark" aria-hidden="true">
-			<Check size={22} strokeWidth={2.75} />
-		</div>
-	);
-}
-
-function Summary({ rows, stacked = false }: { rows: FormThanksRow[]; stacked?: boolean }) {
-	return (
-		<dl className={["form-thanks-summary", stacked && "is-stacked"].filter(Boolean).join(" ")}>
-			{rows.map((row) => (
-				<div key={row.label}>
-					<dt>{row.label}</dt>
-					<dd>{row.value}</dd>
-				</div>
-			))}
-		</dl>
-	);
-}
-
-function Steps({
+	title,
+	lead,
+	rows,
+	summaryHeading,
 	stepsHeading,
-	steps,
-	headingLevel,
-}: Pick<FormThanksProps, "stepsHeading" | "steps" | "headingLevel">) {
-	if (!steps?.length) return null;
-	return (
-		<div className="form-thanks-next">
-			{stepsHeading && (
-				// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
-				<div className="form-thanks-subhead" role="heading" aria-level={headingLevel + 1}>
-					{stepsHeading}
-				</div>
-			)}
-			<ol className="form-thanks-steps">
-				{steps.map((step, at) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: the steps are a fixed list, drawn once
-					<li key={at}>
-						<span className="form-thanks-step-n" aria-hidden="true">
-							{at + 1}
-						</span>
-						<span>{step}</span>
-					</li>
-				))}
-			</ol>
-		</div>
-	);
-}
-
-function Actions({
-	action,
+	steps = [],
+	extra,
+	actions = [],
 	again,
 	onAgain,
-	compact = false,
-}: Pick<FormThanksProps, "action" | "again" | "onAgain"> & { compact?: boolean }) {
-	if (compact)
-		return (
-			<div className="form-thanks-actions">
-				{action && (
-					<Button href={action.href} newTab={action.newTab} arrow>
-						{action.label}
-					</Button>
-				)}
-				<Button variant="ghost" onClick={onAgain}>
-					{again}
-				</Button>
-			</div>
-		);
+	markLabel,
+	rootRef,
+	className,
+}: FormThanksProps) {
+	const hasLead = lead !== null && lead !== undefined && lead !== false;
 	return (
-		<div className="form-thanks-actions">
-			{action && (
-				<PrimaryButton href={action.href} newTab={action.newTab}>
-					{action.label}
-				</PrimaryButton>
-			)}
-			<SecondaryButton onClick={onAgain}>{again}</SecondaryButton>
-		</div>
-	);
-}
-
-function Lead({ lead }: { lead: ReactNode }) {
-	if (lead === null || lead === undefined || lead === false) return null;
-	return <p className="form-thanks-lead">{lead}</p>;
-}
-
-/** A: one card in the form's place, the read back ruled under the heading. */
-function CardThanks(props: FormThanksProps) {
-	const { rows, extra } = props;
-	return (
-		<div ref={props.rootRef} className={rootClass("card", props.className)}>
-			<div className="form-thanks-head">
-				<Mark />
-				<div className="form-thanks-head-text">
-					<Title titleRef={props.titleRef} headingLevel={props.headingLevel}>
-						{props.title}
-					</Title>
-					<Lead lead={props.lead} />
-				</div>
-			</div>
-			{rows.length > 0 && <Summary rows={rows} />}
-			<Steps {...props} />
-			{extra}
-			<Actions {...props} />
-		</div>
-	);
-}
-
-/** B: the confirmation beside what was sent, in a well of its own, the actions across the foot. */
-function SplitThanks(props: FormThanksProps) {
-	const { rows, extra } = props;
-	return (
-		<div
-			ref={props.rootRef}
-			className={rootClass("split", props.className)}
-			data-summary={rows.length > 0 ? "" : undefined}
-		>
-			<div className="form-thanks-main">
-				<Mark />
-				<Title titleRef={props.titleRef} headingLevel={props.headingLevel}>
-					{props.title}
-				</Title>
-				<Lead lead={props.lead} />
-				<Steps {...props} />
-				{extra}
-			</div>
-			{rows.length > 0 && (
-				<div className="form-thanks-well">
-					{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-					<div className="form-thanks-subhead" role="heading" aria-level={props.headingLevel + 1}>
-						{props.summaryHeading}
-					</div>
-					<Summary rows={rows} stacked />
-				</div>
-			)}
-			{/* The actions span the card under both columns, so they stay one row
-			    beside each other and follow the read back on a phone. */}
-			<Actions {...props} />
-		</div>
-	);
-}
-
-/** C: a good tone band with the heading, the read back folded under it, the actions in a row. */
-function CompactThanks(props: FormThanksProps) {
-	const { rows, extra } = props;
-	return (
-		<div ref={props.rootRef} className={rootClass("compact", props.className)}>
+		<div ref={rootRef} className={["form-thanks", className].filter(Boolean).join(" ")}>
 			<Callout
 				tone="good"
 				variant="box"
 				className="form-thanks-band"
-				toneLabel={props.markLabel ?? "Sent"}
+				toneLabel={markLabel}
 				title={
-					<Title titleRef={props.titleRef} headingLevel={props.headingLevel}>
-						{props.title}
-					</Title>
+					// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
+					<div
+						ref={titleRef}
+						className="form-thanks-title"
+						role="heading"
+						aria-level={headingLevel}
+						tabIndex={-1}
+					>
+						{title}
+					</div>
 				}
 			>
-				{props.lead !== null && props.lead !== undefined && props.lead !== false
-					? props.lead
-					: undefined}
+				{hasLead ? lead : undefined}
 			</Callout>
 			{rows.length > 0 && (
-				<Disclosure label={props.summaryHeading} className="form-thanks-fold">
-					<Summary rows={rows} />
+				<Disclosure label={summaryHeading} className="form-thanks-fold">
+					<dl className="form-thanks-summary">
+						{rows.map((row) => (
+							<div key={row.label}>
+								<dt>{row.label}</dt>
+								<dd>{row.value}</dd>
+							</div>
+						))}
+					</dl>
 				</Disclosure>
 			)}
-			<Steps {...props} />
-			{extra}
-			<Actions {...props} compact />
-		</div>
-	);
-}
-
-/** The thanks as 11.0.1 draws it, kept only so the comparison can show it. */
-function CurrentThanks(props: FormThanksProps) {
-	const { rows } = props;
-	return (
-		<div
-			ref={props.rootRef}
-			className={["contact-thanks", props.className].filter(Boolean).join(" ")}
-		>
-			<div className="contact-thanks-mark" aria-hidden="true">
-				<Check size={26} strokeWidth={2.5} />
-			</div>
-			{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-			<div
-				ref={props.titleRef}
-				className="contact-thanks-title"
-				role="heading"
-				aria-level={props.headingLevel}
-				tabIndex={-1}
-			>
-				{props.title}
-			</div>
-			{props.lead !== null && props.lead !== undefined && props.lead !== false && (
-				<p className="contact-thanks-lead">{props.lead}</p>
-			)}
-			{rows.length > 0 && (
-				<dl className="contact-thanks-summary">
-					{rows.map((row) => (
-						<div key={row.label}>
-							<dt>{row.label}</dt>
-							<dd>{row.value}</dd>
-						</div>
-					))}
-				</dl>
-			)}
-			{props.steps && props.steps.length > 0 && (
-				<>
-					{props.stepsHeading && (
+			{steps.length > 0 && (
+				<div className="form-thanks-next">
+					{stepsHeading && (
 						// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
-						<div
-							className="contact-thanks-steps-head"
-							role="heading"
-							aria-level={props.headingLevel + 1}
-						>
-							{props.stepsHeading}
+						<div className="form-thanks-subhead" role="heading" aria-level={headingLevel + 1}>
+							{stepsHeading}
 						</div>
 					)}
-					<ol className="contact-thanks-steps">
-						{props.steps.map((step, at) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: the steps are a fixed list, drawn once
-							<li key={at}>{step}</li>
+					<ol className="form-thanks-steps">
+						{steps.map((step, at) => (
+							// biome-ignore lint/suspicious/noArrayIndexKey: a step's place is its identity; two steps may share words
+							<li key={at} className="form-thanks-step">
+								<span className="form-thanks-step-n" aria-hidden="true">
+									{at + 1}
+								</span>
+								<span className="form-thanks-step-text">{step}</span>
+							</li>
 						))}
 					</ol>
-				</>
+				</div>
 			)}
-			{props.extra}
-			<button type="button" className="contact-thanks-again" onClick={props.onAgain}>
-				{props.again}
-			</button>
+			{extra}
+			{(actions.length > 0 || again) && (
+				<div className="form-thanks-actions">
+					{actions.map((action, at) => {
+						const primary = (action.variant ?? (at === 0 ? "primary" : "secondary")) === "primary";
+						return (
+							<Button
+								key={`${action.href} ${action.label}`}
+								href={action.href}
+								newTab={action.newTab}
+								variant={primary ? "primary" : "ghost"}
+								arrow={primary}
+							>
+								{action.label}
+							</Button>
+						);
+					})}
+					{again && (
+						<Button variant="ghost" onClick={onAgain}>
+							{again}
+						</Button>
+					)}
+				</div>
+			)}
 		</div>
 	);
 }

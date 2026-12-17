@@ -928,7 +928,7 @@ export const ServiceBusinessRefused: Story = {
 
 /**
  * With `thanks`, the form is replaced once sent: the heading greets by
- * name and takes focus, what was sent is read back, the next steps follow,
+ * name and takes focus, what was sent is read back in a fold, the next steps follow,
  * and Send another message brings back an empty form, focus on its first
  * field.
  */
@@ -948,7 +948,9 @@ export const ServiceBusinessThanks: Story = {
 			await expect(canvas.queryByRole("button", { name: /Send Message/ })).toBeNull();
 			await expect(canvas.getByText("A copy is on its way to robin@example.com.")).toBeVisible();
 		});
-		await step("what was sent, read back, and what happens next", async () => {
+		await step("what was sent, folded until opened, and what happens next", async () => {
+			await expect(canvas.getByText("Deliver to")).not.toBeVisible();
+			await userEvent.click(canvas.getByText("What you sent"));
 			await expect(canvas.getByText("Deliver to")).toBeVisible();
 			await expect(canvas.getByText("418 Alder Street, Fairhaven, CO 80000")).toBeVisible();
 			// The visitor's number and address, read back as links (Component Rules 17).
@@ -1033,6 +1035,281 @@ export const ServiceBusinessThanksPhone: Story = {
 		await userEvent.click(send(canvas));
 		await canvas.findByRole("heading", { name: "We have your order, Robin." });
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** Sends the plain form and waits for the thanks's heading. */
+async function sendForThanks(canvas: Canvas, userEvent: User, title: string) {
+	await fillIn(canvas, userEvent);
+	await userEvent.click(send(canvas));
+	return canvas.findByRole("heading", { name: title });
+}
+
+const stepWords = (count: number) =>
+	Array.from({ length: count }, (_, at) =>
+		at % 3 === 2
+			? `Step ${at + 1}: a longer step, so a line wraps under its own words and never under its number.`
+			: `Step ${at + 1} of what happens next.`,
+	);
+
+/** A thanks with this many steps under "What happens next". */
+const withSteps = (count: number): ContactFormProps["thanks"] => ({
+	title: "Thank you",
+	stepsHeading: "What happens next",
+	steps: stepWords(count),
+});
+
+/** Each step's number and the start of its words, as drawn. */
+const stepBoxes = (canvas: Canvas) =>
+	within(canvas.getByRole("list"))
+		.getAllByRole("listitem")
+		.map((item) => ({
+			number: (item.firstElementChild as HTMLElement).getBoundingClientRect(),
+			words: (item.lastElementChild as HTMLElement).getBoundingClientRect(),
+		}));
+
+/** Every step's words start on one line, whatever its number's digits. */
+async function expectStepsAligned(canvas: Canvas, count: number) {
+	const boxes = stepBoxes(canvas);
+	await expect(boxes).toHaveLength(count);
+	const left = Math.round(boxes[0]?.words.left ?? 0);
+	for (const box of boxes) {
+		await expect(Math.round(box.words.left)).toBe(left);
+		// A circle wide enough for its digits: as wide as it is tall.
+		await expect(Math.round(box.number.width)).toBe(Math.round(box.number.height));
+	}
+}
+
+/**
+ * No steps: an empty list draws neither the steps' heading nor a list, so
+ * the thanks is the band and its buttons.
+ */
+export const ThanksWithoutSteps: Story = {
+	args: { thanks: { title: "Thank you", stepsHeading: "What happens next", steps: [] } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(canvas.queryByRole("heading", { name: "What happens next" })).toBeNull();
+		await expect(canvas.queryByRole("list")).toBeNull();
+	},
+};
+
+/** One step, numbered, under its heading. */
+export const ThanksOneStep: Story = {
+	args: { thanks: withSteps(1) },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(canvas.getByRole("heading", { name: "What happens next" })).toBeVisible();
+		await expectStepsAligned(canvas, 1);
+	},
+};
+
+/** Four steps, the third long enough to wrap under its own words. */
+export const ThanksFourSteps: Story = {
+	args: { thanks: withSteps(4) },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expectStepsAligned(canvas, 4);
+	},
+};
+
+/** Nine steps: the number of steps is the site's to choose. */
+export const ThanksNineSteps: Story = {
+	args: { thanks: withSteps(9) },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expectStepsAligned(canvas, 9);
+	},
+};
+
+/** Twelve steps: a two digit number keeps its circle, and the words keep their line. */
+export const ThanksTwelveSteps: Story = {
+	args: { thanks: withSteps(12) },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expectStepsAligned(canvas, 12);
+		const last = within(canvas.getByRole("list")).getAllByRole("listitem").at(-1) as HTMLElement;
+		const number = last.firstElementChild as HTMLElement;
+		await expect(number).toHaveTextContent("12");
+		await expect(number.scrollWidth).toBeLessThanOrEqual(number.clientWidth);
+	},
+};
+
+/** Twelve steps on a phone: the words wrap beside their numbers, never sideways. */
+export const ThanksTwelveStepsPhone: Story = {
+	args: { thanks: withSteps(12) },
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expectStepsAligned(canvas, 12);
+		await expectNoSidewaysScroll();
+	},
+};
+
+const threeActions = [
+	{ label: "See how it works", href: "/how-it-works" },
+	{ label: "Read the writing", href: "/writing" },
+	{ label: "Meet the person", href: "/person" },
+];
+
+/** The buttons under the thanks, in the order drawn. */
+const buttonRow = (canvas: Canvas) =>
+	Array.from(
+		canvas
+			.getByRole("heading", { name: "Thank you" })
+			.closest(".form-thanks")
+			?.querySelectorAll(".form-thanks-actions > *") ?? [],
+	) as HTMLElement[];
+
+/** No actions and `again: false`: no row of buttons at all. */
+export const ThanksNoButtons: Story = {
+	args: { thanks: { title: "Thank you", summary: false, again: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(canvas.queryByRole("button")).toBeNull();
+		await expect(canvas.queryByRole("link")).toBeNull();
+		await expect(buttonRow(canvas)).toHaveLength(0);
+	},
+};
+
+/** By default, Send another message alone, which brings the form back. */
+export const ThanksSendAnotherOnly: Story = {
+	args: { thanks: { title: "Thank you", summary: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(buttonRow(canvas).map((button) => button.textContent)).toEqual([
+			"Send another message",
+		]);
+		await userEvent.click(canvas.getByRole("button", { name: "Send another message" }));
+		await waitFor(() => expect(canvas.getByLabelText("Your name")).toHaveFocus());
+	},
+};
+
+/** One action, primary, beside Send another message. */
+export const ThanksOneAction: Story = {
+	args: { thanks: { title: "Thank you", summary: false, actions: threeActions.slice(0, 1) } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row).toHaveLength(2);
+		await expect(row[0]).toHaveAccessibleName("See how it works");
+		await expect(row[0]).toHaveAttribute("href", "/how-it-works");
+		await expect(row[0]).toHaveClass("btn-primary");
+		await expect(row[1]).toHaveClass("btn-ghost");
+		// One row: the two sit side by side.
+		await expect(Math.round(row[0]?.getBoundingClientRect().top ?? 0)).toBe(
+			Math.round(row[1]?.getBoundingClientRect().top ?? 1),
+		);
+	},
+};
+
+/** Two actions, no Send another: the first primary, the second secondary. */
+export const ThanksTwoActions: Story = {
+	args: {
+		thanks: { title: "Thank you", summary: false, actions: threeActions.slice(0, 2), again: false },
+	},
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row.map((button) => button.getAttribute("href"))).toEqual([
+			"/how-it-works",
+			"/writing",
+		]);
+		await expect(row[1]).toHaveClass("btn-ghost");
+		await expect(canvas.queryByRole("button")).toBeNull();
+	},
+};
+
+/** Three actions and Send another, the second set primary by its own look. */
+export const ThanksThreeActions: Story = {
+	args: {
+		thanks: {
+			title: "Thank you",
+			summary: false,
+			actions: [
+				threeActions[0] as (typeof threeActions)[number],
+				{ ...(threeActions[1] as (typeof threeActions)[number]), variant: "primary" },
+				threeActions[2] as (typeof threeActions)[number],
+			],
+		},
+	},
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row).toHaveLength(4);
+		await expect(row.map((button) => button.classList.contains("btn-primary"))).toEqual([
+			true,
+			true,
+			false,
+			false,
+		]);
+		await expect(row[3]).toHaveAccessibleName("Send another message");
+	},
+};
+
+/** Three actions and Send another on a phone: each a full width line, in order. */
+export const ThanksThreeActionsPhone: Story = {
+	args: { thanks: { title: "Thank you", summary: false, actions: threeActions } },
+	globals: pin("phone"),
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		const rowBox = ((row[0] as HTMLElement).parentElement as HTMLElement).getBoundingClientRect();
+		let above = 0;
+		for (const button of row) {
+			const box = button.getBoundingClientRect();
+			await expect(Math.round(box.width)).toBe(Math.round(rowBox.width));
+			await expect(box.top).toBeGreaterThanOrEqual(above);
+			above = box.bottom;
+		}
+		await expectNoSidewaysScroll();
+	},
+};
+
+/**
+ * What was sent folds under the band, closed: the fold is a native details
+ * element, so its label is a control a keyboard opens and a screen reader
+ * hears as collapsed or expanded.
+ */
+export const ThanksFoldOpens: Story = {
+	args: { thanks: { title: "Thank you", summary: { topic: "Topic", contact: "Reply to" } } },
+	play: async ({ canvas, userEvent, step }) => {
+		const title = await sendForThanks(canvas, userEvent, "Thank you");
+		const fold = canvas.getByText("What you sent").closest("details") as HTMLDetailsElement;
+		await step("closed at first, the rows out of sight", async () => {
+			await expect(title).toHaveFocus();
+			await expect(fold.open).toBe(false);
+			await expect(canvas.getByText("A cake")).not.toBeVisible();
+		});
+		await step("the keyboard reaches the fold's label, which opens it", async () => {
+			// Tab from the focused heading lands on the fold's label, a native
+			// summary, which the browser itself opens on Enter or Space.
+			const label = fold.querySelector("summary") as HTMLElement;
+			await userEvent.tab();
+			await expect(label).toHaveFocus();
+			await userEvent.click(label);
+			await waitFor(() => expect(fold.open).toBe(true));
+			await expect(canvas.getByText("A cake")).toBeVisible();
+			await expect(canvas.getByRole("link", { name: "robin@example.com" })).toBeVisible();
+		});
+		await step("and closes it again", async () => {
+			await userEvent.click(fold.querySelector("summary") as HTMLElement);
+			await waitFor(() => expect(fold.open).toBe(false));
+		});
+	},
+};
+
+/** With nothing to read back, no fold is drawn. */
+export const ThanksWithoutSummary: Story = {
+	args: { thanks: { title: "Thank you", summary: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(canvas.queryByText("What you sent")).toBeNull();
+		await expect(
+			canvas
+				.getByRole("heading", { name: "Thank you" })
+				.closest(".form-thanks")
+				?.querySelector("details"),
+		).toBeNull();
 	},
 };
 
