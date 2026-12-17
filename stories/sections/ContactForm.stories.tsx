@@ -1202,6 +1202,39 @@ export const ThanksOneAction: Story = {
 	},
 };
 
+/** One action and no Send another: a lone primary. */
+export const ThanksOneActionAlone: Story = {
+	args: {
+		thanks: { title: "Thank you", summary: false, actions: threeActions.slice(0, 1), again: false },
+	},
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row).toHaveLength(1);
+		await expect(row[0]).toHaveClass("btn-primary");
+		await expect(canvas.queryByRole("button")).toBeNull();
+	},
+};
+
+/** Two actions and Send another: the primary, the secondary, then Send another. */
+export const ThanksTwoActionsAndAnother: Story = {
+	args: { thanks: { title: "Thank you", summary: false, actions: threeActions.slice(0, 2) } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row.map((button) => button.textContent?.replace("→", "").trim())).toEqual([
+			"See how it works",
+			"Read the writing",
+			"Send another message",
+		]);
+		await expect(row.map((button) => button.classList.contains("btn-primary"))).toEqual([
+			true,
+			false,
+			false,
+		]);
+	},
+};
+
 /** Two actions, no Send another: the first primary, the second secondary. */
 export const ThanksTwoActions: Story = {
 	args: {
@@ -1243,6 +1276,21 @@ export const ThanksThreeActions: Story = {
 			false,
 		]);
 		await expect(row[3]).toHaveAccessibleName("Send another message");
+	},
+};
+
+/** Three actions and no Send another: the row holds the three alone, in order. */
+export const ThanksThreeActionsAlone: Story = {
+	args: { thanks: { title: "Thank you", summary: false, actions: threeActions, again: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row.map((button) => button.getAttribute("href"))).toEqual([
+			"/how-it-works",
+			"/writing",
+			"/person",
+		]);
+		await expect(canvas.queryByRole("button")).toBeNull();
 	},
 };
 
