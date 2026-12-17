@@ -1178,8 +1178,16 @@
 	}
 
 	/* ---- ScheduleRequestForm (9.5.0) ---- */
-	/* The request received is the contact form's thanks (FormThanks); its
-	   line of the phone sits under the steps. */
+	/* The request received is the contact form's thanks (FormThanks), on the
+	   same card the steps were taken on, since no section draws one around
+	   it the way ContactSection does; its line of the phone sits under the
+	   steps (12.0.0). */
+	.atelic-ui .schedule-request-form.is-done > .form-thanks {
+		padding: clamp(20px, 3vw, 34px);
+		background: var(--card);
+		border: 1px solid var(--hairline-strong);
+		border-radius: var(--radius-lg);
+	}
 	.atelic-ui .srf-sooner {
 		margin: 0;
 		font-size: 14.5px;
