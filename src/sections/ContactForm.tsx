@@ -180,10 +180,10 @@ export interface ContactFormThanks {
 	actions?: FormThanksAction[];
 	/**
 	 * The words of the control that brings the form back, after the actions.
-	 * Defaults to "Send another message"; false or an empty string draws none,
+	 * Defaults to "Send another message"; an empty string draws none,
 	 * and with no actions either, no row of buttons is drawn at all.
 	 */
-	again?: string | false;
+	again?: string;
 	/** What the check beside the heading is called to a screen reader. Defaults to "Sent". */
 	markLabel?: string;
 	/** The level the heading is read at. Defaults to 3. */

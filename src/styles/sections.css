@@ -550,9 +550,8 @@
 		color: var(--ink);
 		text-align: left;
 	}
+	/* The band keeps the callout box's own padding and corners. */
 	.atelic-ui .form-thanks-band {
-		padding: 18px 20px;
-		border-radius: var(--radius-md);
 		gap: 12px;
 	}
 	.atelic-ui .form-thanks-band .callout-icon {
@@ -580,10 +579,9 @@
 		outline: none;
 	}
 	/* What was sent, ruled above and below, its label the fold's toggle. */
+	/* The fold draws no rules of its own; the read back's rows are ruled. */
 	.atelic-ui .form-thanks-fold {
 		padding: 12px 0;
-		border-top: 1px solid var(--hairline-strong);
-		border-bottom: 1px solid var(--hairline-strong);
 	}
 	.atelic-ui .form-thanks-fold .disclosure-label {
 		font-weight: var(--weight-bold);

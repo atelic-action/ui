@@ -177,7 +177,7 @@ describe("ContactForm's thanks: again and actions", () => {
 	it("draws the site's actions, and names the check by markLabel", async () => {
 		await sendWith({
 			title: "Sent",
-			again: false,
+			again: "",
 			markLabel: "Delivered",
 			actions: [{ label: "See how it works", href: "/how-it-works" }],
 		});
