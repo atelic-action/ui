@@ -615,6 +615,269 @@
 		outline: 2px solid var(--primary);
 		outline-offset: 3px;
 	}
+
+	/* ---- FormThanks: the thanks ContactForm and ScheduleRequestForm draw
+	   once sent. It wears the ContactSection card's surface itself, and
+	   drops it inside that card, so a form replaced by its thanks keeps the
+	   surface and the width it had. TEMPORARY: three designs (is-card,
+	   is-split, is-compact) for the comparison; the final keeps one. ---- */
+	.atelic-ui .form-thanks {
+		color: var(--ink);
+		text-align: left;
+	}
+	.atelic-ui :is(.form-thanks.is-card, .form-thanks.is-split) {
+		padding: var(--contact-section-card-pad);
+		background: var(--ui-card, var(--card));
+		border: 1px solid var(--hairline-strong);
+		border-radius: var(--radius-lg);
+	}
+	.atelic-ui .contact-section-card :is(.form-thanks.is-card, .form-thanks.is-split) {
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 0;
+	}
+	.atelic-ui .form-thanks-mark {
+		flex: none;
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--tone-good-bg);
+		color: var(--tone-good);
+	}
+	.atelic-ui .form-thanks-title {
+		margin: 0;
+		font-family: var(--font-heading, var(--font-sans));
+		font-size: clamp(1.4rem, 2.4vw, 1.8rem);
+		font-weight: var(--weight-bold);
+		line-height: 1.15;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+		color: var(--heading-color);
+	}
+	/* Focus lands on the heading so a screen reader reads it; it is not a
+	   control, so it draws no ring. */
+	.atelic-ui .form-thanks-title:focus {
+		outline: none;
+	}
+	.atelic-ui .form-thanks-lead {
+		margin: 8px 0 0;
+		font-size: 1.03rem;
+		line-height: 1.5;
+		color: var(--ink-soft);
+		text-wrap: pretty;
+	}
+	/* A small heading over the steps or over what was sent: the form's own
+	   label look, so the read back echoes the fields it came from. */
+	.atelic-ui .form-thanks-subhead,
+	.atelic-ui .form-thanks-summary dt {
+		font-family: var(--field-label-font, var(--font-mono));
+		font-size: var(--field-label-size);
+		font-weight: var(--field-label-weight, inherit);
+		letter-spacing: var(--field-label-tracking);
+		text-transform: var(--field-label-case);
+		color: var(--field-label-color, var(--neutral-600, var(--ink-soft)));
+	}
+	/* What was sent: a label column and a value column, ruled between rows;
+	   stacked, each label over its value. */
+	.atelic-ui .form-thanks-summary {
+		margin: 0;
+	}
+	.atelic-ui .form-thanks-summary > div {
+		display: grid;
+		grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+		gap: 4px 18px;
+		align-items: baseline;
+		padding: 12px 0;
+		border-top: 1px solid var(--hairline-strong);
+	}
+	.atelic-ui .form-thanks-summary dd {
+		margin: 0;
+		min-width: 0;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
+	}
+	.atelic-ui .form-thanks-summary dd a {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--hairline-strong);
+		text-underline-offset: 3px;
+	}
+	.atelic-ui .form-thanks-summary.is-stacked > div {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.atelic-ui .form-thanks-summary.is-stacked > div:first-child {
+		border-top: 0;
+		padding-top: 6px;
+	}
+	@container form-thanks (max-width: 30rem) {
+		.atelic-ui .form-thanks-summary > div {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	/* The steps that follow: each number in a tinted ring. */
+	.atelic-ui .form-thanks-steps {
+		list-style: none;
+		margin: 10px 0 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.atelic-ui .form-thanks-steps li {
+		display: flex;
+		gap: 12px;
+		align-items: baseline;
+		line-height: 1.45;
+	}
+	.atelic-ui .form-thanks-step-n {
+		flex: none;
+		width: 26px;
+		height: 26px;
+		display: inline-grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--primary-tint);
+		color: var(--primary-ink, var(--primary));
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+		font-weight: var(--weight-semibold);
+		transform: translateY(-1px);
+	}
+	.atelic-ui .form-thanks-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		align-items: center;
+	}
+	/* On a phone the two buttons stack full width, one line each. */
+	@container form-thanks (max-width: 30rem) {
+		.atelic-ui .form-thanks-actions {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.atelic-ui .form-thanks-actions > .btn {
+			justify-content: center;
+		}
+	}
+	.atelic-ui .form-thanks .srf-sooner {
+		margin: 0;
+	}
+
+	/* A: one card, the mark beside the heading, the read back ruled under it,
+	   the actions over a rule at the foot. */
+	.atelic-ui .form-thanks.is-card {
+		container: form-thanks / inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 22px;
+	}
+	.atelic-ui .form-thanks.is-card .form-thanks-head {
+		display: flex;
+		gap: 16px;
+		align-items: flex-start;
+	}
+	.atelic-ui .form-thanks.is-card .form-thanks-head-text {
+		min-width: 0;
+		padding-top: 4px;
+	}
+	.atelic-ui .form-thanks.is-card .form-thanks-summary > div:last-child {
+		border-bottom: 1px solid var(--hairline-strong);
+	}
+	.atelic-ui .form-thanks.is-card .form-thanks-actions {
+		padding-top: 4px;
+	}
+	@container form-thanks (max-width: 30rem) {
+		.atelic-ui .form-thanks.is-card .form-thanks-head {
+			flex-direction: column;
+			gap: 14px;
+		}
+		.atelic-ui .form-thanks.is-card .form-thanks-head-text {
+			padding-top: 0;
+		}
+	}
+
+	/* B: the confirmation and its actions beside what was sent, in a well;
+	   the two wrap, the well under, where both bases do not fit. */
+	.atelic-ui .form-thanks.is-split {
+		container: form-thanks / inline-size;
+		display: flex;
+		flex-wrap: wrap;
+		gap: clamp(20px, 3vw, 32px);
+		align-items: flex-start;
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-main {
+		flex: 3 1 17rem;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 14px;
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-main .form-thanks-lead {
+		margin-top: -6px;
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-next {
+		margin-top: 6px;
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-actions {
+		flex: 1 1 100%;
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-well {
+		flex: 2 1 14rem;
+		min-width: 0;
+		padding: clamp(16px, 2.4vw, 22px);
+		border-radius: var(--radius-md);
+		background: var(--surface-alt);
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-well .form-thanks-subhead {
+		margin-bottom: 4px;
+		color: var(--ink);
+		font-weight: var(--weight-bold);
+	}
+	.atelic-ui .form-thanks.is-split .form-thanks-summary > div {
+		gap: 2px;
+		padding: 10px 0;
+	}
+
+	/* C: the good tone band carries the heading and the lead; the read back
+	   folds under it, and the actions sit in a row. */
+	.atelic-ui .form-thanks.is-compact {
+		container: form-thanks / inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-band {
+		padding: 18px 20px;
+		border-radius: var(--radius-md);
+		gap: 12px;
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-band .callout-icon {
+		width: 24px;
+		height: 24px;
+		margin-top: 0.1em;
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-title {
+		font-size: clamp(1.2rem, 2vw, 1.4rem);
+	}
+	.atelic-ui .form-thanks.is-compact .callout-body {
+		margin-top: 4px;
+		line-height: 1.5;
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-fold {
+		padding: 12px 0;
+		border-top: 1px solid var(--hairline-strong);
+		border-bottom: 1px solid var(--hairline-strong);
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-fold .form-thanks-summary > div:first-child {
+		border-top: 0;
+	}
+	.atelic-ui .form-thanks.is-compact .form-thanks-fold .disclosure-label {
+		font-weight: var(--weight-bold);
+	}
 	.atelic-ui .form-status {
 		display: block;
 	}

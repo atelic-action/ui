@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import {
 	type ReactNode,
 	type RefObject,
@@ -59,6 +58,7 @@ import { GoogleMapsAttribution } from "../primitives/GoogleMapsAttribution";
 import { PhoneLink } from "../primitives/PhoneLink";
 import { SourceSelector } from "../primitives/SourceSelector";
 import { useWithBase } from "../routing/BasePathProvider";
+import { FormThanks } from "./FormThanks";
 import { StepForm, type StepFormLabels } from "./StepForm";
 
 /** What a visitor has entered so far. */
@@ -1147,46 +1147,24 @@ function ScheduleRequestDone({
 			ref={rootRef}
 			className={["schedule-request-form", "is-done", className].filter(Boolean).join(" ")}
 		>
-			<div className="srf-done">
-				<div className="contact-thanks-mark" aria-hidden="true">
-					<Check size={26} strokeWidth={2.5} />
-				</div>
-				{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-				<div
-					ref={titleRef}
-					className="contact-thanks-title"
-					role="heading"
-					aria-level={headingLevel}
-					tabIndex={-1}
-				>
-					{labels.doneTitle(values.firstName.trim())}
-				</div>
-				<p className="contact-thanks-lead">{labels.doneLead(values.email.trim(), receipt)}</p>
-				<dl className="contact-thanks-summary">
-					{rows.map((row) => (
-						<div key={row.label}>
-							<dt>{row.label}</dt>
-							<dd>{row.value}</dd>
-						</div>
-					))}
-				</dl>
-				{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-				<div className="contact-thanks-steps-head" role="heading" aria-level={headingLevel + 1}>
-					{labels.doneNextHead}
-				</div>
-				<ol className="contact-thanks-steps">
-					{labels.doneNext(mode, within, receipt, words.next).map((line) => (
-						<li key={line}>{line}</li>
-					))}
-				</ol>
-				<p className="srf-sooner">
-					{labels.doneSooner}{" "}
-					<PhoneLink phone={config.phone}>{labels.call(config.phone.display)}</PhoneLink>
-				</p>
-				<button type="button" className="contact-thanks-again" onClick={onAgain}>
-					{labels.again}
-				</button>
-			</div>
+			<FormThanks
+				titleRef={titleRef}
+				headingLevel={headingLevel}
+				title={labels.doneTitle(values.firstName.trim())}
+				lead={labels.doneLead(values.email.trim(), receipt)}
+				rows={rows}
+				summaryHeading="What you sent"
+				stepsHeading={labels.doneNextHead}
+				steps={labels.doneNext(mode, within, receipt, words.next)}
+				extra={
+					<p className="srf-sooner">
+						{labels.doneSooner}{" "}
+						<PhoneLink phone={config.phone}>{labels.call(config.phone.display)}</PhoneLink>
+					</p>
+				}
+				again={labels.again}
+				onAgain={onAgain}
+			/>
 		</div>
 	);
 }
