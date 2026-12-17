@@ -30,13 +30,7 @@ import { newTabProps } from "../lib/newTabProps";
 import { revealInView } from "../lib/revealInView";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import {
-	challengeRefusal,
-	challengeUnanswered,
-	TurnstileChallengeFailed,
-	type TurnstileTheme,
-	useTurnstile,
-} from "../lib/turnstile";
+import { challengeReport, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
 import {
 	type AddressParts,
@@ -628,12 +622,7 @@ export function ContactForm({
 				try {
 					token = await turnstile.token();
 				} catch (error) {
-					reportError(
-						error instanceof TurnstileChallengeFailed
-							? challengeRefusal("Contact form", "message", error)
-							: challengeUnanswered("Contact form", "message", error),
-						"handled",
-					);
+					reportError(challengeReport("Contact form", "message", error), "handled");
 					stopped = true;
 					setBlocked(true);
 					throw error;

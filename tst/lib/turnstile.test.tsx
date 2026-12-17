@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import {
 	challengeRefusal,
+	challengeReport,
 	challengeUnanswered,
 	INTERACTIVE_WAIT_MS,
 	isFailedChallengeCode,
@@ -145,6 +146,19 @@ describe("challengeUnanswered", () => {
 	it("words a cause that is no error as text", () => {
 		expect(challengeUnanswered("Contact form", "message", "gone").message).toBe(
 			"Contact form: the spam check gave no answer, and the message was not sent: gone",
+		);
+	});
+});
+
+describe("challengeReport", () => {
+	it("reports a failed challenge as a refusal, and every other rejection as no answer", () => {
+		const failed = new TurnstileChallengeFailed("600010");
+		expect(challengeReport("Contact form", "message", failed).name).toBe("SpamCheckRefusal");
+		expect(challengeReport("Contact form", "message", failed).cause).toBe(failed);
+		const silent = new Error("Turnstile sent no token within 20000 ms");
+		expect(challengeReport("Schedule form", "request", silent).name).toBe("SpamCheckUnanswered");
+		expect(challengeReport("Schedule form", "request", silent).message).toBe(
+			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 20000 ms",
 		);
 	});
 });
@@ -591,5 +605,87 @@ describe("useTurnstile", () => {
 		await vi.waitFor(() => expect(api.reset).toHaveBeenCalledWith("widget-1"));
 		unmount();
 		await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("widget-1"));
+	});
+});
+
+describe("useTurnstile when a send is cut short (11.0.1)", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+		delete window.turnstile;
+		for (const script of scripts()) script.remove();
+	});
+
+	/** Follows a promise without handling it for the test: what it came to, or "pending". */
+	function watch(promise: Promise<string>) {
+		const seen = { now: "pending" };
+		promise.then(
+			() => {
+				seen.now = "resolved";
+			},
+			() => {
+				seen.now = "rejected";
+			},
+		);
+		return seen;
+	}
+
+	it.each([
+		["on a widget that never answers", () => fakeTurnstile(() => {})],
+		[
+			"once Cloudflare asked the visitor to act",
+			() => fakeTurnstile((options) => options["before-interactive-callback"]()),
+		],
+		["on a script still loading", () => undefined],
+	])("ends a waiting send quietly when the form leaves the page, %s", async (_name, stand) => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const api = stand();
+		if (api) window.turnstile = api as unknown as TurnstileAPI;
+		const { result, unmount } = mounted();
+		const seen = watch(result.current.token());
+		await act(() => vi.advanceTimersByTimeAsync(0));
+		unmount();
+		await vi.advanceTimersByTimeAsync(INTERACTIVE_WAIT_MS * 2);
+		expect(seen.now).toBe("pending");
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("gives up on a script that never arrives, so the next send adds a fresh one", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const first = mounted();
+		const firstSend = watch(first.result.current.token());
+		const stalled = scripts()[0] as HTMLScriptElement;
+		// Another form on the page joins the same load halfway through its wait.
+		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS / 2);
+		const second = mounted();
+		let secondSaid: unknown;
+		second.result.current.token().catch((error: unknown) => {
+			secondSaid = error;
+		});
+		expect(scripts()).toEqual([stalled]);
+		await act(() => vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS / 2));
+		expect(firstSend.now).toBe("rejected");
+		expect(stalled.isConnected).toBe(false);
+		// The other form is told, not left waiting out its own clock.
+		expect(String(secondSaid)).toContain(`did not load within ${TOKEN_WAIT_MS} ms`);
+		// Pressing send again adds a fresh script.
+		watch(first.result.current.token());
+		expect(scripts()).toHaveLength(1);
+		expect(scripts()[0]).not.toBe(stalled);
+		// A late event from the removed element settles nothing: the fresh load stays the live one.
+		stalled.dispatchEvent(new Event("load"));
+		stalled.dispatchEvent(new Event("error"));
+		loadTurnstile().catch(() => {});
+		expect(scripts()).toHaveLength(1);
+		expect(scripts()[0]?.isConnected).toBe(true);
+	});
+
+	it("does not say it is asking when Cloudflare would ask with no send waiting", async () => {
+		const api = fakeTurnstile(() => {});
+		window.turnstile = api as unknown as TurnstileAPI;
+		const { result } = mounted();
+		await act(async () => result.current.prepare());
+		expect(api.render).toHaveBeenCalledOnce();
+		act(() => api.options()?.["before-interactive-callback"]());
+		expect(result.current.asking).toBe(false);
 	});
 });

@@ -362,6 +362,50 @@ describe("ScheduleRequestForm", () => {
 		expect(screen.getByRole("heading", { name: "When works for you?" })).toBeInTheDocument();
 	});
 
+	it("leaves the failure on screen, not the form's top, when a send is turned back to an earlier step", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValue(
+					new Response(
+						JSON.stringify({ ok: false, code: "when", error: "Our office is closed that day." }),
+						{ status: 400 },
+					),
+				),
+		);
+		const scrolled: Element[] = [];
+		// jsdom draws nothing and has no scrollIntoView, so the test lends one.
+		HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+			scrolled.push(this);
+		};
+		try {
+			renderForm();
+			chooseWhat();
+			chooseWhen();
+			fillWho();
+			// Above the screen, where the page was before it moved.
+			vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+				top: -500,
+				bottom: -440,
+				height: 60,
+			} as DOMRect);
+			scrolled.length = 0;
+			fireEvent.click(continueButton(/Send Request/));
+			const failure = await screen.findByRole("alert");
+			await waitFor(() => expect(scrolled).toContain(failure));
+			expect(screen.getByRole("heading", { name: "When works for you?" })).toHaveFocus();
+			expect(scrolled.some((node) => node.classList.contains("step-form"))).toBe(false);
+			// A step the visitor moves to on their own still brings the form's top into view.
+			scrolled.length = 0;
+			fireEvent.click(screen.getByRole("button", { name: "Back to What" }));
+			expect(scrolled.some((node) => node.classList.contains("step-form"))).toBe(true);
+		} finally {
+			vi.restoreAllMocks();
+			delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+		}
+	});
+
 	it("moves focus to each new step's heading, and a finished step is a button back", () => {
 		renderForm();
 		chooseWhat();

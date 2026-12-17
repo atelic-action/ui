@@ -14,9 +14,9 @@ function scrollMargins(element: Element): { top: number; bottom: number } {
  * and leaves the page still when all of it is in view. The element's own
  * `scroll-margin-top` and `scroll-margin-bottom` count as outside, so a
  * fixed header or a bar pinned to the foot of the screen is kept clear of
- * it the way a sheet says. The scroll is smooth, or instant when the visitor
- * asks for reduced motion. Call it from an effect or a handler, never during
- * a render; with no element it does nothing.
+ * it the way a sheet says. The scroll is smooth, or the browser's plain jump
+ * (`auto`) when the visitor asks for reduced motion. Call it from an effect
+ * or a handler, never during a render; with no element it does nothing.
  *
  * `along` is a second element below it that the visitor needs next, such as
  * the send button under a send's failure: when the two together fit in the
@@ -33,7 +33,8 @@ export function revealInView(
 	const margins = scrollMargins(element);
 	const height = window.innerHeight || document.documentElement.clientHeight;
 	const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-	const behavior: ScrollBehavior = still ? "instant" : "smooth";
+	// "auto", not "instant", which older WebKit refuses (11.0.1).
+	const behavior: ScrollBehavior = still ? "auto" : "smooth";
 	const top = rect.top - margins.top;
 	const bottom = rect.bottom + margins.bottom;
 	const beside = along?.getBoundingClientRect();

@@ -103,6 +103,18 @@ export function challengeUnanswered(form: string, what: string, cause: unknown):
 }
 
 /**
+ * What a form reports of a send the spam check stopped, from the rejection
+ * `token` gave: `challengeRefusal` for a challenge Cloudflare failed, and
+ * `challengeUnanswered` for every other rejection, a check that gave no
+ * answer. `form` and `what` are as there.
+ */
+export function challengeReport(form: string, what: string, error: unknown): Error {
+	return error instanceof TurnstileChallengeFailed
+		? challengeRefusal(form, what, error)
+		: challengeUnanswered(form, what, error);
+}
+
+/**
  * The widget's colors when it shows: "light", "dark", or "auto", which
  * follows the visitor's system preference and is Cloudflare's default.
  */
@@ -145,14 +157,22 @@ declare global {
 	}
 }
 
-/** The load in flight, shared by every form on the page, with its script. */
-let loading: { promise: Promise<TurnstileAPI>; script: HTMLScriptElement } | null = null;
+/**
+ * The load in flight, shared by every form on the page, with its script and
+ * the way to abandon it.
+ */
+let loading: {
+	promise: Promise<TurnstileAPI>;
+	script: HTMLScriptElement;
+	abandon: (error: Error) => void;
+} | null = null;
 
 /**
  * Turnstile's API: the one already on the page, or the script added once
  * and waited for. A script that fails is taken back out, so a later call
  * tries again, and so is a load whose script something else took off the
- * page. Refuses where there is no window (a prerender).
+ * page, or one a form's wait gave up on before it loaded. Refuses where
+ * there is no window (a prerender).
  */
 export function loadTurnstile(): Promise<TurnstileAPI> {
 	if (typeof window === "undefined") {
@@ -161,12 +181,22 @@ export function loadTurnstile(): Promise<TurnstileAPI> {
 	if (window.turnstile) return Promise.resolve(window.turnstile);
 	if (loading?.script.isConnected) return loading.promise;
 	const script = document.createElement("script");
+	/** Set once the load is abandoned: its element's late events then settle nothing. */
+	let abandoned = false;
+	let abandon: (error: Error) => void = () => {};
 	const pending = new Promise<TurnstileAPI>((resolve, reject) => {
 		script.src = TURNSTILE_SCRIPT_URL;
 		script.async = true;
+		abandon = (error) => {
+			abandoned = true;
+			if (loading?.script === script) loading = null;
+			script.remove();
+			reject(error);
+		};
 		script.addEventListener(
 			"load",
 			() => {
+				if (abandoned) return;
 				if (loading?.script === script) loading = null;
 				if (window.turnstile) resolve(window.turnstile);
 				else reject(new Error("The Turnstile script loaded without its API"));
@@ -176,6 +206,7 @@ export function loadTurnstile(): Promise<TurnstileAPI> {
 		script.addEventListener(
 			"error",
 			() => {
+				if (abandoned) return;
 				if (loading?.script === script) loading = null;
 				script.remove();
 				reject(new Error("The Turnstile script did not load"));
@@ -184,8 +215,21 @@ export function loadTurnstile(): Promise<TurnstileAPI> {
 		);
 		document.head.appendChild(script);
 	});
-	loading = { promise: pending, script };
+	loading = { promise: pending, script, abandon };
 	return pending;
+}
+
+/**
+ * Gives up on a script that has neither loaded nor failed (11.0.1): takes
+ * its element out and forgets the load, so the next call adds a fresh one
+ * rather than waiting on the stalled one again, and rejects every form still
+ * waiting on it with `error`. A `load` or `error` the removed element fires
+ * later settles nothing. Does nothing once the API is on the page or when no
+ * load is in flight.
+ */
+function abandonStalledLoad(error: Error): void {
+	if (typeof window === "undefined" || window.turnstile || !loading) return;
+	loading.abandon(error);
 }
 
 /** What `useTurnstile` gives a form. */
@@ -221,6 +265,12 @@ export interface Turnstile {
 interface Waiter {
 	resolve: (token: string) => void;
 	reject: (error: Error) => void;
+	/**
+	 * Ends the wait without settling it, for a form that left the page: its
+	 * clock stops, and the form hears nothing, so it reports nothing and sets
+	 * no state.
+	 */
+	quiet: () => void;
 	/** Stops the twenty second clock and starts the ceiling on an interactive challenge. */
 	interactive: () => void;
 }
@@ -265,6 +315,8 @@ export function useTurnstile(
 	const gone = useRef(false);
 	/** The element the live widget was rendered into, once it has been. */
 	const renderedInto = useRef<HTMLElement | null>(null);
+	/** Every submit still waiting, the one on a load in flight included. */
+	const open = useRef(new Set<Waiter>());
 
 	/** Takes the widget out of the page, once it is made, and forgets it. */
 	const drop = useCallback(() => {
@@ -343,8 +395,12 @@ export function useTurnstile(
 				},
 				"before-interactive-callback": () => {
 					if (live.current !== generation) return;
+					// Asking means a submit is waiting on the visitor; with none
+					// waiting there is nothing to show room for or to wait on.
+					const waiter = waiting.current;
+					if (!waiter) return;
 					setAsking(true);
-					waiting.current?.interactive();
+					waiter.interactive();
 				},
 				// Leaving the interactive step changes nothing: the token or an
 				// error follows, and the ceiling still bounds the wait.
@@ -375,14 +431,21 @@ export function useTurnstile(
 		if (!made) return Promise.reject(new Error("Turnstile has no site key"));
 		return new Promise<string>((resolve, reject) => {
 			let done = false;
-			const noToken = () =>
+			const noToken = () => {
 				waiter.reject(new Error(`Turnstile sent no token within ${TOKEN_WAIT_MS} ms`));
+				// A script that has not even arrived is given up on, so pressing send
+				// again starts a fresh load rather than waiting on this one.
+				abandonStalledLoad(
+					new Error(`The Turnstile script did not load within ${TOKEN_WAIT_MS} ms`),
+				);
+			};
 			let timer = setTimeout(noToken, TOKEN_WAIT_MS);
 			const waiter: Waiter = {
 				resolve: (value) => {
 					if (done) return;
 					done = true;
 					clearTimeout(timer);
+					open.current.delete(waiter);
 					setAsking(false);
 					resolve(value);
 				},
@@ -390,6 +453,7 @@ export function useTurnstile(
 					if (done) return;
 					done = true;
 					clearTimeout(timer);
+					open.current.delete(waiter);
 					setAsking(false);
 					if (waiting.current === waiter) waiting.current = null;
 					// A widget that failed a submit is dropped, so the next focus or
@@ -397,6 +461,11 @@ export function useTurnstile(
 					// challenge at all keeps it, since a fresh one would fail alike.
 					if (!unsupported.current && widget.current === made) drop();
 					reject(error);
+				},
+				quiet: () => {
+					done = true;
+					clearTimeout(timer);
+					open.current.delete(waiter);
 				},
 				interactive: () => {
 					if (done) return;
@@ -412,6 +481,7 @@ export function useTurnstile(
 					);
 				},
 			};
+			open.current.add(waiter);
 			made.then(
 				({ api, id }) => {
 					if (done) return;
@@ -459,9 +529,13 @@ export function useTurnstile(
 
 	useEffect(() => {
 		gone.current = false;
+		const waiters = open.current;
 		return () => {
 			gone.current = true;
 			waiting.current = null;
+			// A submit still waiting ends quietly: a form the visitor left mid
+			// send must not report a check that gave no answer, nor set state.
+			for (const waiter of [...waiters]) waiter.quiet();
 			drop();
 		};
 	}, [drop]);

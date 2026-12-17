@@ -52,7 +52,8 @@ describe("revealInView", () => {
 		preferringStill(true);
 		const element = placed(-200, -100);
 		revealInView(element);
-		expect(element.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "instant" });
+		// "auto", which every browser takes; older WebKit refuses "instant" (11.0.1).
+		expect(element.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", behavior: "auto" });
 	});
 
 	it("counts what its scroll margins keep clear as out of view: a fixed header, a bar at the foot", () => {
