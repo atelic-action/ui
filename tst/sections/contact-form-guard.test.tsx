@@ -329,6 +329,22 @@ describe("ContactForm with the guard", () => {
 		expect(report).toHaveBeenCalledOnce();
 		expect(String(report.mock.calls[0]?.[0])).toContain("no token within");
 	});
+
+	it("reports nothing, and posts nothing, for a send left waiting when the visitor leaves the page", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const report = listening();
+		const api = fakeTurnstile();
+		api.execute.mockImplementation(() => {});
+		const { unmount } = render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(api.execute).toHaveBeenCalledOnce();
+		unmount();
+		await vi.advanceTimersByTimeAsync(INTERACTIVE_WAIT_MS * 2);
+		expect(report).not.toHaveBeenCalled();
+		expect(fetch).not.toHaveBeenCalled();
+	});
 });
 
 describe("ContactForm when Cloudflare asks the visitor to act", () => {

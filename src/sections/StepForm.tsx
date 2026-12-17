@@ -158,21 +158,29 @@ export function StepForm({
 	const sheetRef = useRef<HTMLDialogElement>(null);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const shownStep = useRef(current);
+	/** The failure last brought into view, so a new one is told from one already shown. */
+	const shownFailure = useRef<ReactNode>(null);
 
-	// A new step: its heading takes focus, and the form's top comes into view.
+	// A new step: its heading takes focus, and the form's top comes into view,
+	// unless a new failure arrives with the step (a send the endpoint turned
+	// back to an earlier step): then the failure's reveal below is the one
+	// scroll, so it is what is left on screen. Scrolling to the top as well
+	// would carry the page past a failure measured before the scroll moved it
+	// (11.0.1).
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the failure is read when the step moves, never watched
 	useEffect(() => {
 		if (shownStep.current === current) return;
 		shownStep.current = current;
 		titleRef.current?.focus({ preventScroll: true });
+		if (failure && failure !== shownFailure.current) return;
 		const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 		rootRef.current?.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
 	}, [current]);
 
 	// A failure is brought into view when any of it is out of view, with the
-	// step's buttons under it where the two fit on the screen. It runs after
-	// the step's own move above, so a failure that sends the visitor back to
-	// a step is the thing they are shown.
+	// step's buttons under it where the two fit on the screen.
 	useEffect(() => {
+		shownFailure.current = failure;
 		if (failure) revealInView(failureRef.current, actionsRef.current);
 	}, [failure]);
 

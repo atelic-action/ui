@@ -2,6 +2,18 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 11.0.1
+
+The Spam Check Ends Cleanly: a Form Left Mid Send Reports Nothing, and a Stalled Script Is Loaded Afresh.
+
+Nothing to do for a site. Fixes to the guarded forms that 11.0.0 brought, found in its review:
+
+1. A form the visitor leaves while a send waits on the spam check ends that wait quietly. Its clock stops, and nothing is reported (until now a false `SpamCheckUnanswered` could be filed twenty seconds or two minutes later) and no state is set.
+2. When a send's twenty second wait ends with Cloudflare's script neither loaded nor failed, the script is taken out and forgotten, so pressing send again loads it afresh rather than waiting on the stalled load again. Another form on the page waiting on the same load is told at once, and a late event from the removed script settles nothing.
+3. A send that the endpoint turns back to an earlier step of `ScheduleRequestForm` (a refused day) no longer scrolls to the form's top as well as to the failure: the failure's reveal is the one scroll, so the failure is what is left on screen. A step the visitor moves to still brings the form's top into view.
+4. A visitor who prefers reduced motion is scrolled with `behavior: "auto"`, not `"instant"`, which older WebKit refuses.
+5. `asking` turns true only while a send is waiting, so the widget's room and reveal never stay on for a checkbox nothing waits on.
+
 ## 11.0.0
 
 No Token, No Send: a Doubted Visitor Gets a Checkbox, and a Form Never Posts Without the Spam Check.

@@ -674,7 +674,6 @@
 	   keep it clear of the fixed header above and give it air below. */
 	.atelic-ui .contact-guard {
 		display: block;
-		position: static;
 		min-width: 0;
 		max-width: 100%;
 		overflow-x: auto;
