@@ -145,12 +145,14 @@ export async function askGuard(
 }
 
 /**
- * What the endpoint reports of a guard that could not answer. A token key
- * that arrived empty is quiet: the form reported a real visitor whose
- * browser could not run the check, and a bot that sends it empty would
- * otherwise file a report for every submission. No token key at all means
- * the form may be running no check, which production hears about. Any other
- * unanswered verdict is reported, an unset secret on production alone.
+ * What the endpoint reports of the guard's verdict. A refusal is the guard
+ * working and is not reported, with one exception: a body that carried no
+ * token key at all, refused on production, is reported
+ * (`reason: "guard-no-token-key"`), since the form may be running no check
+ * while its function names a guard, which refuses every visitor. A token key
+ * that arrived empty is not, since the form never sends one empty and a bot
+ * that does would file a report for every submission. Every unanswered
+ * verdict is reported, an unset secret on production alone.
  */
 export function reportVerdict(
 	verdict: GuardVerdict,
@@ -159,17 +161,19 @@ export function reportVerdict(
 	request: Request,
 	tags: Record<string, string>,
 ): void {
-	if (verdict.status !== "unanswered") return;
-	if (verdict.quiet) {
+	if (verdict.status === "failed") {
 		if (!(guard.tokenKey in data) && isProduction()) {
 			reportServerErrorLater(
 				new Error(
-					"Form guard: the endpoint names a guard and the submission carried no token key, so the form may be running no check",
+					"Form guard: the endpoint names a guard and the submission carried no token key, so it was refused and the form may be running no check",
 				),
 				{ request, tags: { ...tags, guard: guard.name, reason: "guard-no-token-key" } },
 			);
 		}
-	} else if (!verdict.unset || isProduction()) {
+		return;
+	}
+	if (verdict.status !== "unanswered") return;
+	if (!verdict.unset || isProduction()) {
 		reportServerErrorLater(
 			new Error(
 				`Form guard: ${guard.name} could not answer, and the submission was let through: ${scrub(verdict.cause.message)}`,
@@ -362,7 +366,10 @@ export function logSubmission(
 /**
  * The quiet success a dropped submission gets: the answer a real send with
  * the same token would usually get, `receipt` true only when the endpoint
- * sends one and a token came, so a bot learns nothing from it.
+ * sends one and a token came, so a bot learns nothing from it. A filled trap
+ * with no token gets it too, though the same post with the trap left empty
+ * is refused once the guard is set up (11.0.0): a bot that fills the trap
+ * is answered with success, so it never learns to stop filling it.
  */
 export function quietSuccess(
 	copyOn: boolean,

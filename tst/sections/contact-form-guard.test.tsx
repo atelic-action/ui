@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Source } from "../../src/forms/source";
 import {
+	INTERACTIVE_WAIT_MS,
+	TOKEN_WAIT_MS,
 	TURNSTILE_SCRIPT_URL,
 	type TurnstileAPI,
 	type TurnstileRenderOptions,
@@ -224,6 +226,7 @@ describe("ContactForm with the guard", () => {
 		expect(api.render.mock.calls[0]?.[1]).toMatchObject({
 			sitekey: GUARD.siteKey,
 			execution: "execute",
+			appearance: "interaction-only",
 		});
 		await waitFor(() => expect(api.reset).toHaveBeenCalledWith("widget-1"));
 	});
@@ -273,38 +276,28 @@ describe("ContactForm with the guard", () => {
 		expect(posted()).not.toHaveProperty("turnstile");
 	});
 
-	it("reports a script that fails to load once, and still sends with an empty token", async () => {
+	it("posts nothing when the script fails to load, and reports it once as no answer", async () => {
 		const report = listening();
-		render(<ContactForm {...BASE} guard={GUARD} />);
+		const onError = vi.fn();
+		render(<ContactForm {...BASE} onError={onError} guard={GUARD} />);
 		fillIn();
 		send();
 		await waitFor(() => expect(scripts()).toHaveLength(1));
 		scripts()[0]?.dispatchEvent(new Event("error"));
-		await screen.findByText("Thank you.");
-		expect(fetch).toHaveBeenCalledOnce();
-		expect(posted().turnstile).toBe("");
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
 		expect(report).toHaveBeenCalledOnce();
 		const [error, kind] = report.mock.calls[0] ?? [];
 		expect(kind).toBe("handled");
-		expect(String((error as Error).message)).toContain("The Turnstile script did not load");
+		expect((error as Error).name).toBe("SpamCheckUnanswered");
+		expect((error as Error).message).toBe(
+			"Contact form: the spam check gave no answer, and the message was not sent: The Turnstile script did not load",
+		);
 		expect(String((error as Error).message)).not.toContain("robin@example.com");
 	});
 
-	it("reports a challenge that errors, and still sends", async () => {
-		const report = listening();
-		const api = fakeTurnstile();
-		api.execute.mockImplementation(() => {
-			api.render.mock.calls[0]?.[1]["error-callback"]("110200");
-		});
-		render(<ContactForm {...BASE} guard={GUARD} />);
-		fillIn();
-		send();
-		await screen.findByText("Thank you.");
-		expect(posted().turnstile).toBe("");
-		expect(report).toHaveBeenCalledOnce();
-	});
-
-	it("sends with an empty token when no token arrives within ten seconds", async () => {
+	it("posts nothing when no token arrives within ten seconds", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const report = listening();
 		const api = fakeTurnstile();
@@ -312,13 +305,85 @@ describe("ContactForm with the guard", () => {
 		render(<ContactForm {...BASE} guard={GUARD} />);
 		fillIn();
 		send();
-		await vi.advanceTimersByTimeAsync(9_999);
-		expect(fetch).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS - 1);
+		expect(report).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		vi.useRealTimers();
-		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-		expect(posted().turnstile).toBe("");
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
 		expect(report).toHaveBeenCalledOnce();
+		expect(String(report.mock.calls[0]?.[0])).toContain("no token within");
+	});
+});
+
+describe("ContactForm when Cloudflare asks the visitor to act", () => {
+	beforeEach(() => answering(200, { ok: true, receipt: false }));
+
+	/** A widget that asks the visitor to act at every run, and answers only when the test says. */
+	function asking() {
+		const api = fakeTurnstile();
+		api.execute.mockImplementation(() => {
+			api.render.mock.calls[0]?.[1]["before-interactive-callback"]();
+		});
+		const options = () => api.render.mock.calls[0]?.[1] as TurnstileRenderOptions;
+		return { api, options };
+	}
+
+	it("stops the ten second clock, makes room for the checkbox, and sends once the visitor answers", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const report = listening();
+		const { options } = asking();
+		const { container } = render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await act(() => vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS * 3));
+		expect(fetch).not.toHaveBeenCalled();
+		expect(report).not.toHaveBeenCalled();
+		expect(screen.getByRole("button", { name: /Sending/ })).toBeInTheDocument();
+		expect(container.querySelector(".contact-guard")).toHaveClass("is-asking");
+		options()["after-interactive-callback"]();
+		options().callback("token-clicked");
+		vi.useRealTimers();
+		await screen.findByText("Thank you.");
+		expect(posted().turnstile).toBe("token-clicked");
+		expect(container.querySelector(".contact-guard")).not.toHaveClass("is-asking");
+	});
+
+	it("gives up at the ceiling, posting nothing, reported as no answer", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const report = listening();
+		asking();
+		const { container } = render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await vi.advanceTimersByTimeAsync(INTERACTIVE_WAIT_MS - 1);
+		expect(report).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		vi.useRealTimers();
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
+		expect((report.mock.calls[0]?.[0] as Error | undefined)?.name).toBe("SpamCheckUnanswered");
+		expect(String(report.mock.calls[0]?.[0])).toContain("did not answer");
+		expect(container.querySelector(".contact-guard")).not.toHaveClass("is-asking");
+	});
+
+	it.each([
+		["Turnstile's own timeout", "timeout-callback", "did not answer"],
+		["a token that expired", "expired-callback", "expired"],
+	] as const)("posts nothing on %s, reported as no answer", async (_name, callback, words) => {
+		const report = listening();
+		const { options } = asking();
+		render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await waitFor(() => expect(options()).toBeDefined());
+		await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeVisible());
+		options()[callback]();
+		await screen.findByText(BLOCKED);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(report).toHaveBeenCalledOnce();
+		expect((report.mock.calls[0]?.[0] as Error | undefined)?.name).toBe("SpamCheckUnanswered");
+		expect(String(report.mock.calls[0]?.[0])).toContain(words);
 	});
 });
 
@@ -422,25 +487,42 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 			"cannot run",
 		],
 	])(
-		"still sends with an empty token on %s, reported as could not run",
+		"posts nothing on %s, reported as no answer under its own name",
 		async (_name, answer, words) => {
 			const report = listening();
 			widgets([answer]);
-			render(<ContactForm {...BASE} guard={GUARD} />);
+			const onLead = vi.fn();
+			const onError = vi.fn();
+			render(<ContactForm {...BASE} onLead={onLead} onError={onError} guard={GUARD} />);
 			fillIn();
 			send();
-			await screen.findByText("Thank you.");
-			expect(fetch).toHaveBeenCalledOnce();
-			expect(posted().turnstile).toBe("");
+			await screen.findByText(BLOCKED);
+			expect(fetch).not.toHaveBeenCalled();
+			expect(onLead).not.toHaveBeenCalled();
+			expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
 			expect(report).toHaveBeenCalledOnce();
 			const error = report.mock.calls[0]?.[0] as Error;
 			expect(error.message).toContain(
-				"Contact form: the spam check could not run, and the message was sent without it:",
+				"Contact form: the spam check gave no answer, and the message was not sent:",
 			);
 			expect(error.message).toContain(words);
-			expect(error.name).toBe("Error");
+			expect(error.name).toBe("SpamCheckUnanswered");
 		},
 	);
+
+	it("stays usable after no answer, so a second press runs a fresh widget and sends", async () => {
+		listening();
+		const api = widgets([(o) => o["error-callback"]("110200"), passChallenge]);
+		render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await screen.findByText(BLOCKED);
+		send();
+		await screen.findByText("Thank you.");
+		expect(fetch).toHaveBeenCalledOnce();
+		expect(posted().turnstile).toBe("token-ok");
+		expect(api.render).toHaveBeenCalledTimes(2);
+	});
 });
 
 describe("ContactForm stopped as a bot's", () => {

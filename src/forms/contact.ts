@@ -25,9 +25,9 @@
  * browser's autofill can fill it for a real person, so a filled trap never
  * drops a submission the guard passed: it is delivered like any other. A
  * filled trap with no passing check (no guard, a canary, no token, or a
- * guard that could not answer) is dropped behind a quiet 200, the answer a
- * real send with the same token would usually get, and a bad token is
- * still refused with 403.
+ * guard that could not answer) is dropped behind a quiet 200, so a bot that
+ * fills it learns nothing (`quietSuccess`), and a bad token is still
+ * refused with 403.
  *
  * Logs (10.15.0): every request whose body was read writes one structured
  * log to Sentry Logs after its answer (`logSubmission` in `./endpoint.ts`),
@@ -66,6 +66,10 @@
  * unset CONTACT_TO is no fault: inquiries go to the practice's inbox until a
  * site names its own). A guard that could not answer for any other reason
  * is reported, and the submission is let through rather than lost. A
+ * submission with no token is refused with 403 once the guard is set up
+ * (11.0.0), since the form never sends without one; one that carried no
+ * token key at all is reported on production, since its form may be
+ * running no check. A
  * destination that fails is reported by the relay (before the 502, when no
  * destination took the submission, since the visitor is waiting on that
  * answer anyway and a report sent after it may be cut short; within the
@@ -525,10 +529,11 @@ export const GUARD_REFUSAL =
  * destination refused the submission's id, which tells the form to make a
  * new id before the next try. A canary is answered 200 `{ ok, id, to }`,
  * where `to` names the inbox a real inquiry reaches (CONTACT_TO), not the
- * canary's own, so a canary can assert the configuration. The honeypot's quiet success is the answer a
- * real send with the same token would usually get (`receipt` true only when
- * the endpoint has a receipt turned on and the body carried a token, false
- * otherwise), so a bot learns nothing from it. A form that sends a token to
+ * canary's own, so a canary can assert the configuration. The honeypot's
+ * quiet success is the answer a real send with the same token would usually
+ * get (`receipt` true only when the endpoint has a receipt turned on and the
+ * body carried a token, false otherwise), and with no token a success all
+ * the same, so a bot learns nothing from it (`quietSuccess`). A form that sends a token to
  * an endpoint that names no guard is reported on production, since the
  * check is then on in one half alone, and the submission goes on.
  */
@@ -647,9 +652,10 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 			}
 
 			// The guard: a canary skips it, since a token cannot be made without
-			// a browser. A check that answers no refuses the submission before
-			// any destination sees it; one that cannot answer lets it through,
-			// marked unchecked so no receipt goes out, and is reported.
+			// a browser. A check that answers no (a bad token, or none at all)
+			// refuses the submission before any destination sees it; one that
+			// cannot answer lets it through, marked unchecked so no receipt goes
+			// out, and is reported.
 			let checked: boolean | undefined;
 			if (guard && !canary) {
 				const token = data[guard.tokenKey];
@@ -659,13 +665,13 @@ export function createContact(options: ContactOptions): (request: Request) => Pr
 					{ id, requestID },
 					request,
 				);
+				reportVerdict(verdict, guard, data, request, tags);
 				if (verdict.status === "failed") {
 					record.guard = "refused";
 					return finish("refused", json(403, { ok: false, code: "guard", error: GUARD_REFUSAL }));
 				}
 				checked = verdict.status === "passed";
 				record.guard = checked ? "passed" : "unanswered";
-				reportVerdict(verdict, guard, data, request, tags);
 			}
 
 			// A filled trap the guard did not vouch for is dropped behind the

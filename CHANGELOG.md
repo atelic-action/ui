@@ -2,6 +2,27 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 11.0.0
+
+No Token, No Send: a Doubted Visitor Gets a Checkbox, and a Form Never Posts Without the Spam Check.
+
+What the guarded forms and their endpoints do changes for every site that turns the guard on, so this is a major release. No prop, option, or export is removed or renamed.
+
+### What Every Site Sees
+
+1. `ContactForm` and `ScheduleRequestForm` with a `guard` render the Turnstile widget to show only when Cloudflare asks the visitor to act (`appearance: "interaction-only"`). With the widget in managed mode, most visitors see nothing, and one Cloudflare doubts gets a checkbox to click, in the form, right over the send button. The form stays in its sending state while it waits.
+2. The ten second wait still bounds a check that asks nothing of the visitor. Once Cloudflare shows the checkbox, that clock stops: the form waits on the visitor until the token arrives, Cloudflare errors, Turnstile's own timeout or expiry fires, or two minutes pass (`INTERACTIVE_WAIT_MS`).
+3. A form that is checking never posts without a token. Until now a check that gave no answer (no token in time, a script that did not load, a widget that errored with a code other than a failed challenge's, a browser that cannot run it) was reported and the message was sent with an empty token. Now it is refused exactly as a failed challenge is: nothing is posted, the blocked message shows, the form stays usable, no lead event fires, and `ContactForm`'s `onError` is called with `{ blocked: true }`. Pressing send again runs a fresh widget.
+4. A check that gave no answer is reported once under the `handled` kind under its own name, `SpamCheckUnanswered`, in words of the same shape as the failed challenge's: "Contact form: the spam check gave no answer, and the message was not sent: " and the cause ("Schedule form" and "request" for the schedule form). The report "the spam check could not run, and the message was sent without it" is gone. A failed challenge is still `SpamCheckRefusal`, worded as before, so a fingerprint rule on `error.type:"SpamCheckRefusal"` keeps working.
+5. Both endpoints, with `TURNSTILE_SECRET_KEY` set, refuse a submission with an empty token, or with no token key at all, with the guard's 403, since the form no longer sends one and anything else is a direct post. The log reads `outcome: "refused"` and `guard: "refused"`, as for a bad token. A body with no token key at all is still reported on production (`reason: "guard-no-token-key"`), because it may mean the page's form runs no check while the function names a guard, and every visitor would now be refused.
+6. Unchanged: a canary skips the guard and is delivered with no token; an unset secret still lets every submission through unchecked, reported on production alone; a token Cloudflare could not judge (siteverify unreachable, timed out, not 2xx, not JSON, `internal-error`, `bad-request`) is still delivered marked unchecked; a filled spam trap with no token is still dropped behind the quiet success; a form with no `guard` behaves as before.
+
+### What a Site Must Do
+
+1. Switch the site's Cloudflare Turnstile widget to managed mode, in the Cloudflare dashboard, in the same pass as taking this release. A widget left in invisible mode keeps working, but it can never show the checkbox, so a visitor Cloudflare doubts is refused with no way through but the blocked message.
+2. Know that a send with no token is refused. Check that the site's page sets `guard` whenever its function names `turnstileGuard()` with the secret set (both are turned on together only when a key is set, as the marketing template does); a page that runs no check against a function that does now refuses every visitor, and production reports it as `guard-no-token-key`.
+3. Set `blockedMessage` with the business's phone link if it does not already, since more visitors may now see it.
+
 ## 10.22.0
 
 A Server Report Names the Visitor, Not the Function.

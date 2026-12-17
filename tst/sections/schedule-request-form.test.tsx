@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ScheduleConfig } from "../../src/forms/scheduleConfig";
 import {
 	TOKEN_WAIT_MS,
@@ -484,37 +484,52 @@ describe("ScheduleRequestForm with the guard", () => {
 		expect(report).toHaveBeenCalledOnce();
 	});
 
+	/** Whether a report is the no answer report, in its words and under its name. */
+	function expectNoAnswer(report: ReturnType<typeof listening>, words: string) {
+		expect(report).toHaveBeenCalledOnce();
+		const [error, kind] = report.mock.calls[0] ?? [];
+		expect(kind).toBe("handled");
+		expect((error as Error).name).toBe("SpamCheckUnanswered");
+		expect((error as Error).message).toContain(
+			"Schedule form: the spam check gave no answer, and the request was not sent:",
+		);
+		expect((error as Error).message).toContain(words);
+	}
+
 	it.each([
 		[
 			"a code outside the failed family",
 			(o: TurnstileRenderOptions) => o["error-callback"]("110200"),
+			"(110200)",
 		],
-		["a browser that cannot run it", (o: TurnstileRenderOptions) => o["unsupported-callback"]()],
-	])("still sends with an empty token on %s, reported as could not run", async (_name, answer) => {
+		[
+			"a browser that cannot run it",
+			(o: TurnstileRenderOptions) => o["unsupported-callback"](),
+			"cannot run",
+		],
+	])("posts nothing on %s, reported as no answer", async (_name, answer, words) => {
 		const report = listening();
 		widgets([answer]);
-		toTheSend();
+		const onLead = toTheSend();
 		sendRequest();
-		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-		expect(posted().turnstile).toBe("");
-		expect(report).toHaveBeenCalledOnce();
-		expect(String(report.mock.calls[0]?.[0])).toContain(
-			"Schedule form: the spam check could not run, and the request was sent without it:",
-		);
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expect(onLead).not.toHaveBeenCalled();
+		expectNoAnswer(report, words);
 	});
 
-	it("still sends with an empty token when the script fails to load", async () => {
+	it("posts nothing when the script fails to load", async () => {
 		const report = listening();
 		toTheSend();
 		sendRequest();
 		await waitFor(() => expect(scripts()).toHaveLength(1));
 		scripts()[0]?.dispatchEvent(new Event("error"));
-		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-		expect(posted().turnstile).toBe("");
-		expect(String(report.mock.calls[0]?.[0])).toContain("did not load");
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expectNoAnswer(report, "did not load");
 	});
 
-	it("still sends with an empty token when no token arrives in time", async () => {
+	it("posts nothing when no token arrives in time", async () => {
 		const report = listening();
 		widgets([() => {}]);
 		toTheSend();
@@ -522,8 +537,36 @@ describe("ScheduleRequestForm with the guard", () => {
 		sendRequest();
 		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS);
 		vi.useRealTimers();
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expectNoAnswer(report, "no token within");
+	});
+
+	it("waits on a visitor Cloudflare asks to act, past ten seconds, and sends once they answer", async () => {
+		const report = listening();
+		const api = widgets([(o) => o["before-interactive-callback"]()]);
+		toTheSend();
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		sendRequest();
+		await act(() => vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS * 3));
+		expect(fetch).not.toHaveBeenCalled();
+		expect(report).not.toHaveBeenCalled();
+		expect(document.querySelector(".contact-guard")).toHaveClass("is-asking");
+		api.rendered[0]?.callback("token-clicked");
+		vi.useRealTimers();
 		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-		expect(posted().turnstile).toBe("");
-		expect(String(report.mock.calls[0]?.[0])).toContain("no token within");
+		expect(posted().turnstile).toBe("token-clicked");
+	});
+
+	it("posts nothing when the visitor never answers before Turnstile's own timeout", async () => {
+		const report = listening();
+		const api = widgets([(o) => o["before-interactive-callback"]()]);
+		toTheSend();
+		sendRequest();
+		await waitFor(() => expect(api.execute).toHaveBeenCalledOnce());
+		api.rendered[0]?.["timeout-callback"]();
+		await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(BLOCKED));
+		expect(fetch).not.toHaveBeenCalled();
+		expectNoAnswer(report, "did not answer");
 	});
 });

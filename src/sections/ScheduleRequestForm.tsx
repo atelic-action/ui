@@ -45,7 +45,12 @@ import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/hon
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { challengeRefusal, TurnstileChallengeFailed, useTurnstile } from "../lib/turnstile";
+import {
+	challengeRefusal,
+	challengeUnanswered,
+	TurnstileChallengeFailed,
+	useTurnstile,
+} from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
 import {
 	type AddressParts,
@@ -271,18 +276,22 @@ export interface ScheduleRequestFormProps {
 	consent?: ScheduleRequestConsent;
 	/**
 	 * Cloudflare Turnstile by the widget's site key, run at the send as
-	 * `ContactForm` runs it, under the same rule (10.21.0): a challenge
-	 * Cloudflare failed (its `300***` and `600***` codes) posts nothing, shows
-	 * `blockedMessage` with the form still usable, counts no lead, and is
-	 * reported once as the spam check failing and the request not sent; a
-	 * check that could not run is reported in other words and the request
-	 * is sent with an empty token, which the endpoint delivers unchecked.
+	 * `ContactForm` runs it, under the same rule (11.0.0): the widget, made in
+	 * managed mode, shows only when Cloudflare asks the visitor to act, its
+	 * checkbox at the foot of the step while the request waits on it. No
+	 * token, no send: a challenge Cloudflare failed (its `300***` and
+	 * `600***` codes) and a check that gave no answer both post nothing, show
+	 * `blockedMessage` with the form still usable, count no lead, and are
+	 * reported once each, as `SpamCheckRefusal` and `SpamCheckUnanswered`.
 	 */
 	guard?: { siteKey: string };
 	labels?: Partial<ScheduleRequestLabels>;
 	/** The message under each refused field, each replacing its default. */
 	errorText?: Partial<Record<ScheduleRequestField, string>>;
-	/** The words for a send stopped as a bot's (a 403 from the guard, a 429, or a challenge Cloudflare failed). */
+	/**
+	 * The words for a send stopped as a bot's (a 403 from the guard, a 429, or
+	 * a spam check that failed or gave no answer).
+	 */
 	blockedMessage?: ReactNode;
 	/** The words for a send that failed. */
 	errorMessage?: ReactNode;
@@ -355,7 +364,8 @@ type Errors = Partial<Record<ScheduleRequestField, true>>;
  * its heading. A send the endpoint refuses with a step's `code` (a day or a
  * time it will not take, say) goes back to that step with the endpoint's
  * own words; a send stopped as a bot's (a 403 from the guard, a 429, or a
- * challenge Cloudflare failed, which posts nothing) shows `blockedMessage`,
+ * spam check that failed or gave no answer, which posts nothing) shows
+ * `blockedMessage`,
  * and any other failure `errorMessage`. The request
  * received says it is a request and not a booked appointment, reads it
  * back, says the office confirms within the promise, gives the phone, and
@@ -555,20 +565,17 @@ export function ScheduleRequestForm({
 				try {
 					token = await turnstile.token();
 				} catch (error) {
-					// A challenge Cloudflare failed sends nothing (ContactForm says
-					// why); a check that could not run sends without a token.
-					if (error instanceof TurnstileChallengeFailed) {
-						reportError(challengeRefusal("Schedule form", "request", error), "handled");
-						setNotice(blockedMessage);
-						return;
-					}
+					// No token, no send (ContactForm says why): a failed challenge and
+					// a check that gave no answer each post nothing and are reported
+					// as their own issue.
 					reportError(
-						new Error(
-							`Schedule form: the spam check could not run, and the request was sent without it: ${error instanceof Error ? error.message : String(error)}`,
-							{ cause: error },
-						),
+						error instanceof TurnstileChallengeFailed
+							? challengeRefusal("Schedule form", "request", error)
+							: challengeUnanswered("Schedule form", "request", error),
 						"handled",
 					);
+					setNotice(blockedMessage);
+					return;
 				}
 			}
 			let response: Response;
@@ -1061,7 +1068,14 @@ export function ScheduleRequestForm({
 							<label htmlFor={idOf(TRAP_FIELD)}>{TRAP_LABEL}</label>
 							<input ref={honeypot} id={idOf(TRAP_FIELD)} name={TRAP_FIELD} {...TRAP_INPUT_PROPS} />
 						</div>
-						{checking && <div ref={turnstile.containerRef} className="contact-guard" />}
+						{/* The spam check's widget: nothing shows unless Cloudflare asks
+						    the visitor to act (ContactForm says more). */}
+						{checking && (
+							<div
+								ref={turnstile.containerRef}
+								className={turnstile.asking ? "contact-guard is-asking" : "contact-guard"}
+							/>
+						)}
 					</>
 				)}
 			</StepForm>

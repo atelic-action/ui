@@ -646,6 +646,22 @@
 		height: 1px;
 		overflow: hidden;
 	}
+	/* The spam check's widget, ContactForm's and ScheduleRequestForm's
+	   (11.0.0). It takes no room while Cloudflare shows nothing, and holds
+	   the checkbox in the form's flow, over the send button, when it asks
+	   the visitor to act. Never clipped: a widget wider than a narrow phone's
+	   column scrolls inside its own box, its checkbox at the start, rather
+	   than pushing the page sideways (Component Rules 5). */
+	.atelic-ui .contact-guard {
+		display: block;
+		position: static;
+		min-width: 0;
+		max-width: 100%;
+		overflow-x: auto;
+	}
+	.atelic-ui .contact-guard.is-asking {
+		margin-bottom: 14px;
+	}
 
 	/* ---- StepForm (step-form.css, 9.5.0) ---- */
 	/* A form taken one step at a time with a summary of what has been chosen

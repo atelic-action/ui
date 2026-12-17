@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect, fn, type Mock, spyOn, waitFor, within } from "storybook/test";
-import type { TurnstileAPI, TurnstileRenderOptions } from "../../src/lib/turnstile";
 import { ContactForm, type ContactFormProps } from "../../src/sections";
 import { exampleProvider } from "../fixtures/primitives";
 import { resolvedColor } from "../support/color";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { layerOpened, settled } from "../support/settle";
+import { askingOnce, failingOnce, unansweredOnce } from "../support/turnstile";
 import { pin } from "../support/viewports";
 
 /*
@@ -31,33 +31,6 @@ const sent = (call = 0) => {
 };
 
 const onLead = fn();
-
-/**
- * A stand in for Cloudflare Turnstile on the page: the first widget fails
- * the challenge with Cloudflare's `600010`, as a headless browser does, and
- * every later one passes it, as a person's does.
- */
-const failingOnce = () => {
-	const rendered: TurnstileRenderOptions[] = [];
-	const api: TurnstileAPI = {
-		render: (_container, options) => {
-			rendered.push(options);
-			return `widget-${rendered.length}`;
-		},
-		execute: (id) => {
-			const at = Number(id.split("-")[1]) - 1;
-			const options = rendered[at];
-			if (at === 0) options?.["error-callback"]("600010");
-			else options?.callback(`token-${at + 1}`);
-		},
-		reset: () => {},
-		remove: () => {},
-	};
-	window.turnstile = api;
-	return () => {
-		delete window.turnstile;
-	};
-};
 
 /**
  * Lets a visitor send the business a message; use it for a plain request, and
@@ -450,6 +423,85 @@ export const ChallengeFailed: Story = {
 			await expect(onLead).toHaveBeenCalledOnce();
 		});
 	},
+};
+
+/**
+ * The spam check gave no answer (here Cloudflare refused the widget with a
+ * code that is no failed challenge): no token, no send. Nothing is posted,
+ * the default blocked message shows, and no lead counts. The next press runs
+ * a fresh widget, which answers, and sends.
+ */
+export const CheckUnanswered: Story = {
+	beforeEach: unansweredOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	play: async ({ canvas, userEvent, step }) => {
+		await step("sent, the blocked message shows and nothing is posted", async () => {
+			await fillIn(canvas, userEvent);
+			await userEvent.click(send(canvas));
+			await expect(canvas.getByRole("status")).toHaveTextContent(
+				"We could not send this from your browser. Please call us instead.",
+			);
+			await expect(relay).not.toHaveBeenCalled();
+			await expect(onLead).not.toHaveBeenCalled();
+		});
+		await step("the next press sends with a token", async () => {
+			await userEvent.click(send(canvas));
+			await waitFor(() => expect(relay).toHaveBeenCalledOnce());
+			await expect(sent().turnstile).toBe("token-2");
+			await expect(await canvas.findByText(/Thank you\./)).toBeVisible();
+			await expect(onLead).toHaveBeenCalledOnce();
+		});
+	},
+};
+
+/** Asks the visitor to act, then sends once they do. */
+const asksThenSends: Story["play"] = async ({ canvas, userEvent, step }) => {
+	await step("sent, Cloudflare asks: its checkbox shows over the send button", async () => {
+		await fillIn(canvas, userEvent);
+		await userEvent.click(send(canvas));
+		const tick = await canvas.findByRole("checkbox", { name: "Verify you are human" });
+		await expect(tick).toBeVisible();
+		const button = canvas.getByRole("button", { name: /Sending/ });
+		await expect(tick.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+			button.getBoundingClientRect().top,
+		);
+		await expectNoSidewaysScroll();
+	});
+	await step("the form waits in its sending state and posts nothing yet", async () => {
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		await expect(canvas.getByRole("button", { name: /Sending/ })).toBeVisible();
+		await expect(relay).not.toHaveBeenCalled();
+	});
+	await step("ticked, the message goes with its token and the box leaves", async () => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Verify you are human" }));
+		await waitFor(() => expect(relay).toHaveBeenCalledOnce());
+		await expect(sent().turnstile).toBe("token-1");
+		await expect(await canvas.findByText(/Thank you\./)).toBeVisible();
+		await expect(canvas.queryByRole("checkbox", { name: "Verify you are human" })).toBeNull();
+		await expect(onLead).toHaveBeenCalledOnce();
+	});
+};
+
+/**
+ * Cloudflare doubts the visitor, so the managed widget asks them to act: its
+ * checkbox shows right over the send button while the form waits in its
+ * sending state, and once it is ticked the message goes with its token.
+ */
+export const AskingToAct: Story = {
+	beforeEach: askingOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	play: asksThenSends,
+};
+
+/**
+ * The same on the narrowest phone: the widget, wider than the column, keeps
+ * its checkbox in view and never pushes the page sideways.
+ */
+export const AskingToActSmallPhone: Story = {
+	beforeEach: askingOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	globals: pin("smallPhone"),
+	play: asksThenSends,
 };
 
 /**

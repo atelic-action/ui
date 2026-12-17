@@ -1422,6 +1422,68 @@ describe("the guard and the receipt", () => {
 		});
 	});
 
+	describe("a submission with no token", () => {
+		it.each([
+			["an empty token", { ...VALID, turnstile: "" }],
+			["no token key at all", VALID],
+		])(
+			"refuses %s with 403 once the secret is set, calling no Cloudflare and reaching no destination",
+			async (_name, body) => {
+				const lead = crm();
+				const response = await guarded({ destinations: [lead] })(request(body));
+				expect(response.status).toBe(403);
+				await expect(response.json()).resolves.toEqual({
+					ok: false,
+					code: "guard",
+					error: "We could not confirm this came from a person. Please call us instead.",
+				});
+				expect(siteverifyCalls()).toEqual([]);
+				expect(calls(RESEND)).toEqual([]);
+				expect(lead.send).not.toHaveBeenCalled();
+			},
+		);
+
+		it("files no report for an empty token, even on production", async () => {
+			// The form never sends one empty; a bot that does would bury every
+			// other report.
+			vi.stubEnv("VERCEL_ENV", "production");
+			const response = await guarded()(request({ ...VALID, turnstile: "" }));
+			expect(response.status).toBe(403);
+			expect(await reports()).toEqual([]);
+		});
+
+		it("reports a body with no token key at all on production, since its form may run no check", async () => {
+			vi.stubEnv("VERCEL_ENV", "production");
+			const response = await guarded()(request(VALID));
+			expect(response.status).toBe(403);
+			const sent = await reports();
+			expect(sent).toHaveLength(1);
+			expect(sent[0]).toContain(
+				"the endpoint names a guard and the submission carried no token key, so it was refused and the form may be running no check",
+			);
+			expect(sent[0]).toContain('"reason":"guard-no-token-key"');
+			for (const value of [VALID.name, VALID.email, VALID.message]) {
+				expect(sent[0]).not.toContain(value);
+			}
+		});
+
+		it("says nothing of a body with no token key off production", async () => {
+			vi.stubEnv("VERCEL_ENV", "preview");
+			expect((await guarded()(request(VALID))).status).toBe(403);
+			expect(await reports()).toEqual([]);
+		});
+
+		it("delivers it unchecked while the secret is unset, as a guard not set up yet", async () => {
+			vi.stubEnv("TURNSTILE_SECRET_KEY", "");
+			const lead = crm();
+			const response = await guarded({ destinations: [lead] })(
+				request({ ...VALID, turnstile: "" }),
+			);
+			await expect(response.json()).resolves.toEqual({ ok: true, receipt: false });
+			expect(lead.send.mock.calls[0]?.[0].checked).toBe(false);
+		});
+	});
+
 	describe("a check that cannot answer", () => {
 		it.each([
 			[
@@ -1462,52 +1524,10 @@ describe("the guard and the receipt", () => {
 			}
 		});
 
-		it("does not call Cloudflare for a submission with no token", async () => {
-			await guarded()(request(VALID));
-			expect(siteverifyCalls()).toEqual([]);
-		});
-
-		it("delivers an empty token unchecked and with no receipt, and files no report", async () => {
-			// The form reported a real visitor whose browser could not run the
-			// check; a bot that sends it empty would bury every other report.
-			vi.stubEnv("VERCEL_ENV", "production");
-			const lead = crm();
-			const response = await guarded({ destinations: [lead] })(
-				request({ ...VALID, turnstile: "" }),
-			);
-			await expect(response.json()).resolves.toEqual({ ok: true, receipt: false });
-			expect(officeCalls()).toHaveLength(1);
-			expect(receiptCalls()).toEqual([]);
-			expect(lead.send.mock.calls[0]?.[0].checked).toBe(false);
-			expect(JSON.parse(String(officeCalls()[0]?.[1]?.body)).text).toContain(
-				"This one was not checked for spam.",
-			);
-			expect(await reports()).toEqual([]);
-		});
-
-		it("reports a body with no token key at all on production, and delivers it unchecked", async () => {
-			vi.stubEnv("VERCEL_ENV", "production");
-			const lead = crm();
-			const response = await guarded({ destinations: [lead] })(request(VALID));
-			await expect(response.json()).resolves.toEqual({ ok: true, receipt: false });
-			expect(lead.send.mock.calls[0]?.[0].checked).toBe(false);
-			expect(receiptCalls()).toEqual([]);
-			const sent = await reports();
-			expect(sent).toHaveLength(1);
-			expect(sent[0]).toContain(
-				"the endpoint names a guard and the submission carried no token key, so the form may be running no check",
-			);
-			expect(sent[0]).toContain('"reason":"guard-no-token-key"');
-		});
-
-		it("says nothing of a body with no token key off production", async () => {
-			vi.stubEnv("VERCEL_ENV", "preview");
-			expect((await guarded()(request(VALID))).status).toBe(200);
-			expect(await reports()).toEqual([]);
-		});
-
 		it("says so in the office's email, in both bodies", async () => {
-			await guarded()(request(VALID));
+			answers.siteverify = () =>
+				new Response('{"success":false,"error-codes":["internal-error"]}', { status: 200 });
+			await guarded()(request(SIGNED));
 			const office = JSON.parse(String(officeCalls()[0]?.[1]?.body));
 			expect(office.text.endsWith("This one was not checked for spam.")).toBe(true);
 			expect(office.html).toContain("This one was not checked for spam.");
@@ -1678,14 +1698,14 @@ describe("the guard and the receipt", () => {
 			["no token key", VALID],
 			["an empty token", { ...VALID, turnstile: "" }],
 		])(
-			"drops a filled trap with %s before Cloudflare is called, answering as a real send with it would",
+			"drops a filled trap with %s before Cloudflare is called, answering success though the same post with the trap empty is refused",
 			async (_name, body) => {
 				const caught = await guarded()(request({ ...body, company: "Totally Real LLC" }));
 				await expect(caught.json()).resolves.toEqual({ ok: true, receipt: false });
 				expect(siteverifyCalls()).toEqual([]);
 				expect(calls(RESEND)).toEqual([]);
 				const real = await guarded()(request(body));
-				await expect(real.json()).resolves.toEqual({ ok: true, receipt: false });
+				expect(real.status).toBe(403);
 			},
 		);
 
@@ -1852,6 +1872,18 @@ describe("the guard and the receipt", () => {
 				outcome: "invalid",
 				guard: "off",
 				status: 400,
+			});
+		});
+
+		it("logs a submission refused for no token as refused by the guard", async () => {
+			await guarded()(request({ ...VALID, turnstile: "" }));
+			const log = await onlyLog();
+			expect(log.body).toBe("Form submission: contact refused by the guard");
+			expect(attributesOf(log)).toMatchObject({
+				outcome: "refused",
+				guard: "refused",
+				trap: "empty",
+				status: 403,
 			});
 		});
 

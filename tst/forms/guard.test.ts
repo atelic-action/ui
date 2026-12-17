@@ -121,14 +121,15 @@ describe("turnstileGuard", () => {
 		expect(sentBody().secret).toBe("given-secret");
 	});
 
-	it("calls an empty token unanswered without calling Cloudflare", async () => {
+	it("refuses an empty token with the secret set, without calling Cloudflare", async () => {
 		const verdict = await turnstileGuard().check("", {
 			id: ID,
 			requestID: REQUEST_ID,
 			request: request(),
 			signal: open(),
 		});
-		expect(verdict).toMatchObject({ status: "unanswered", quiet: true });
+		expect(verdict.status).toBe("failed");
+		expect(verdict).not.toHaveProperty("quiet");
 		expect(causeOf(verdict)).toBe("the form sent no token");
 		expect(fetch).not.toHaveBeenCalled();
 	});
