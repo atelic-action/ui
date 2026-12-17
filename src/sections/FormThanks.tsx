@@ -32,7 +32,10 @@ export interface FormThanksProps {
 	/** The level the heading is read at; the steps' heading is one under it. */
 	headingLevel: number;
 	title: ReactNode;
-	/** The line under the heading; null, false, or undefined draws none. */
+	/**
+	 * The line under the heading, in `.form-thanks-lead`; null, false, or
+	 * undefined draws none.
+	 */
 	lead?: ReactNode;
 	/** What was sent, read back; none draws no fold. */
 	rows: FormThanksRow[];
@@ -103,7 +106,7 @@ export function FormThanks({
 					</div>
 				}
 			>
-				{hasLead ? lead : undefined}
+				{hasLead ? <div className="form-thanks-lead">{lead}</div> : undefined}
 			</Callout>
 			{rows.length > 0 && (
 				<Disclosure label={summaryHeading} className="form-thanks-fold">

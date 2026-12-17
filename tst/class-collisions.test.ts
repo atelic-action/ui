@@ -19,7 +19,7 @@ const SHARED_ON_PURPOSE: Record<string, string> = {
 	field: "fields.css",
 	"address-search": "fields.css",
 	"multi-select": "fields.css",
-	// A form's thanks wears the same label look on what was sent (11.1.0).
+	// A form's thanks wears the same label look on what was sent (12.0.0).
 	"form-thanks-summary": "fields.css",
 };
 

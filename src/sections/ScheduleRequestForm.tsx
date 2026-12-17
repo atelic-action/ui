@@ -139,9 +139,9 @@ export interface ScheduleRequestLabels {
 	/** The line under it: whether a copy went to the visitor decides its last words. */
 	doneLead: (email: string, receipt: boolean) => string;
 	doneNextHead: string;
-	/** The fold's label over the request read back (11.1.0). */
+	/** The fold's label over the request read back (12.0.0). */
 	doneSummary: string;
-	/** What the check beside the heading is called to a screen reader (11.1.0). */
+	/** What the check beside the heading is called to a screen reader (12.0.0). */
 	doneMark: string;
 	/** What happens next, in order. */
 	doneNext: (mode: ScheduleMode, within: string, receipt: boolean, next: string) => string[];

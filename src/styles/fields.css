@@ -15,7 +15,7 @@
 	   color falls back to --ink-soft where no --neutral-600 is mapped (an
 	   app). The note takes the body face, never the label's case. A form's
 	   thanks wears the same look on its steps' heading and on the labels of
-	   what was sent, read back (11.1.0). */
+	   what was sent, read back (12.0.0). */
 	.atelic-ui .field label,
 	.atelic-ui .address-search .address-search-label,
 	.atelic-ui .multi-select .multi-select-label,

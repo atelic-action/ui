@@ -537,7 +537,7 @@
 	.atelic-ui .contact-consent-links a {
 		color: var(--primary-ink, var(--primary));
 	}
-	/* ---- FormThanks (11.1.0): the thanks ContactForm and ScheduleRequestForm
+	/* ---- FormThanks (12.0.0): the thanks ContactForm and ScheduleRequestForm
 	   draw once sent. A band in the good tone (Callout, boxed) carries the
 	   check, the heading, and the lead; what was sent folds under it in a
 	   native Disclosure; then the steps, any number; then a row of buttons,

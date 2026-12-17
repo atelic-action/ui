@@ -689,6 +689,7 @@ describe("ContactForm's thanks and the receipt", () => {
 		fillIn();
 		send();
 		expect(await screen.findByRole("heading")).toHaveTextContent("Sent");
+		expect(container.querySelector(".form-thanks-lead")).toBeNull();
 		expect(container.querySelector(".form-thanks-band .callout-body")).toBeNull();
 	});
 

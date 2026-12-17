@@ -173,7 +173,7 @@ export interface ContactFormThanks {
 	stepsHeading?: string;
 	/**
 	 * The buttons that send the visitor on, any number, in the order given,
-	 * in a row that stacks full width on a phone (11.1.0). Each is a link with
+	 * in a row that stacks full width on a phone (12.0.0). Each is a link with
 	 * a label and a look, the first primary and the rest secondary unless one
 	 * says otherwise. None by default.
 	 */

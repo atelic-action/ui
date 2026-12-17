@@ -20,6 +20,15 @@ const draw = (props: Partial<FormThanksProps> = {}) =>
 const nSteps = (count: number) =>
 	Array.from({ length: count }, (_, at) => `Step ${at + 1} of what happens next.`);
 
+describe("FormThanks: the band", () => {
+	it("holds the lead in .form-thanks-lead, the class a site's test reads it by", () => {
+		const container = draw({ lead: "I read every message myself." });
+		expect(container.querySelector(".form-thanks-lead")).toHaveTextContent(
+			"I read every message myself.",
+		);
+	});
+});
+
 describe("FormThanks: the steps", () => {
 	it("draws no heading and no list with no steps", () => {
 		draw({ steps: [], stepsHeading: "What Happens Next" });
