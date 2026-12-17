@@ -1084,9 +1084,15 @@ export const ThanksOneAction: Story = {
 		await expect(row[0]).toHaveAttribute("href", "/how-it-works");
 		await expect(row[0]).toHaveClass("btn-primary");
 		await expect(row[1]).toHaveClass("btn-ghost");
-		// One row: the two sit side by side.
-		await expect(Math.round(row[0]?.getBoundingClientRect().top ?? 0)).toBe(
-			Math.round(row[1]?.getBoundingClientRect().top ?? 1),
+		// One row: the two sit side by side, once the thanks has its width.
+		// The buttons stack only where the thanks is narrower than 25rem, so
+		// the width is named first and a narrow run says so.
+		const thanksBox = row[0]?.closest(".form-thanks");
+		await waitFor(() => expect(thanksBox?.getBoundingClientRect().width).toBeGreaterThan(400));
+		await waitFor(() =>
+			expect(Math.round(row[0]?.getBoundingClientRect().top ?? 0)).toBe(
+				Math.round(row[1]?.getBoundingClientRect().top ?? 1),
+			),
 		);
 	},
 };
