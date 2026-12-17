@@ -175,6 +175,9 @@ export const WalkThrough: Story = {
 			await expect(
 				canvas.getByText(/This is a request, not a booked appointment yet\./),
 			).toBeVisible();
+			// The request read back folds under the band, closed until opened (12.0.0).
+			await expect(canvas.getByText("Wednesday, December 2 at 10:30 am")).not.toBeVisible();
+			await userEvent.click(canvas.getByText("What you sent"));
 			await expect(canvas.getByText("Wednesday, December 2 at 10:30 am")).toBeVisible();
 			await expect(onLead).toHaveBeenCalledOnce();
 		});

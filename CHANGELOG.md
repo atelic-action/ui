@@ -2,6 +2,29 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.0.0
+
+A New Thanks After a Send: a Band, What Was Sent Folded Away, Any Number of Steps, and Buttons the Site Chooses.
+
+Nothing a site passes changes, and no prop or export is removed, but this is a major release: what was sent is now hidden until the visitor opens it, and the thanks' old classes are gone, so a site's browser test that reads the sent state changes. The thanks looks different on every site whose `ContactForm` has a `thanks`, and on every `ScheduleRequestForm`; look at the sent state on the site's contact and schedule pages after taking it.
+
+### What a Site Changes
+
+1. A test that reads back what was sent opens the fold first: `await page.getByText("What you sent").click()` (or the site's `summaryHeading`), then the read back is visible.
+2. A test that finds the lead by `.contact-thanks-lead` finds it by `.form-thanks-lead`.
+3. A test that reads the schedule form's sent state by `.srf-done` reads `.form-thanks`, with its fold opened first, since text in a closed fold is not in its `innerText`.
+
+### What Changed
+
+1. `ContactForm`'s thanks and `ScheduleRequestForm`'s request received are now drawn by one part. A band in the good tone carries a check, the heading, and the lead (in `.form-thanks-lead`). What was sent is read back in a fold under it, closed until the visitor opens it, and drawn only when there is a row to show. On the schedule form that puts the requested time in the fold too. Then come the steps, each numbered in a tinted circle, then a row of buttons that stacks full width on a phone. The heading still takes focus once the thanks is drawn, and it is still a heading by role.
+2. `thanks.steps` takes any number of steps; an empty list draws neither the steps' heading nor a list. A number of two digits keeps its circle, and every step's words start on one line.
+3. `thanks.actions` is new: any number of links under the thanks, `{ label, href, newTab?, variant? }`, drawn in the order given. The first is primary and the rest secondary unless one sets its own `variant`. None by default.
+4. `thanks.again` takes an empty string to draw no Send another control. With no actions as well, no row of buttons is drawn at all. Send another is now an outlined button, where it was an underlined text link.
+5. `thanks.summaryHeading` names the fold, "What you sent" by default, and `thanks.markLabel` names the check to a screen reader, "Sent" by default. `ScheduleRequestForm`'s labels gain the same pair, `doneSummary` and `doneMark`.
+6. The heading is in the site's heading color (`--heading-color`), no longer in the primary color.
+7. Gone: the `.contact-thanks*` classes and the schedule form's `.srf-done` card. No site's own sheet names them; a site that styled them restyles `.form-thanks*`, and a test that named them follows What a Site Changes.
+8. `FormThanks` is exported from `@atelic-action/ui/sections`, with `FormThanksProps`, `FormThanksAction`, and `FormThanksRow`, so any form can draw the same thanks in its own place once it is sent. Only `title` is required; the fold, the steps, and the buttons each draw only when given. Its page in the Storybook is Sections/FormThanks.
+
 ## 11.0.1
 
 The Spam Check Ends Cleanly: a Form Left Mid Send Reports Nothing, and a Stalled Script Is Loaded Afresh.

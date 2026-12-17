@@ -88,6 +88,12 @@ export {
 export { FAQList, type FAQListItem, type FAQListProps, type FAQRowLabels } from "./FAQList";
 export { FeatureDetail, type FeatureDetailLink, type FeatureDetailProps } from "./FeatureDetail";
 export { type FeatureCard, FeatureGrid, type FeatureGridProps } from "./FeatureGrid";
+export {
+	FormThanks,
+	type FormThanksAction,
+	type FormThanksProps,
+	type FormThanksRow,
+} from "./FormThanks";
 export { FullBleedVideo, type FullBleedVideoProps } from "./FullBleedVideo";
 export { Gallery, type GalleryPhoto, type GalleryProps } from "./Gallery";
 export { Hero, type HeroCTA, type HeroProps, type HeroTrustItem } from "./Hero";

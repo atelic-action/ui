@@ -537,83 +537,137 @@
 	.atelic-ui .contact-consent-links a {
 		color: var(--primary-ink, var(--primary));
 	}
-	/* The thanks that replaces the form once it is sent (thanks). */
-	.atelic-ui .contact-thanks-mark {
-		width: 48px;
-		height: 48px;
-		display: grid;
-		place-items: center;
-		border-radius: 50%;
-		background: var(--tone-good-bg);
-		color: var(--tone-good);
+	/* ---- FormThanks (12.0.0): the thanks ContactForm and ScheduleRequestForm
+	   draw once sent. A band in the good tone (Callout, boxed) carries the
+	   check, the heading, and the lead; what was sent folds under it in a
+	   native Disclosure; then the steps, any number; then a row of buttons,
+	   which stacks full width where the thanks is narrow. ---- */
+	.atelic-ui .form-thanks {
+		container: form-thanks / inline-size;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+		color: var(--ink);
+		text-align: left;
 	}
-	.atelic-ui .contact-thanks-title {
-		margin: 14px 0 0;
-		font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+	/* The band keeps the callout box's own padding and corners. */
+	.atelic-ui .form-thanks-band {
+		gap: 12px;
+	}
+	.atelic-ui .form-thanks-band .callout-icon {
+		width: 24px;
+		height: 24px;
+		margin-top: 0.1em;
+	}
+	.atelic-ui .form-thanks-band .callout-body {
+		margin-top: 4px;
+		line-height: 1.5;
+	}
+	.atelic-ui .form-thanks-title {
+		margin: 0;
+		font-family: var(--font-heading, var(--font-sans));
+		font-size: clamp(1.2rem, 2vw, 1.4rem);
 		font-weight: var(--weight-bold);
 		line-height: 1.2;
-		color: var(--primary-ink, var(--primary));
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+		color: var(--heading-color);
 	}
 	/* Focus lands on the heading so a screen reader reads it; it is not a
 	   control, so it draws no ring. */
-	.atelic-ui .contact-thanks-title:focus {
+	.atelic-ui .form-thanks-title:focus {
 		outline: none;
 	}
-	.atelic-ui .contact-thanks-lead {
-		margin: 8px 0 0;
-		line-height: 1.5;
-		color: var(--ink-soft);
+	/* What was sent, ruled above and below, its label the fold's toggle. */
+	/* The fold draws no rules of its own; the read back's rows are ruled. */
+	.atelic-ui .form-thanks-fold {
+		padding: 12px 0;
 	}
-	.atelic-ui .contact-thanks-summary {
-		margin: 20px 0 0;
-		padding: 4px 16px;
-		border: 1px solid var(--hairline-strong);
-		border-radius: var(--radius-md);
-	}
-	.atelic-ui .contact-thanks-summary > div {
-		display: flex;
-		gap: 14px;
-		padding: 11px 0;
-		border-bottom: 1px solid var(--hairline);
-		line-height: 1.4;
-	}
-	.atelic-ui .contact-thanks-summary > div:last-child {
-		border-bottom: 0;
-	}
-	.atelic-ui .contact-thanks-summary dt {
-		flex: 0 0 96px;
+	.atelic-ui .form-thanks-fold .disclosure-label {
 		font-weight: var(--weight-bold);
 	}
-	.atelic-ui .contact-thanks-summary dd {
+	/* The steps' heading and the read back's labels take the form's own label
+	   look, so the thanks echoes the fields it came from: the field label's
+	   one rule, in fields.css. */
+	/* A label column and a value column, ruled between rows; the label over
+	   its value where the thanks is narrow. */
+	.atelic-ui .form-thanks-summary {
+		margin: 0;
+	}
+	.atelic-ui .form-thanks-summary > div {
+		display: grid;
+		grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+		gap: 4px 18px;
+		align-items: baseline;
+		padding: 12px 0;
+		border-top: 1px solid var(--hairline-strong);
+	}
+	.atelic-ui .form-thanks-summary > div:first-child {
+		border-top: 0;
+	}
+	.atelic-ui .form-thanks-summary dd {
 		margin: 0;
 		min-width: 0;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
 	}
-	.atelic-ui .contact-thanks-steps-head {
-		margin: 22px 0 0;
-		font-weight: var(--weight-bold);
+	.atelic-ui .form-thanks-summary dd :where(a) {
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--hairline-strong);
+		text-underline-offset: 3px;
 	}
-	.atelic-ui .contact-thanks-steps {
-		margin: 8px 0 0;
-		padding-left: 22px;
+	/* The steps, each number in a tinted circle wide enough for two digits,
+	   so every step's words start on one line. */
+	.atelic-ui .form-thanks-steps {
+		list-style: none;
+		margin: 10px 0 0;
+		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: 10px;
+	}
+	.atelic-ui .form-thanks-step {
+		display: flex;
+		gap: 12px;
+		align-items: baseline;
 		line-height: 1.45;
 	}
-	.atelic-ui .contact-thanks-again {
-		margin-top: 20px;
-		padding: 0;
-		border: 0;
-		background: none;
+	.atelic-ui .form-thanks-step-n {
+		flex: none;
+		width: 1.75rem;
+		height: 1.75rem;
+		display: inline-grid;
+		place-items: center;
+		border-radius: 50%;
+		background: var(--primary-tint);
 		color: var(--primary-ink, var(--primary));
-		font: inherit;
-		font-weight: var(--weight-bold);
-		text-decoration: underline;
-		cursor: pointer;
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+		font-weight: var(--weight-semibold);
+		font-variant-numeric: tabular-nums;
+		transform: translateY(-1px);
 	}
-	.atelic-ui .contact-thanks-again:focus-visible {
-		outline: 2px solid var(--primary);
-		outline-offset: 3px;
+	.atelic-ui .form-thanks-step-text {
+		min-width: 0;
+	}
+	.atelic-ui .form-thanks-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		align-items: center;
+	}
+	@container form-thanks (max-width: 25rem) {
+		.atelic-ui .form-thanks-summary > div {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.atelic-ui .form-thanks-actions {
+			flex-direction: column;
+			align-items: stretch;
+		}
+		.atelic-ui .form-thanks-actions > .btn {
+			justify-content: center;
+		}
 	}
 	.atelic-ui .form-status {
 		display: block;
@@ -1122,17 +1176,18 @@
 	}
 
 	/* ---- ScheduleRequestForm (9.5.0) ---- */
-	/* The request received: one card, the contact form's thanks inside it. */
-	.atelic-ui .schedule-request-form.is-done .srf-done {
-		margin: 0 auto;
+	/* The request received is the contact form's thanks (FormThanks), on the
+	   same card the steps were taken on, since no section draws one around
+	   it the way ContactSection does; its line of the phone sits under the
+	   steps (12.0.0). */
+	.atelic-ui .schedule-request-form.is-done > .form-thanks {
 		padding: clamp(20px, 3vw, 34px);
 		background: var(--card);
 		border: 1px solid var(--hairline-strong);
 		border-radius: var(--radius-lg);
-		text-align: left;
 	}
 	.atelic-ui .srf-sooner {
-		margin: 18px 0 0;
+		margin: 0;
 		font-size: 14.5px;
 		line-height: 1.45;
 		color: var(--ink-soft);

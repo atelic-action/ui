@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import {
 	type FormEvent,
 	type ReactNode,
@@ -44,6 +43,7 @@ import { GoogleMapsAttribution } from "../primitives/GoogleMapsAttribution";
 import { PhoneLink } from "../primitives/PhoneLink";
 import { SourceSelector } from "../primitives/SourceSelector";
 import { useWithBase } from "../routing/BasePathProvider";
+import { FormThanks, type FormThanksAction } from "./FormThanks";
 
 /** Every word the form draws that is not a visitor's, each with a neutral default. */
 export interface ContactFormLabels {
@@ -155,17 +155,37 @@ export interface ContactFormThanks {
 	 */
 	lead?: ContactThanksWords;
 	/**
-	 * What was sent, read back: the labels of its rows (services, topic,
-	 * address, and how to reach the visitor), or false for none. Shown by
-	 * default, each row only when the form drew its field and it was filled.
+	 * What was sent, read back in a fold under the heading, closed until the
+	 * visitor opens it: the labels of its rows (services, topic, address, and
+	 * how to reach the visitor), or false for none. Shown by default, each row
+	 * only when the form drew its field and it was filled; with no row to
+	 * show, no fold is drawn.
 	 */
 	summary?: false | Partial<Record<"services" | "topic" | "address" | "contact", string>>;
-	/** The steps that follow, as a numbered list. */
+	/** The fold's label, over what was sent. Defaults to "What you sent". */
+	summaryHeading?: string;
+	/**
+	 * The steps that follow, any number, each numbered in the order given.
+	 * None by default; an empty list draws no heading and no list.
+	 */
 	steps?: string[];
-	/** The heading over the steps. */
+	/** The heading over the steps, drawn only with a step to head. None by default. */
 	stepsHeading?: string;
-	/** The words of the control that brings the form back. */
+	/**
+	 * The buttons that send the visitor on, any number, in the order given,
+	 * in a row that stacks full width on a phone (12.0.0). Each is a link with
+	 * a label and a look, the first primary and the rest secondary unless one
+	 * says otherwise. None by default.
+	 */
+	actions?: FormThanksAction[];
+	/**
+	 * The words of the control that brings the form back, after the actions.
+	 * Defaults to "Send another message"; an empty string draws none,
+	 * and with no actions either, no row of buttons is drawn at all.
+	 */
 	again?: string;
+	/** What the check beside the heading is called to a screen reader. Defaults to "Sent". */
+	markLabel?: string;
 	/** The level the heading is read at. Defaults to 3. */
 	headingLevel?: 2 | 3 | 4 | 5;
 }
@@ -1064,51 +1084,19 @@ function ContactThanks({
 	}
 
 	return (
-		<div className="contact-thanks">
-			<div className="contact-thanks-mark" aria-hidden="true">
-				<Check size={26} strokeWidth={2.5} />
-			</div>
-			{/* biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21) */}
-			<div
-				ref={titleRef}
-				className="contact-thanks-title"
-				role="heading"
-				aria-level={level}
-				tabIndex={-1}
-			>
-				{read(thanks.title)}
-			</div>
-			{lead !== null && lead !== false && lead !== undefined && (
-				<p className="contact-thanks-lead">{lead}</p>
-			)}
-			{rows.length > 0 && (
-				<dl className="contact-thanks-summary">
-					{rows.map((row) => (
-						<div key={row.label}>
-							<dt>{row.label}</dt>
-							<dd>{row.value}</dd>
-						</div>
-					))}
-				</dl>
-			)}
-			{thanks.steps && thanks.steps.length > 0 && (
-				<>
-					{thanks.stepsHeading && (
-						// biome-ignore lint/a11y/useSemanticElements: a heading element would take a site's bare heading rules (Component Rules 21)
-						<div className="contact-thanks-steps-head" role="heading" aria-level={level + 1}>
-							{thanks.stepsHeading}
-						</div>
-					)}
-					<ol className="contact-thanks-steps">
-						{thanks.steps.map((step) => (
-							<li key={step}>{step}</li>
-						))}
-					</ol>
-				</>
-			)}
-			<button type="button" className="contact-thanks-again" onClick={onAgain}>
-				{thanks.again ?? "Send another message"}
-			</button>
-		</div>
+		<FormThanks
+			titleRef={titleRef}
+			headingLevel={level}
+			title={read(thanks.title)}
+			lead={lead}
+			rows={rows}
+			summaryHeading={thanks.summaryHeading ?? "What you sent"}
+			stepsHeading={thanks.stepsHeading}
+			steps={thanks.steps}
+			actions={thanks.actions}
+			again={thanks.again === undefined ? "Send another message" : thanks.again || undefined}
+			markLabel={thanks.markLabel ?? "Sent"}
+			onAgain={onAgain}
+		/>
 	);
 }

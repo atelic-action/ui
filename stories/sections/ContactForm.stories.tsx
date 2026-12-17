@@ -928,7 +928,7 @@ export const ServiceBusinessRefused: Story = {
 
 /**
  * With `thanks`, the form is replaced once sent: the heading greets by
- * name and takes focus, what was sent is read back, the next steps follow,
+ * name and takes focus, what was sent is read back in a fold, the next steps follow,
  * and Send another message brings back an empty form, focus on its first
  * field.
  */
@@ -948,7 +948,9 @@ export const ServiceBusinessThanks: Story = {
 			await expect(canvas.queryByRole("button", { name: /Send Message/ })).toBeNull();
 			await expect(canvas.getByText("A copy is on its way to robin@example.com.")).toBeVisible();
 		});
-		await step("what was sent, read back, and what happens next", async () => {
+		await step("what was sent, folded until opened, and what happens next", async () => {
+			await expect(canvas.getByText("Deliver to")).not.toBeVisible();
+			await userEvent.click(canvas.getByText("What you sent"));
 			await expect(canvas.getByText("Deliver to")).toBeVisible();
 			await expect(canvas.getByText("418 Alder Street, Fairhaven, CO 80000")).toBeVisible();
 			// The visitor's number and address, read back as links (Component Rules 17).
@@ -1033,6 +1035,112 @@ export const ServiceBusinessThanksPhone: Story = {
 		await userEvent.click(send(canvas));
 		await canvas.findByRole("heading", { name: "We have your order, Robin." });
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** Sends the plain form and waits for the thanks's heading. */
+async function sendForThanks(canvas: Canvas, userEvent: User, title: string) {
+	await fillIn(canvas, userEvent);
+	await userEvent.click(send(canvas));
+	return canvas.findByRole("heading", { name: title });
+}
+
+const threeActions = [
+	{ label: "See how it works", href: "/how-it-works" },
+	{ label: "Read the writing", href: "/writing" },
+	{ label: "Meet the person", href: "/person" },
+];
+
+/** The buttons under the thanks, in the order drawn. */
+const buttonRow = (canvas: Canvas) =>
+	Array.from(
+		canvas
+			.getByRole("heading", { name: "Thank you" })
+			.closest(".form-thanks")
+			?.querySelectorAll(".form-thanks-actions > *") ?? [],
+	) as HTMLElement[];
+
+/** By default, Send another message alone, which brings the form back. */
+export const ThanksSendAnotherOnly: Story = {
+	args: { thanks: { title: "Thank you", summary: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(buttonRow(canvas).map((button) => button.textContent)).toEqual([
+			"Send another message",
+		]);
+		await userEvent.click(canvas.getByRole("button", { name: "Send another message" }));
+		await waitFor(() => expect(canvas.getByLabelText("Your name")).toHaveFocus());
+	},
+};
+
+/** One action, primary, then Send another message. */
+export const ThanksOneAction: Story = {
+	args: { thanks: { title: "Thank you", summary: false, actions: threeActions.slice(0, 1) } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		const row = buttonRow(canvas);
+		await expect(row).toHaveLength(2);
+		await expect(row[0]).toHaveAccessibleName("See how it works");
+		await expect(row[0]).toHaveAttribute("href", "/how-it-works");
+		await expect(row[0]).toHaveClass("btn-primary");
+		await expect(row[1]).toHaveClass("btn-ghost");
+		// The action comes first and Send another after it: beside it where the
+		// row has room, under it where the two together are wider than the row
+		// (the row wraps, and how wide a button is depends on the font the
+		// browser has). Either way the two never overlap.
+		const first = row[0]?.getBoundingClientRect() as DOMRect;
+		const second = row[1]?.getBoundingClientRect() as DOMRect;
+		const beside = Math.round(first.top) === Math.round(second.top);
+		await expect(beside ? first.right <= second.left : first.bottom <= second.top).toBe(true);
+		await expect(Math.round(first.left)).toBeLessThanOrEqual(Math.round(second.left));
+	},
+};
+
+/**
+ * What was sent folds under the band, closed: the fold is a native details
+ * element, so its label is a control a keyboard opens and a screen reader
+ * hears as collapsed or expanded.
+ */
+export const ThanksFoldOpens: Story = {
+	args: { thanks: { title: "Thank you", summary: { topic: "Topic", contact: "Reply to" } } },
+	play: async ({ canvas, userEvent, step }) => {
+		const title = await sendForThanks(canvas, userEvent, "Thank you");
+		const fold = canvas.getByText("What you sent").closest("details") as HTMLDetailsElement;
+		await step("closed at first, the rows out of sight", async () => {
+			await expect(title).toHaveFocus();
+			await expect(fold.open).toBe(false);
+			await expect(canvas.getByText("A cake")).not.toBeVisible();
+		});
+		await step("the keyboard reaches the fold's label, which opens it", async () => {
+			// Tab from the focused heading lands on the fold's label, a native
+			// summary, which the browser itself opens on Enter or Space.
+			const label = fold.querySelector("summary") as HTMLElement;
+			await userEvent.tab();
+			await expect(label).toHaveFocus();
+			await userEvent.click(label);
+			await waitFor(() => expect(fold.open).toBe(true));
+			await expect(canvas.getByText("A cake")).toBeVisible();
+			await expect(canvas.getByRole("link", { name: "robin@example.com" })).toBeVisible();
+		});
+		await step("and closes it again", async () => {
+			await userEvent.click(fold.querySelector("summary") as HTMLElement);
+			await waitFor(() => expect(fold.open).toBe(false));
+		});
+	},
+};
+
+/** With nothing to read back, no fold is drawn. */
+export const ThanksWithoutSummary: Story = {
+	args: { thanks: { title: "Thank you", summary: false } },
+	play: async ({ canvas, userEvent }) => {
+		await sendForThanks(canvas, userEvent, "Thank you");
+		await expect(canvas.queryByText("What you sent")).toBeNull();
+		await expect(
+			canvas
+				.getByRole("heading", { name: "Thank you" })
+				.closest(".form-thanks")
+				?.querySelector("details"),
+		).toBeNull();
 	},
 };
 
