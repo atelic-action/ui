@@ -99,6 +99,12 @@ export function challengeUnanswered(form: string, what: string, cause: unknown):
 	return report;
 }
 
+/**
+ * The widget's colors when it shows: "light", "dark", or "auto", which
+ * follows the visitor's system preference and is Cloudflare's default.
+ */
+export type TurnstileTheme = "light" | "dark" | "auto";
+
 /** The options `turnstile.render` is handed, the ones the form sets. */
 export interface TurnstileRenderOptions {
 	sitekey: string;
@@ -106,6 +112,8 @@ export interface TurnstileRenderOptions {
 	execution: "execute";
 	/** Show the widget only when Cloudflare asks the visitor to act. */
 	appearance: "interaction-only";
+	/** The widget's colors when it shows. */
+	theme: TurnstileTheme;
 	callback: (token: string) => void;
 	/** Handed Cloudflare's error code; answering true says the page handled it. */
 	"error-callback": (code: string) => boolean;
@@ -217,13 +225,17 @@ function asError(error: unknown): Error {
 
 /**
  * Turnstile for one form, by its site key; with none, `prepare` does
- * nothing and `token` refuses. The widget is removed when the form leaves
+ * nothing and `token` refuses. `theme` is handed to the widget as it is
+ * rendered, "auto" when left out. The widget is removed when the form leaves
  * the page. `token` tells the form's two cases apart: a challenge Cloudflare
  * failed rejects with `TurnstileChallengeFailed`, and a check that gave no
  * answer rejects with any other error. The form refuses to send on both,
  * and reports them as two issues.
  */
-export function useTurnstile(siteKey: string | undefined): Turnstile {
+export function useTurnstile(
+	siteKey: string | undefined,
+	theme: TurnstileTheme = "auto",
+): Turnstile {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const widget = useRef<Promise<{ api: TurnstileAPI; id: string }> | null>(null);
 	const waiting = useRef<Waiter | null>(null);
@@ -299,6 +311,7 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 				sitekey: siteKey,
 				execution: "execute",
 				appearance: "interaction-only",
+				theme,
 				callback: (token) => {
 					if (live.current !== generation) return;
 					raised.current = null;
@@ -348,7 +361,7 @@ export function useTurnstile(siteKey: string | undefined): Turnstile {
 			if (widget.current === made) widget.current = null;
 		});
 		widget.current = made;
-	}, [siteKey, drop]);
+	}, [siteKey, theme, drop]);
 
 	const token = useCallback((): Promise<string> => {
 		prepare();

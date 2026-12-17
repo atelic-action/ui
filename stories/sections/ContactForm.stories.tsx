@@ -81,13 +81,24 @@ async function fillIn(canvas: Canvas, userEvent: User) {
 const send = (canvas: Canvas) => canvas.getByRole("button", { name: /Send Message/ });
 
 /**
+ * The form's two announced regions: the thanks at its top, and a send's
+ * failure right over the send button, where the visitor is looking (11.0.0).
+ */
+const thanksRegion = (canvas: Canvas) => canvas.getAllByRole("status")[0] as HTMLElement;
+const failureRegion = (canvas: Canvas) => canvas.getAllByRole("status")[1] as HTMLElement;
+/** The failure as drawn, inside its region, which also holds its margin. */
+const failureBox = (canvas: Canvas) =>
+	(failureRegion(canvas).firstElementChild as HTMLElement).getBoundingClientRect();
+
+/**
  * A human's send: the relay gets the fields and an empty honeypot, the thank
  * you shows, the form clears, and one lead is counted.
  */
 export const SendsAndThanks: Story = {
 	play: async ({ canvas, userEvent, step }) => {
-		await step("an empty status region waits on the page before anything is sent", async () => {
-			await expect(canvas.getByRole("status")).toBeEmptyDOMElement();
+		await step("empty status regions wait on the page before anything is sent", async () => {
+			await expect(thanksRegion(canvas)).toBeEmptyDOMElement();
+			await expect(failureRegion(canvas)).toBeEmptyDOMElement();
 		});
 		await step("filled in and sent", async () => {
 			await fillIn(canvas, userEvent);
@@ -119,7 +130,7 @@ export const SendsAndThanks: Story = {
 		// The thank you lands in a status region that was on the page, empty,
 		// before the send, so a screen reader watching it announces it once.
 		await step("the thank you is announced", async () => {
-			await expect(canvas.getByRole("status")).toHaveTextContent(/Thank you/);
+			await expect(thanksRegion(canvas)).toHaveTextContent(/Thank you/);
 		});
 	},
 };
@@ -233,7 +244,7 @@ export const RelayRefuses: Story = {
 		await fillIn(canvas, userEvent);
 		await userEvent.click(send(canvas));
 		await expect(await canvas.findByText(/That did not go through/)).toBeVisible();
-		await expect(canvas.getByRole("status")).toHaveTextContent(/That did not go through/);
+		await expect(failureRegion(canvas)).toHaveTextContent(/That did not go through/);
 		await expect(canvas.getByLabelText("Message")).toHaveValue(
 			"A round cake for Saturday, please.",
 		);
@@ -384,12 +395,75 @@ export const Blocked: Story = {
 			);
 		});
 		await step("it is announced, the general failure is not, and no lead counts", async () => {
-			await expect(canvas.getByRole("status")).toHaveTextContent(/Please call us at/);
+			await expect(failureRegion(canvas)).toHaveTextContent(/Please call us at/);
 			await expect(canvas.queryByText(/Something went wrong/)).toBeNull();
 			await expect(relay).toHaveBeenCalledOnce();
 			await expect(onLead).not.toHaveBeenCalled();
 		});
 	},
+};
+
+/** Refused with the blocked message, sent from a button at the screen's bottom edge. */
+const failsAtTheButton: Story["play"] = async ({ canvas, userEvent, step }) => {
+	await step("filled in, the send button at the bottom edge of the screen, and sent", async () => {
+		await fillIn(canvas, userEvent);
+		// At once, not with the page's smooth scroll, so the button is at the edge when pressed.
+		send(canvas).scrollIntoView({ block: "end", behavior: "instant" });
+		await userEvent.click(send(canvas));
+		await expect(await canvas.findByText(/Please call us at/)).toBeVisible();
+	});
+	await step("the failure sits right over the send button, in a live region", async () => {
+		const box = failureBox(canvas);
+		const button = send(canvas).getBoundingClientRect();
+		await expect(failureRegion(canvas)).toHaveTextContent(/Please call us at/);
+		await expect(box.bottom).toBeLessThanOrEqual(button.top);
+		await expect(button.top - box.bottom).toBeLessThanOrEqual(24);
+		await expect(thanksRegion(canvas)).toBeEmptyDOMElement();
+	});
+	await step("it is brought fully into view", async () => {
+		await waitFor(() => {
+			const box = failureBox(canvas);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+		});
+	});
+	await step("its phone link reads as a link: underlined", async () => {
+		const link = canvas.getByRole("link", { name: "(555) 555-0147" });
+		await expect(getComputedStyle(link).textDecorationLine).toContain("underline");
+		await expectNoSidewaysScroll();
+	});
+};
+
+/** A page tall enough that the form can sit anywhere on the screen. */
+const roomAround: NonNullable<Story["decorators"]> = [
+	(Story) => (
+		<>
+			<div style={{ height: "100vh" }} />
+			<Story />
+			<div style={{ height: "100vh" }} />
+		</>
+	),
+];
+
+/**
+ * A send's failure shows directly over the send button, where the visitor
+ * pressed, and is scrolled fully into view when it lands partly off screen.
+ * A link inside it is underlined.
+ */
+export const FailureOverTheButton: Story = {
+	beforeEach: Blocked.beforeEach,
+	args: Blocked.args,
+	decorators: roomAround,
+	play: failsAtTheButton,
+};
+
+/** The same on the narrowest phone. */
+export const FailureOverTheButtonSmallPhone: Story = {
+	beforeEach: Blocked.beforeEach,
+	args: Blocked.args,
+	decorators: roomAround,
+	globals: pin("smallPhone"),
+	play: failsAtTheButton,
 };
 
 /**
@@ -410,7 +484,7 @@ export const ChallengeFailed: Story = {
 					"We could not send this from your browser. Please call us instead.",
 				),
 			).toBeVisible();
-			await expect(canvas.getByRole("status")).toHaveTextContent("Please call us instead.");
+			await expect(failureRegion(canvas)).toHaveTextContent("Please call us instead.");
 			await expect(relay).not.toHaveBeenCalled();
 			await expect(onLead).not.toHaveBeenCalled();
 		});
@@ -438,7 +512,7 @@ export const CheckUnanswered: Story = {
 		await step("sent, the blocked message shows and nothing is posted", async () => {
 			await fillIn(canvas, userEvent);
 			await userEvent.click(send(canvas));
-			await expect(canvas.getByRole("status")).toHaveTextContent(
+			await expect(failureRegion(canvas)).toHaveTextContent(
 				"We could not send this from your browser. Please call us instead.",
 			);
 			await expect(relay).not.toHaveBeenCalled();

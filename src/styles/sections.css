@@ -628,6 +628,10 @@
 		font-weight: var(--weight-semibold);
 		margin-bottom: 18px;
 	}
+	/* A send's failure, ContactForm's and StepForm's, right over the send
+	   button (11.0.0). Its scroll margins say what counts as out of view when
+	   the form brings it into view: the fixed header above, a little air
+	   below. */
 	.atelic-ui .form-error {
 		display: block;
 		background: var(--primary-tint);
@@ -636,7 +640,20 @@
 		padding: 20px 22px;
 		border-radius: var(--radius-md);
 		font-weight: var(--weight-semibold);
-		margin-bottom: 18px;
+		margin-bottom: 14px;
+		scroll-margin-top: calc(var(--nav-height, 0px) + 12px);
+		scroll-margin-bottom: 12px;
+	}
+	/* A link inside a send's failure or the count of fields to fix (the
+	   blocked message's phone, say) reads as a link: underlined, a step
+	   bolder than the sentence, in its color. */
+	.atelic-ui .form-error a,
+	.atelic-ui .form-alert a {
+		color: inherit;
+		font-weight: var(--weight-bold);
+		text-decoration: underline;
+		text-decoration-thickness: from-font;
+		text-underline-offset: 0.18em;
 	}
 	/* Honeypot: off-canvas rather than display:none so naive bots still fill it. */
 	.atelic-ui .hp-field {
@@ -958,6 +975,11 @@
 		.atelic-ui .stf-summary,
 		.atelic-ui .stf-actions {
 			display: none;
+		}
+		/* The bar over the screen's foot hides what is under it, so a failure
+		   brought into view stops clear of it. */
+		.atelic-ui .step-form .form-error {
+			scroll-margin-bottom: 160px;
 		}
 		.atelic-ui .stf-main {
 			padding: 18px 16px;

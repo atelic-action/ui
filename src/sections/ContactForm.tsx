@@ -27,12 +27,14 @@ import {
 import { type GooglePlacesOptions, googlePlacesProvider } from "../lib/googlePlaces";
 import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/honeypot";
 import { newTabProps } from "../lib/newTabProps";
+import { revealInView } from "../lib/revealInView";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
 import {
 	challengeRefusal,
 	challengeUnanswered,
 	TurnstileChallengeFailed,
+	type TurnstileTheme,
 	useTurnstile,
 } from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
@@ -208,7 +210,9 @@ export interface ContactFormProps {
 	 * A 400 shows the endpoint's own words for what to fix in its place,
 	 * since trying again would not help, and a send stopped as a bot's (a
 	 * 403 from the guard, any 429, or a spam check that failed or gave no
-	 * answer) shows `blockedMessage`.
+	 * answer) shows `blockedMessage`. Whichever it is shows right over the
+	 * send button, where the visitor is looking, and is scrolled into view
+	 * when any of it is out of view (11.0.0).
 	 */
 	errorMessage?: string;
 	/**
@@ -311,8 +315,14 @@ export interface ContactFormProps {
 	 * fresh one, and a token that arrives late from a dropped widget is
 	 * ignored. It runs only when the form posts to an `endpoint`; with the
 	 * mail handoff alone it does nothing.
+	 *
+	 * `theme` picks the widget's colors when it shows: "light", "dark", or
+	 * "auto", which follows the visitor's system preference. Defaults to
+	 * "auto", Cloudflare's own default; a site whose form sits on a light card
+	 * sets "light" so a visitor who prefers dark is not shown a dark checkbox
+	 * on it (11.0.0).
 	 */
-	guard?: { siteKey: string };
+	guard?: { siteKey: string; theme?: TurnstileTheme };
 	/**
 	 * The site's words for a send stopped as a bot's: the endpoint's guard
 	 * refused it (a 403), a platform's rate limit stopped it (a 429), or the
@@ -460,9 +470,10 @@ export function ContactForm({
 	// The check runs only on a send to the endpoint; the mail handoff alone
 	// posts nothing a token could go with, so it loads nothing.
 	const checking = endpoint ? guard : undefined;
-	const turnstile = useTurnstile(checking?.siteKey);
+	const turnstile = useTurnstile(checking?.siteKey, checking?.theme);
 	const formRef = useRef<HTMLFormElement>(null);
 	const thanksRef = useRef<HTMLDivElement>(null);
+	const failureRef = useRef<HTMLSpanElement>(null);
 	// The id of this fill, held across a resubmit of the same words and let
 	// go once a send goes through (lib/submissionId says why).
 	const held = useRef<HeldSubmission | null>(null);
@@ -485,6 +496,15 @@ export function ContactForm({
 		}
 		if (focusOn) setFocusOn(null);
 	}, [focusOn, splitName]);
+
+	// A send that failed shows its words over the send button; when any of
+	// them is out of view (a long message, a short screen), they are brought
+	// into it. Each failure is a fresh one, since a send puts the status back
+	// to sending first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: new words in the failure (blocked, the endpoint's refusal) are a new failure to bring into view
+	useLayoutEffect(() => {
+		if (status === "failed") revealInView(failureRef.current);
+	}, [status, blocked, refusal]);
 
 	// A refused field says so and why: aria-invalid, and its message as its
 	// description, only while it is refused.
@@ -743,14 +763,12 @@ export function ContactForm({
 			onFocus={checking ? turnstile.prepare : undefined}
 			noValidate
 		>
-			{/* One shot status: the thanks or the failure is announced once when it
-			    appears (Component Rules 14). The region is always drawn, so a screen
-			    reader is already watching it when the words arrive. */}
+			{/* One shot status: the thanks is announced once when it appears
+			    (Component Rules 14). The region is always drawn, so a screen
+			    reader is already watching it when the words arrive. A failure has
+			    its own, over the send button. */}
 			<output className="form-status">
 				{status === "sent" && <span className="form-success">{successMessage}</span>}
-				{status === "failed" && (inlineError || !onError) && (
-					<span className="form-error">{blocked ? blockedMessage : (refusal ?? errorMessage)}</span>
-				)}
 			</output>
 			{errorSummary && refusedCount > 0 && (
 				<div className="form-alert" role="alert">
@@ -970,6 +988,16 @@ export function ContactForm({
 					className={turnstile.asking ? "contact-guard is-asking" : "contact-guard"}
 				/>
 			)}
+			{/* A send's failure, right over the send button where the visitor is
+			    looking (11.0.0), in its own one shot status region, drawn always
+			    as the thanks' is, and brought into view when any of it is not. */}
+			<output className="form-status">
+				{status === "failed" && (inlineError || !onError) && (
+					<span ref={failureRef} className="form-error">
+						{blocked ? blockedMessage : (refusal ?? errorMessage)}
+					</span>
+				)}
+			</output>
 			<Button type="submit" size="lg" arrow style={{ width: "100%" }}>
 				{status === "sending" ? labels.sending : labels.submit}
 			</Button>

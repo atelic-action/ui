@@ -49,6 +49,7 @@ import {
 	challengeRefusal,
 	challengeUnanswered,
 	TurnstileChallengeFailed,
+	type TurnstileTheme,
 	useTurnstile,
 } from "../lib/turnstile";
 import { reportError } from "../monitoring/catcher";
@@ -283,8 +284,11 @@ export interface ScheduleRequestFormProps {
 	 * `600***` codes) and a check that gave no answer both post nothing, show
 	 * `blockedMessage` with the form still usable, count no lead, and are
 	 * reported once each, as `SpamCheckRefusal` and `SpamCheckUnanswered`.
+	 * `theme` picks the widget's colors when it shows, as on `ContactForm`:
+	 * "light", "dark", or "auto", which follows the visitor's system
+	 * preference. Defaults to "auto", Cloudflare's own default.
 	 */
-	guard?: { siteKey: string };
+	guard?: { siteKey: string; theme?: TurnstileTheme };
 	labels?: Partial<ScheduleRequestLabels>;
 	/** The message under each refused field, each replacing its default. */
 	errorText?: Partial<Record<ScheduleRequestField, string>>;
@@ -365,8 +369,9 @@ type Errors = Partial<Record<ScheduleRequestField, true>>;
  * time it will not take, say) goes back to that step with the endpoint's
  * own words; a send stopped as a bot's (a 403 from the guard, a 429, or a
  * spam check that failed or gave no answer, which posts nothing) shows
- * `blockedMessage`,
- * and any other failure `errorMessage`. The request
+ * `blockedMessage`, and any other failure `errorMessage`. A send's failure
+ * shows right over the step's button, where the visitor is looking, and is
+ * scrolled into view when any of it is out of view (11.0.0). The request
  * received says it is a request and not a booked appointment, reads it
  * back, says the office confirms within the promise, gives the phone, and
  * says a copy is on its way only when the endpoint sent one. Every send
@@ -434,7 +439,7 @@ export function ScheduleRequestForm({
 	// unless a story pins it, so a tab left open overnight offers the right days.
 	const [today, setToday] = useState(() => pinnedToday ?? dayIn(config.timeZone));
 	const checking = guard;
-	const turnstile = useTurnstile(checking?.siteKey);
+	const turnstile = useTurnstile(checking?.siteKey, checking?.theme);
 	const honeypot = useRef<HTMLInputElement>(null);
 	// The id of this request, held across a resubmit of the same request and
 	// let go once a send goes through (lib/submissionId says why).
@@ -730,7 +735,9 @@ export function ScheduleRequestForm({
 			: address?.states;
 
 	const count = Object.keys(errors).length;
-	const alert = notice ?? (count > 0 ? labels.alert(count, step === 2) : null);
+	// The count of fields to fix sits over the step; a send's failure sits
+	// over the step's button, where the visitor is looking (11.0.0).
+	const alert = count > 0 ? labels.alert(count, step === 2) : null;
 	const way = mode ? modeWords(config, mode) : null;
 	const timeWords = time ? clockLabel(time) : "";
 
@@ -755,6 +762,7 @@ export function ScheduleRequestForm({
 				title={title}
 				lead={lead}
 				alert={alert}
+				failure={notice}
 				headingLevel={headingLevel}
 				labels={labels.shell}
 				phone={config.phone}

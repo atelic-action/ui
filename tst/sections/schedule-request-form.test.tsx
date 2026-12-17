@@ -470,6 +470,62 @@ describe("ScheduleRequestForm with the guard", () => {
 		expect(api.render).toHaveBeenCalledTimes(2);
 	});
 
+	it("hands the widget the theme the site sets beside its key", async () => {
+		const api = widgets([(o) => o.callback("token-ok")]);
+		renderForm({ guard: { ...GUARD, theme: "dark" } });
+		chooseWhat();
+		chooseWhen();
+		fillWho();
+		sendRequest();
+		await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+		expect(api.rendered[0]?.theme).toBe("dark");
+	});
+
+	it("draws a send's failure under the fields, right over the step's button, and the count of fields to fix over the step", async () => {
+		listening();
+		widgets([(o) => o["error-callback"]("600010")]);
+		toTheSend();
+		sendRequest();
+		const failure = await screen.findByRole("alert");
+		expect(failure).toHaveTextContent(BLOCKED);
+		const fields = screen.getByLabelText("First name").closest("form") as HTMLElement;
+		const button = continueButton(/Send Request/);
+		expect(fields.compareDocumentPosition(failure) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(failure.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		// A field left empty: its count goes over the step's heading, not over the button.
+		fireEvent.change(screen.getByLabelText("First name"), { target: { value: "" } });
+		sendRequest();
+		const count = await screen.findByRole("alert");
+		expect(
+			count.compareDocumentPosition(
+				screen.getByRole("heading", { name: /Who should we contact/ }),
+			) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
+	it("brings the failure into view when it lands out of view", async () => {
+		listening();
+		widgets([(o) => o["error-callback"]("600010")]);
+		const into = vi.fn();
+		// jsdom draws nothing and has no scrollIntoView, so the test lends one.
+		HTMLElement.prototype.scrollIntoView = into;
+		toTheSend();
+		into.mockClear();
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+			top: -164,
+			bottom: -100,
+		} as DOMRect);
+		sendRequest();
+		await screen.findByRole("alert");
+		await waitFor(() =>
+			expect(
+				into.mock.instances.some((node) => (node as HTMLElement).textContent === BLOCKED),
+			).toBe(true),
+		);
+		vi.restoreAllMocks();
+		delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+	});
+
 	it("posts nothing on a challenge failed before the send", async () => {
 		const report = listening();
 		const api = widgets([]);

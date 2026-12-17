@@ -174,9 +174,22 @@ describe("useTurnstile", () => {
 			sitekey: "site-key",
 			execution: "execute",
 			appearance: "interaction-only",
+			theme: "auto",
 		});
 		expect(api.execute).toHaveBeenCalledWith("widget-1");
 	});
+
+	it.each(["light", "dark", "auto"] as const)(
+		"hands the widget the theme it is given (%s)",
+		async (theme) => {
+			const api = fakeTurnstile();
+			window.turnstile = api as unknown as TurnstileAPI;
+			const { result } = renderHook(() => useTurnstile("site-key", theme));
+			result.current.containerRef.current = document.createElement("div");
+			await result.current.token();
+			expect(api.options()?.theme).toBe(theme);
+		},
+	);
 
 	it("waits for a script still loading when the token is asked for first", async () => {
 		const { result } = mounted();

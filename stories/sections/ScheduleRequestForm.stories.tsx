@@ -413,6 +413,83 @@ export const AskingToAct: Story = {
 	},
 };
 
+/** Refused by the spam check, with the site's words and a way to call. */
+const blockedAtTheButton = {
+	...readyToSend,
+	blockedMessage: (
+		<>
+			We could not send this from your browser. Please call us at{" "}
+			<a href="tel:+15555550142">(555) 555-0142</a>.
+		</>
+	),
+};
+
+/** Sent from the step's button, refused: where the failure lands, and how it reads. */
+const failsAtTheButton: Story["play"] = async ({ canvas, canvasElement, userEvent, step }) => {
+	const button = () => canvas.getByRole("button", { name: "Send Request" });
+	await step(
+		"sent from a button at the screen's bottom edge, the failure shows as an alert",
+		async () => {
+			// At once, not with the page's smooth scroll; the phone's bar is fixed there already.
+			button().scrollIntoView({ block: "end", behavior: "instant" });
+			await userEvent.click(button());
+			await expect(await canvas.findByRole("alert")).toHaveTextContent(/Please call us at/);
+			await expect(endpoint).not.toHaveBeenCalled();
+		},
+	);
+	await step("it sits under the fields, right over the button that sent", async () => {
+		const failure = canvas.getByRole("alert").getBoundingClientRect();
+		const fields = canvas.getByLabelText("First name").getBoundingClientRect();
+		await expect(failure.top).toBeGreaterThan(fields.bottom);
+		// On a phone the step's own button hides and the bar's twin, fixed over
+		// the foot of the screen, sends: the next step holds the failure clear of it.
+		const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+		if (bar && getComputedStyle(bar).position === "fixed") return;
+		const below = button().getBoundingClientRect();
+		await expect(failure.bottom).toBeLessThanOrEqual(below.top);
+		await expect(below.top - failure.bottom).toBeLessThanOrEqual(32);
+	});
+	await step("it is in view, clear of the phone's bar", async () => {
+		await waitFor(() => {
+			const failure = canvas.getByRole("alert").getBoundingClientRect();
+			const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+			const floor =
+				bar && getComputedStyle(bar).position === "fixed"
+					? bar.getBoundingClientRect().top
+					: window.innerHeight;
+			expect(failure.top).toBeGreaterThanOrEqual(0);
+			expect(failure.bottom).toBeLessThanOrEqual(floor);
+		});
+	});
+	await step("its phone link reads as a link: underlined", async () => {
+		const link = within(canvas.getByRole("alert")).getByRole("link", { name: "(555) 555-0142" });
+		await expect(getComputedStyle(link).textDecorationLine).toContain("underline");
+		await expectNoSidewaysScroll();
+	});
+};
+
+/**
+ * A send's failure shows under the fields, directly over the step's button
+ * where the visitor pressed, and is brought into view when any of it is off
+ * screen. A link inside it is underlined.
+ */
+export const FailureOverTheButton: Story = {
+	beforeEach: failingOnce,
+	args: blockedAtTheButton,
+	play: failsAtTheButton,
+};
+
+/**
+ * The same on the narrowest phone, sent from the bar at the foot of the
+ * screen: the failure is brought into view clear of the bar over it.
+ */
+export const FailureOverTheButtonSmallPhone: Story = {
+	beforeEach: failingOnce,
+	args: blockedAtTheButton,
+	globals: pin("smallPhone"),
+	play: failsAtTheButton,
+};
+
 /** A tablet: one column, the summary in the bar at the foot of the screen. */
 export const Tablet: Story = {
 	globals: pin("tablet"),

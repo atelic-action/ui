@@ -231,6 +231,21 @@ describe("ContactForm with the guard", () => {
 		await waitFor(() => expect(api.reset).toHaveBeenCalledWith("widget-1"));
 	});
 
+	it("hands the widget the theme the site sets beside its key, and auto when it sets none", async () => {
+		const api = fakeTurnstile();
+		const { unmount } = render(<ContactForm {...BASE} guard={{ ...GUARD, theme: "light" }} />);
+		fillIn();
+		send();
+		await screen.findByText("Thank you.");
+		expect(api.render.mock.calls[0]?.[1].theme).toBe("light");
+		unmount();
+		render(<ContactForm {...BASE} guard={GUARD} />);
+		fillIn();
+		send();
+		await waitFor(() => expect(api.render).toHaveBeenCalledTimes(2));
+		expect(api.render.mock.calls[1]?.[1].theme).toBe("auto");
+	});
+
 	it("gets a token promptly on a send after the thanks, from a widget in the new form", async () => {
 		// Like the real one, a widget answers only while its container is on the page.
 		const containers: HTMLElement[] = [];
@@ -541,7 +556,34 @@ describe("ContactForm stopped as a bot's", () => {
 		expect(onError).toHaveBeenCalledOnce();
 		// A site showing failures itself can tell a blocked send from the rest.
 		expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
-		expect(screen.getByRole("status")).toHaveTextContent("call us instead");
+		// In the region over the send button, the thanks' region left empty.
+		expect(screen.getAllByRole("status")[1]).toHaveTextContent("call us instead");
+		expect(screen.getAllByRole("status")[0]).toBeEmptyDOMElement();
+	});
+
+	it("brings the failure into view when it lands out of view, and leaves the page still when it is in view", async () => {
+		const into = vi.fn();
+		// jsdom draws nothing and has no scrollIntoView, so the test lends one.
+		HTMLElement.prototype.scrollIntoView = into;
+		const out = vi
+			.spyOn(HTMLElement.prototype, "getBoundingClientRect")
+			.mockReturnValue({ top: -927, bottom: -860 } as DOMRect);
+		answering(429);
+		render(<ContactForm {...BASE} />);
+		fillIn();
+		send();
+		await screen.findByText(/call us instead/);
+		await waitFor(() => expect(into).toHaveBeenCalledOnce());
+		expect(into.mock.instances[0]).toHaveTextContent("call us instead");
+		expect(into).toHaveBeenCalledWith(expect.objectContaining({ block: "nearest" }));
+		// In view, the next failure moves nothing.
+		out.mockReturnValue({ top: 300, bottom: 360 } as DOMRect);
+		send();
+		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+		await screen.findByText(/call us instead/);
+		expect(into).toHaveBeenCalledOnce();
+		vi.restoreAllMocks();
+		delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
 	});
 
 	it("shows the site's own words, a phone link among them", async () => {
