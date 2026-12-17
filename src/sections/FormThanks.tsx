@@ -3,9 +3,11 @@ import { Callout } from "../components/Callout";
 import { Disclosure } from "../components/Disclosure";
 import { Button } from "../primitives/Button";
 
-/** One row of what was sent, read back: what it is, and what the visitor gave. */
+/** One row of what was sent, read back in the thanks' fold. */
 export interface FormThanksRow {
+	/** What the row is, set as a label beside it ("Reply to"). */
 	label: string;
+	/** What the visitor gave, as they gave it; a link is fine. */
 	value: ReactNode;
 }
 
@@ -14,7 +16,9 @@ export interface FormThanksRow {
  * draw in the order given, in a row that stacks full width on a phone.
  */
 export interface FormThanksAction {
+	/** The button's words. */
 	label: string;
+	/** Where it goes, a path on the site or a full address. */
 	href: string;
 	/** Opens in a new tab, through `newTabProps`, which never opens a protocol link in one. Defaults to false. */
 	newTab?: boolean;
@@ -27,61 +31,76 @@ export interface FormThanksAction {
 }
 
 export interface FormThanksProps {
-	/** Takes focus once the thanks is drawn, so a screen reader reads it. */
-	titleRef: RefObject<HTMLDivElement | null>;
-	/** The level the heading is read at; the steps' heading is one under it. */
-	headingLevel: number;
+	/** The heading, the first thing the visitor reads once the form is sent. */
 	title: ReactNode;
 	/**
 	 * The line under the heading, in `.form-thanks-lead`; null, false, or
-	 * undefined draws none.
+	 * undefined draws none. None by default.
 	 */
 	lead?: ReactNode;
-	/** What was sent, read back; none draws no fold. */
-	rows: FormThanksRow[];
-	/** The fold's label, over what was sent. */
-	summaryHeading: string;
-	/** The heading over the steps; none draws the list alone. */
+	/**
+	 * The level a screen reader hears the heading at; the steps' heading is
+	 * one under it. Defaults to 2.
+	 */
+	headingLevel?: number;
+	/**
+	 * A ref to the heading, so the form that drew the thanks can move focus to
+	 * it once it is drawn and a screen reader reads it, as `ContactForm` and
+	 * `ScheduleRequestForm` do. The heading takes focus from script alone and
+	 * never sits in the tab order. None by default.
+	 */
+	titleRef?: RefObject<HTMLDivElement | null>;
+	/** What was sent, read back in a fold that stays closed until opened; none draws no fold. None by default. */
+	rows?: FormThanksRow[];
+	/** The fold's label. Defaults to "What you sent". */
+	summaryHeading?: string;
+	/** The heading over the steps; none draws the list alone. None by default. */
 	stepsHeading?: string;
-	/** The steps that follow, any number; none draws no heading and no list. */
+	/** What happens next, any number, each numbered; none draws no heading and no list. None by default. */
 	steps?: ReactNode[];
-	/** Anything a form adds under the steps, such as its phone line. */
+	/** Anything drawn under the steps and over the buttons, such as a line with the phone. None by default. */
 	extra?: ReactNode;
 	/** The buttons on, in the order given; none by default. */
 	actions?: FormThanksAction[];
-	/** The words of the control that brings the form back; none draws no control. */
+	/**
+	 * The words of the control after the actions that brings the form back
+	 * ("Send another message"), drawn only with `onAgain`. None by default.
+	 */
 	again?: string;
-	onAgain: () => void;
-	/** What the check beside the heading is called to a screen reader. */
-	markLabel: string;
+	/** Called when the again control is pressed; a form puts itself back, empty. */
+	onAgain?: () => void;
+	/** What the check beside the heading is called to a screen reader. Defaults to "Sent". */
+	markLabel?: string;
+	/** A ref to the thanks' root element. */
 	rootRef?: RefObject<HTMLDivElement | null>;
+	/** A class added beside `form-thanks` on the root. */
 	className?: string;
 }
 
 /**
- * The thanks a form draws once it is sent, shared by `ContactForm` and
- * `ScheduleRequestForm`. A band in the good tone carries a check, the heading
- * (focused when drawn so a screen reader reads it, and a heading by role,
- * Component Rules 21), and the lead. Under it, what was sent folds away in a
- * native `Disclosure`, closed until opened, then the steps that follow, any
- * number, each numbered, then a row of buttons: the site's links on, in its
- * order, and the control that brings the form back. A part left empty draws
- * nothing, so a thanks with no rows, no steps, and no buttons is the band alone.
+ * The thanks a form draws in its own place once it is sent; use it for any
+ * form's sent state, as `ContactForm` and `ScheduleRequestForm` do. A band in
+ * the good tone carries a check, the heading (a heading by role, Component
+ * Rules 21), and the lead. Under it, what was sent folds away in a native
+ * `Disclosure`, closed until opened, then the steps that follow, any number,
+ * each numbered, then a row of buttons: the site's links on, in its order, and
+ * the control that brings the form back. A part left empty draws nothing, so
+ * a thanks with no rows, no steps, and no buttons is the band alone.
  */
 export function FormThanks({
 	titleRef,
-	headingLevel,
+	headingLevel = 2,
 	title,
 	lead,
-	rows,
-	summaryHeading,
+	rows = [],
+	summaryHeading = "What you sent",
 	stepsHeading,
 	steps = [],
 	extra,
 	actions = [],
 	again,
 	onAgain,
-	markLabel,
+	markLabel = "Sent",
 	rootRef,
 	className,
 }: FormThanksProps) {
@@ -142,7 +161,7 @@ export function FormThanks({
 				</div>
 			)}
 			{extra}
-			{(actions.length > 0 || again) && (
+			{(actions.length > 0 || (again && onAgain)) && (
 				<div className="form-thanks-actions">
 					{actions.map((action, at) => {
 						const primary = (action.variant ?? (at === 0 ? "primary" : "secondary")) === "primary";
@@ -158,7 +177,7 @@ export function FormThanks({
 							</Button>
 						);
 					})}
-					{again && (
+					{again && onAgain && (
 						<Button variant="ghost" onClick={onAgain}>
 							{again}
 						</Button>

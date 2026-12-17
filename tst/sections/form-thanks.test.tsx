@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRef } from "react";
+import { FormThanks as Exported } from "../../src/sections";
 import { ContactForm, type ContactFormThanks } from "../../src/sections/ContactForm";
 import { FormThanks, type FormThanksProps } from "../../src/sections/FormThanks";
 
@@ -19,6 +20,27 @@ const draw = (props: Partial<FormThanksProps> = {}) =>
 
 const nSteps = (count: number) =>
 	Array.from({ length: count }, (_, at) => `Step ${at + 1} of what happens next.`);
+
+describe("FormThanks: as the package exports it", () => {
+	it("draws from the sections entry with a title alone, at its defaults", () => {
+		const { container } = render(<Exported title="Thank you" />);
+		expect(screen.getByRole("heading", { name: "Thank you", level: 2 })).toBeInTheDocument();
+		expect(screen.getByRole("img", { name: "Sent" })).toBeInTheDocument();
+		expect(container.querySelector("details")).toBeNull();
+		expect(container.querySelector(".form-thanks-actions")).toBeNull();
+	});
+
+	it("names the fold What you sent by default", () => {
+		render(<Exported title="Thank you" rows={[{ label: "Topic", value: "A cake" }]} />);
+		expect(screen.getByText("What you sent")).toBeInTheDocument();
+	});
+
+	it("draws no again control without onAgain, since it would do nothing", () => {
+		const { container } = render(<Exported title="Thank you" again="Send another message" />);
+		expect(screen.queryByRole("button")).toBeNull();
+		expect(container.querySelector(".form-thanks-actions")).toBeNull();
+	});
+});
 
 describe("FormThanks: the band", () => {
 	it("holds the lead in .form-thanks-lead, the class a site's test reads it by", () => {

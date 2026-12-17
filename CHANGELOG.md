@@ -23,6 +23,7 @@ Nothing a site passes changes, and no prop or export is removed, but this is a m
 5. `thanks.summaryHeading` names the fold, "What you sent" by default, and `thanks.markLabel` names the check to a screen reader, "Sent" by default. `ScheduleRequestForm`'s labels gain the same pair, `doneSummary` and `doneMark`.
 6. The heading is in the site's heading color (`--heading-color`), no longer in the primary color.
 7. Gone: the `.contact-thanks*` classes and the schedule form's `.srf-done` card. No site's own sheet names them; a site that styled them restyles `.form-thanks*`, and a test that named them follows What a Site Changes.
+8. `FormThanks` is exported from `@atelic-action/ui/sections`, with `FormThanksProps`, `FormThanksAction`, and `FormThanksRow`, so any form can draw the same thanks in its own place once it is sent. Only `title` is required; the fold, the steps, and the buttons each draw only when given. Its page in the Storybook is Sections/FormThanks.
 
 ## 11.0.1
 
