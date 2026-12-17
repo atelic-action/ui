@@ -669,12 +669,17 @@
 	   the visitor to act. Never clipped: a widget wider than a narrow phone's
 	   column scrolls inside its own box, its checkbox at the start, rather
 	   than pushing the page sideways (Component Rules 5). */
+	/* The spam check's widget. When Cloudflare asks the visitor to act, the
+	   form brings it into view (11.0.0); its scroll margins, like a failure's,
+	   keep it clear of the fixed header above and give it air below. */
 	.atelic-ui .contact-guard {
 		display: block;
 		position: static;
 		min-width: 0;
 		max-width: 100%;
 		overflow-x: auto;
+		scroll-margin-top: calc(var(--nav-height, 0px) + 12px);
+		scroll-margin-bottom: 12px;
 	}
 	.atelic-ui .contact-guard.is-asking {
 		margin-bottom: 14px;
@@ -977,8 +982,9 @@
 			display: none;
 		}
 		/* The bar over the screen's foot hides what is under it, so a failure
-		   brought into view stops clear of it. */
-		.atelic-ui .step-form .form-error {
+		   or the widget's checkbox brought into view stops clear of it. */
+		.atelic-ui .step-form .form-error,
+		.atelic-ui .step-form .contact-guard {
 			scroll-margin-bottom: 160px;
 		}
 		.atelic-ui .stf-main {

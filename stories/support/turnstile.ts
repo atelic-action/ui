@@ -49,11 +49,16 @@ export const unansweredOnce = turnstileOnce(({ options }) => options["error-call
 /**
  * The first challenge asks the visitor to act, as a managed widget does for
  * a visitor Cloudflare doubts: it says so, draws a checkbox the size of
- * Cloudflare's widget (300 by 65) into the form's container, and answers
+ * Cloudflare's widget (300 by 65) into the form's container a frame later,
+ * as the real widget takes its height only after saying so, and answers
  * with `token-1` once the box is ticked.
  */
 export const askingOnce = turnstileOnce(({ container, options }) => {
 	options["before-interactive-callback"]();
+	requestAnimationFrame(() => drawCheckbox(container, options));
+});
+
+function drawCheckbox(container: HTMLElement, options: TurnstileRenderOptions) {
 	const box = document.createElement("label");
 	box.style.cssText =
 		"display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 300px; height: 65px; padding: 0 14px; border: 1px solid; border-radius: 4px;";
@@ -69,4 +74,4 @@ export const askingOnce = turnstileOnce(({ container, options }) => {
 	);
 	box.append(tick, "Verify you are human");
 	container.replaceChildren(box);
-});
+}

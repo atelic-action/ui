@@ -85,7 +85,8 @@ export interface StepFormProps {
 	 * drawn under the step's fields, right over the step's button where the
 	 * visitor is looking, announced as an alert, and scrolled into view when
 	 * any of it is out of view, the bar at a phone's foot counted as out of
-	 * view (11.0.0). None by default.
+	 * view, with the step's buttons under it where the two fit (11.0.0).
+	 * None by default.
 	 */
 	failure?: ReactNode;
 	/** The summary's rows, beside the step from 900px and in the phone's sheet. */
@@ -153,6 +154,7 @@ export function StepForm({
 	const rootRef = useRef<HTMLDivElement>(null);
 	const titleRef = useRef<HTMLDivElement>(null);
 	const failureRef = useRef<HTMLDivElement>(null);
+	const actionsRef = useRef<HTMLDivElement>(null);
 	const sheetRef = useRef<HTMLDialogElement>(null);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const shownStep = useRef(current);
@@ -166,11 +168,12 @@ export function StepForm({
 		rootRef.current?.scrollIntoView?.({ block: "start", behavior: still ? "auto" : "smooth" });
 	}, [current]);
 
-	// A failure is brought into view when any of it is out of view. It runs
-	// after the step's own move above, so a failure that sends the visitor
-	// back to a step is the thing they are shown.
+	// A failure is brought into view when any of it is out of view, with the
+	// step's buttons under it where the two fit on the screen. It runs after
+	// the step's own move above, so a failure that sends the visitor back to
+	// a step is the thing they are shown.
 	useEffect(() => {
-		if (failure) revealInView(failureRef.current);
+		if (failure) revealInView(failureRef.current, actionsRef.current);
 	}, [failure]);
 
 	// The sheet is the platform's modal dialog: it traps focus, Escape closes
@@ -283,7 +286,7 @@ export function StepForm({
 					</div>
 				)}
 
-				<div className="stf-actions">
+				<div ref={actionsRef} className="stf-actions">
 					{current > 0 && (
 						<button type="button" className="stf-back" onClick={onBack} disabled={busy}>
 							{labels.back}

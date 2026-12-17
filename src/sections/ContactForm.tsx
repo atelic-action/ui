@@ -298,7 +298,7 @@ export interface ContactFormProps {
 	 * No token, no send (11.0.0). A challenge Cloudflare failed (its `300***`
 	 * and `600***` codes, bot behavior detected) and a check that gave no
 	 * answer (the script fails to load, the widget errors with any other
-	 * code, the browser cannot run it, no token in ten seconds, or a
+	 * code, the browser cannot run it, no token in twenty seconds, or a
 	 * checkbox the visitor was shown and did not answer before Turnstile's
 	 * own timeout or two minutes) are both refused: nothing is posted, the
 	 * form shows `blockedMessage` and stays usable, `onError` is told it was
@@ -309,7 +309,7 @@ export interface ContactFormProps {
 	 * fresh widget, so a person who hit a passing fault gets through. An
 	 * error the widget raised before the submit (a site key or a domain
 	 * Cloudflare refuses, or a failed challenge) fails the next submit at
-	 * once rather than after the ten seconds, by the same rule. A widget that
+	 * once rather than after the twenty seconds, by the same rule. A widget that
 	 * failed a submit, for any reason but a browser that cannot run the
 	 * challenge at all, is dropped, so the next focus or submit renders a
 	 * fresh one, and a token that arrives late from a dropped widget is
@@ -499,11 +499,14 @@ export function ContactForm({
 
 	// A send that failed shows its words over the send button; when any of
 	// them is out of view (a long message, a short screen), they are brought
-	// into it. Each failure is a fresh one, since a send puts the status back
-	// to sending first.
+	// into it, with the button under them where the two fit on the screen,
+	// so the visitor can press again without hunting for it. Each failure is
+	// a fresh one, since a send puts the status back to sending first.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: new words in the failure (blocked, the endpoint's refusal) are a new failure to bring into view
 	useLayoutEffect(() => {
-		if (status === "failed") revealInView(failureRef.current);
+		if (status !== "failed") return;
+		const button = formRef.current?.querySelector<HTMLElement>(':scope > button[type="submit"]');
+		revealInView(failureRef.current, button);
 	}, [status, blocked, refusal]);
 
 	// A refused field says so and why: aria-invalid, and its message as its

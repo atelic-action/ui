@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { revealOnceDrawn } from "./revealInView";
 
 /**
  * Cloudflare Turnstile in the browser, for the contact form's guard. The
@@ -21,13 +22,15 @@ export const TURNSTILE_SCRIPT_URL =
 
 /**
  * The longest a submit waits for a token from a challenge that asks nothing
- * of the visitor, the script's load included.
+ * of the visitor, the script's load included: twenty seconds (11.0.0, ten
+ * before), since a check that gives no answer now refuses the send, and in a
+ * cold browser on a slow connection the script alone can take five.
  */
-export const TOKEN_WAIT_MS = 10_000;
+export const TOKEN_WAIT_MS = 20_000;
 
 /**
  * The longest a submit waits once Cloudflare asks the visitor to act: from
- * the moment the checkbox shows, the ten second clock stops, since a person
+ * the moment the checkbox shows, the twenty second clock stops, since a person
  * needs time to see it and click, and this ceiling takes over. The wait ends
  * sooner on the token, an error, or Turnstile's own timeout or expiry.
  */
@@ -207,7 +210,10 @@ export interface Turnstile {
 	/**
 	 * Whether Cloudflare is asking the visitor to act, from the moment the
 	 * checkbox shows until the wait on it ends, so the form can make room
-	 * for it. False whenever the widget shows nothing.
+	 * for it. False whenever the widget shows nothing. As it turns true, the
+	 * hook brings the container into view, once the widget has its height,
+	 * so a checkbox drawn below the screen or under a bar fixed over its
+	 * foot is seen; the container's scroll margins say what counts as clear.
 	 */
 	asking: boolean;
 }
@@ -215,7 +221,7 @@ export interface Turnstile {
 interface Waiter {
 	resolve: (token: string) => void;
 	reject: (error: Error) => void;
-	/** Stops the ten second clock and starts the ceiling on an interactive challenge. */
+	/** Stops the twenty second clock and starts the ceiling on an interactive challenge. */
 	interactive: () => void;
 }
 
@@ -442,6 +448,14 @@ export function useTurnstile(
 			() => {},
 		);
 	}, []);
+
+	// A checkbox the visitor cannot see is a wait they never end. The real
+	// widget is still at no height when it says it will ask, and has its
+	// height a frame later, so the reveal waits for it.
+	useEffect(() => {
+		if (!asking) return;
+		return revealOnceDrawn(containerRef.current);
+	}, [asking]);
 
 	useEffect(() => {
 		gone.current = false;

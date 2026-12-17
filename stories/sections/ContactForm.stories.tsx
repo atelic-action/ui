@@ -420,11 +420,13 @@ const failsAtTheButton: Story["play"] = async ({ canvas, userEvent, step }) => {
 		await expect(button.top - box.bottom).toBeLessThanOrEqual(24);
 		await expect(thanksRegion(canvas)).toBeEmptyDOMElement();
 	});
-	await step("it is brought fully into view", async () => {
+	await step("it is brought fully into view, the send button under it with it", async () => {
 		await waitFor(() => {
 			const box = failureBox(canvas);
 			expect(box.top).toBeGreaterThanOrEqual(0);
 			expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+			// The two fit on the screen here, so the visitor can press again.
+			expect(send(canvas).getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
 		});
 	});
 	await step("its phone link reads as a link: underlined", async () => {
@@ -576,6 +578,60 @@ export const AskingToActSmallPhone: Story = {
 	args: { guard: { siteKey: "1x00000000000000000000BB" } },
 	globals: pin("smallPhone"),
 	play: asksThenSends,
+};
+
+/** Sent with Enter from a field while the send button is below the screen, Cloudflare asks there. */
+const asksBelowTheScreen: Story["play"] = async ({ canvas, userEvent, step }) => {
+	await step(
+		"filled in, and sent with Enter from the email field, the button out of sight",
+		async () => {
+			await fillIn(canvas, userEvent);
+			const email = canvas.getByLabelText("Email");
+			email.scrollIntoView({ block: "end", behavior: "instant" });
+			email.focus({ preventScroll: true });
+			await expect(send(canvas).getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
+			await userEvent.keyboard("{Enter}");
+		},
+	);
+	await step("Cloudflare asks, and its checkbox is brought fully into view", async () => {
+		const tick = await canvas.findByRole("checkbox", { name: "Verify you are human" });
+		const container = tick.closest(".contact-guard") as HTMLElement;
+		await waitFor(() => {
+			const box = container.getBoundingClientRect();
+			expect(box.height).toBeGreaterThan(0);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+		});
+		await expect(relay).not.toHaveBeenCalled();
+		await expectNoSidewaysScroll();
+	});
+	await step("ticked, the message goes with its token", async () => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Verify you are human" }));
+		await waitFor(() => expect(relay).toHaveBeenCalledOnce());
+		await expect(sent().turnstile).toBe("token-1");
+	});
+};
+
+/**
+ * A visitor sends with Enter while the send button, and the widget over it,
+ * are below the screen, and Cloudflare asks them to act: the form brings the
+ * widget into view once it has its height, so the visitor sees the checkbox
+ * the wait is on.
+ */
+export const AskingBelowTheScreen: Story = {
+	beforeEach: askingOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	decorators: roomAround,
+	play: asksBelowTheScreen,
+};
+
+/** The same on the narrowest phone. */
+export const AskingBelowTheScreenSmallPhone: Story = {
+	beforeEach: askingOnce,
+	args: { guard: { siteKey: "1x00000000000000000000BB" } },
+	decorators: roomAround,
+	globals: pin("smallPhone"),
+	play: asksBelowTheScreen,
 };
 
 /**

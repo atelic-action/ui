@@ -598,7 +598,7 @@ describe("ScheduleRequestForm with the guard", () => {
 		expectNoAnswer(report, "no token within");
 	});
 
-	it("waits on a visitor Cloudflare asks to act, past ten seconds, and sends once they answer", async () => {
+	it("waits on a visitor Cloudflare asks to act, past twenty seconds, and sends once they answer", async () => {
 		const report = listening();
 		const api = widgets([(o) => o["before-interactive-callback"]()]);
 		toTheSend();

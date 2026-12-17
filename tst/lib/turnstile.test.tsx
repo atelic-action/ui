@@ -133,10 +133,10 @@ describe("challengeRefusal", () => {
 
 describe("challengeUnanswered", () => {
 	it("says the check gave no answer and nothing was sent, with the cause, under its own name", () => {
-		const cause = new Error("Turnstile sent no token within 10000 ms");
+		const cause = new Error("Turnstile sent no token within 20000 ms");
 		const report = challengeUnanswered("Schedule form", "request", cause);
 		expect(report.message).toBe(
-			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 10000 ms",
+			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 20000 ms",
 		);
 		expect(report.name).toBe("SpamCheckUnanswered");
 		expect(report.cause).toBe(cause);
@@ -400,7 +400,9 @@ describe("useTurnstile", () => {
 		await expect(result.current.token()).resolves.toBe("tok");
 	});
 
-	it("rejects when no token arrives within ten seconds", async () => {
+	it("rejects when no token arrives within twenty seconds", async () => {
+		// Twenty, not ten (11.0.0): a cold browser's script alone took nearly five.
+		expect(TOKEN_WAIT_MS).toBe(20_000);
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const api = fakeTurnstile(() => {});
 		window.turnstile = api as unknown as TurnstileAPI;
@@ -425,7 +427,25 @@ describe("useTurnstile", () => {
 			return { api, options };
 		}
 
-		it("stops the ten second clock and waits on the visitor, then resolves with their token", async () => {
+		it("brings its container into view as it starts asking, so the checkbox is seen", async () => {
+			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+			asking();
+			const { result, unmount } = mounted();
+			const container = result.current.containerRef.current as HTMLDivElement;
+			// Under a phone's screen, as a real site's long step left it.
+			container.getBoundingClientRect = () => ({ top: 1012, bottom: 1084, height: 72 }) as DOMRect;
+			container.scrollIntoView = vi.fn();
+			result.current.token().catch(() => {});
+			await act(() => vi.advanceTimersByTimeAsync(0));
+			expect(result.current.asking).toBe(true);
+			expect(container.scrollIntoView).toHaveBeenCalledOnce();
+			expect(container.scrollIntoView).toHaveBeenCalledWith(
+				expect.objectContaining({ block: "nearest" }),
+			);
+			unmount();
+		});
+
+		it("stops the twenty second clock and waits on the visitor, then resolves with their token", async () => {
 			vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 			const { options } = asking();
 			const { result } = mounted();

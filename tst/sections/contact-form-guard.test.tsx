@@ -273,7 +273,7 @@ describe("ContactForm with the guard", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Send another message" }));
 		fillIn();
 		send();
-		// Well inside the ten seconds a stranded widget would cost.
+		// Well inside the twenty seconds a stranded widget would cost.
 		await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), { timeout: 1000 });
 		expect(posted(1).turnstile).toBe("token-2");
 		expect(api.render).toHaveBeenCalledTimes(2);
@@ -312,7 +312,7 @@ describe("ContactForm with the guard", () => {
 		expect(String((error as Error).message)).not.toContain("robin@example.com");
 	});
 
-	it("posts nothing when no token arrives within ten seconds", async () => {
+	it("posts nothing when no token arrives within twenty seconds", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const report = listening();
 		const api = fakeTurnstile();
@@ -344,7 +344,7 @@ describe("ContactForm when Cloudflare asks the visitor to act", () => {
 		return { api, options };
 	}
 
-	it("stops the ten second clock, makes room for the checkbox, and sends once the visitor answers", async () => {
+	it("stops the twenty second clock, makes room for the checkbox, and sends once the visitor answers", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const report = listening();
 		const { options } = asking();

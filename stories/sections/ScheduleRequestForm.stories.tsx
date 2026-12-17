@@ -459,6 +459,10 @@ const failsAtTheButton: Story["play"] = async ({ canvas, canvasElement, userEven
 					: window.innerHeight;
 			expect(failure.top).toBeGreaterThanOrEqual(0);
 			expect(failure.bottom).toBeLessThanOrEqual(floor);
+			// Where the step's own button shows, it stays in view under the failure.
+			if (floor === window.innerHeight) {
+				expect(button().getBoundingClientRect().bottom).toBeLessThanOrEqual(floor);
+			}
 		});
 	});
 	await step("its phone link reads as a link: underlined", async () => {
@@ -488,6 +492,93 @@ export const FailureOverTheButtonSmallPhone: Story = {
 	args: blockedAtTheButton,
 	globals: pin("smallPhone"),
 	play: failsAtTheButton,
+};
+
+/** Where the screen ends for what the page draws: the phone's bar, or the bottom edge. */
+function floorOf(canvasElement: HTMLElement): number {
+	const bar = canvasElement.querySelector<HTMLElement>(".stf-bar");
+	return bar && getComputedStyle(bar).position === "fixed"
+		? bar.getBoundingClientRect().top
+		: window.innerHeight;
+}
+
+/** Sent, Cloudflare asks: where its widget sits, and that the visitor is shown it. */
+const asksOutOfSight: Story["play"] = async ({ canvas, canvasElement, userEvent, step }) => {
+	const button = () => canvas.getByRole("button", { name: "Send Request" });
+	await step("sent from a button at the screen's bottom edge", async () => {
+		// At once, not with the page's smooth scroll; the phone's bar is fixed there already.
+		button().scrollIntoView({ block: "end", behavior: "instant" });
+		await userEvent.click(button());
+	});
+	const container = async () =>
+		(await canvas.findByRole("checkbox", { name: "Verify you are human" })).closest(
+			".contact-guard",
+		) as HTMLElement;
+	await step("the widget sits under the fields and over the step's buttons", async () => {
+		const widget = await container();
+		const fields = canvas.getByLabelText("First name").closest("form") as HTMLElement;
+		const actions = canvasElement.querySelector(".stf-actions") as HTMLElement;
+		await expect(fields.contains(widget)).toBe(true);
+		await expect(
+			widget.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+	await step("its checkbox is brought fully into view, clear of the phone's bar", async () => {
+		const widget = await container();
+		await waitFor(() => {
+			const box = widget.getBoundingClientRect();
+			expect(box.height).toBeGreaterThan(0);
+			expect(box.top).toBeGreaterThanOrEqual(0);
+			expect(box.bottom).toBeLessThanOrEqual(floorOf(canvasElement));
+		});
+		await expect(endpoint).not.toHaveBeenCalled();
+		await expectNoSidewaysScroll();
+	});
+	await step("ticked, the request goes with its token", async () => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "Verify you are human" }));
+		await waitFor(() => expect(endpoint).toHaveBeenCalledOnce());
+		await expect(posted().turnstile).toBe("token-1");
+	});
+};
+
+/**
+ * Cloudflare asks a doubted visitor to act while its widget, at the foot of
+ * the step's fields, is out of sight: the form brings it into view once it
+ * has its height, so the visitor sees the checkbox the request waits on.
+ */
+export const AskingOutOfSight: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	decorators: [
+		(Story) => (
+			<>
+				<div style={{ height: "100vh" }} />
+				<Story />
+				<div style={{ height: "100vh" }} />
+			</>
+		),
+	],
+	play: asksOutOfSight,
+};
+
+/**
+ * The same on a phone, where the step's button is the bar's, fixed over the
+ * foot of the screen and over the widget at the end of a long step: the
+ * widget is brought into view above the bar.
+ */
+export const AskingOutOfSightPhone: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	globals: pin("phone"),
+	play: asksOutOfSight,
+};
+
+/** The same on the narrowest phone. */
+export const AskingOutOfSightSmallPhone: Story = {
+	beforeEach: askingOnce,
+	args: readyToSend,
+	globals: pin("smallPhone"),
+	play: asksOutOfSight,
 };
 
 /** A tablet: one column, the summary in the bar at the foot of the screen. */
