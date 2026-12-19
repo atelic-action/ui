@@ -57,8 +57,22 @@ export interface Logger {
 	fatal(message: string, attributes?: LogAttributes): void;
 }
 
-/** Every level, quietest first, for building a logger's methods. */
-export const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error", "fatal"];
+/**
+ * A logger whose every method hands its level, message, and attributes to
+ * `write`: how the browser's and the server's are both made, so each has
+ * exactly the methods `Logger` names. `write` must never throw.
+ */
+export function makeLogger(
+	write: (level: LogLevel, message: string, attributes?: LogAttributes) => void,
+): Logger {
+	return {
+		debug: (message, attributes) => write("debug", message, attributes),
+		info: (message, attributes) => write("info", message, attributes),
+		warn: (message, attributes) => write("warn", message, attributes),
+		error: (message, attributes) => write("error", message, attributes),
+		fatal: (message, attributes) => write("fatal", message, attributes),
+	};
+}
 
 /** Whether a level raises an issue beside its log line: `error` and `fatal`. */
 export function raisesIssue(level: LogLevel): level is "error" | "fatal" {
@@ -107,8 +121,9 @@ export function splitAttributes(attributes: LogAttributes | undefined): {
 /**
  * The error an `error` or `fatal` log raises as its issue: the caught error
  * itself when it is an Error, else an Error made from the message, with
- * what was caught (when anything was) as its cause. Made where the log is
- * called, so a made error's stack names the caller.
+ * what was caught (when anything was) as its cause. A made error is made
+ * as the log is called, so its stack opens on the logger's own frames and
+ * the caller's follow them.
  */
 export function issueError(message: string, caught: unknown): Error {
 	let isError = false;
@@ -145,15 +160,25 @@ const TAG_NAME_MAX = 32;
 const TAG_VALUE_MAX = 200;
 
 /**
+ * The tag names the package sets on an issue itself: what raised it, whether
+ * it was held before the SDK loaded, and the server's runtime. A field of
+ * one of these names stays on the log line and is left off the issue, on
+ * both sides, so a caller's field never replaces one.
+ */
+export const RESERVED_TAGS: readonly string[] = ["source", "early", "runtime"];
+
+/**
  * The fields as an issue's tags: each value as words, cut to Sentry's
  * limit. A field whose name Sentry would refuse as a tag's (longer than 32
- * characters, or holding anything but letters, digits, and `_.:-`) stays on
- * the log line and is left off the issue.
+ * characters, or holding anything but letters, digits, and `_.:-`), or one
+ * the package sets itself (`RESERVED_TAGS`), stays on the log line and is
+ * left off the issue.
  */
 export function issueTags(fields: Record<string, LogValue>): Record<string, string> {
 	const tags: Record<string, string> = {};
 	for (const [name, value] of Object.entries(fields)) {
 		if (name.length > TAG_NAME_MAX || !/^[\w.:-]+$/.test(name)) continue;
+		if (RESERVED_TAGS.includes(name)) continue;
 		tags[name] = String(value).slice(0, TAG_VALUE_MAX);
 	}
 	return tags;

@@ -131,6 +131,7 @@ describe("startErrorReporting", () => {
 					at: expect.any(Number),
 				},
 				true,
+				0,
 			],
 			[
 				{
@@ -141,6 +142,7 @@ describe("startErrorReporting", () => {
 					at: expect.any(Number),
 				},
 				true,
+				0,
 			],
 		]);
 
@@ -156,6 +158,27 @@ describe("startErrorReporting", () => {
 			},
 		]);
 		expect(readCatcher(window)?.logs).toHaveLength(0);
+	});
+
+	it("sends the held logs after one that cannot be sent, and says how many were dropped", async () => {
+		runInline();
+		logger.info("The first line");
+		logger.info("The second line");
+		const catcher = readCatcher(window);
+		if (catcher) catcher.droppedLogs = 2;
+		log.mockImplementationOnce(() => {
+			throw new Error("The SDK refused this one");
+		});
+
+		startErrorReporting({ dsn: "https://key@o1.ingest.example.com/42" });
+		await settle();
+
+		expect(
+			log.mock.calls.map(([entry, early, dropped]) => [entry.message, early, dropped]),
+		).toEqual([
+			["The first line", true, 2],
+			["The second line", true, 2],
+		]);
 	});
 
 	it("installs the catcher itself when the page has no inline script", async () => {

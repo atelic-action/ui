@@ -2,7 +2,8 @@ import {
 	issueError,
 	issueFingerprint,
 	issueTags,
-	LOG_LEVELS,
+	makeLogger,
+	RESERVED_TAGS,
 	raisesIssue,
 	splitAttributes,
 } from "../../src/monitoring/logShape";
@@ -137,11 +138,18 @@ describe("issueFingerprint", () => {
 
 describe("issueTags", () => {
 	it("writes each field as words", () => {
-		expect(issueTags({ form: "contact", tries: 2, early: false })).toEqual({
+		expect(issueTags({ form: "contact", tries: 2, blocked: false })).toEqual({
 			form: "contact",
 			tries: "2",
-			early: "false",
+			blocked: "false",
 		});
+	});
+
+	it("leaves off a field named as a tag the package sets itself", () => {
+		expect(RESERVED_TAGS).toEqual(["source", "early", "runtime"]);
+		expect(
+			issueTags({ form: "contact", source: "mine", early: true, runtime: "edge-retry" }),
+		).toEqual({ form: "contact" });
 	});
 
 	it("cuts a value to two hundred characters", () => {
@@ -165,7 +173,27 @@ describe("issueTags", () => {
 
 describe("raisesIssue", () => {
 	it("says yes for error and fatal alone", () => {
-		expect(LOG_LEVELS.filter(raisesIssue)).toEqual(["error", "fatal"]);
-		expect(LOG_LEVELS).toEqual(["debug", "info", "warn", "error", "fatal"]);
+		const levels = ["debug", "info", "warn", "error", "fatal"] as const;
+		expect(levels.filter(raisesIssue)).toEqual(["error", "fatal"]);
+	});
+});
+
+describe("makeLogger", () => {
+	it("gives a method for each level, each handing its level, message, and attributes on", () => {
+		const write = vi.fn();
+		const made = makeLogger(write);
+		const attributes = { form: "contact" };
+		made.debug("a", attributes);
+		made.info("b", attributes);
+		made.warn("c", attributes);
+		made.error("d", attributes);
+		made.fatal("e");
+		expect(write.mock.calls).toEqual([
+			["debug", "a", attributes],
+			["info", "b", attributes],
+			["warn", "c", attributes],
+			["error", "d", attributes],
+			["fatal", "e", undefined],
+		]);
 	});
 });

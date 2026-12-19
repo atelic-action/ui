@@ -18,9 +18,10 @@ Nothing to do for a site. No prop, option, or export is removed or renamed.
 ### What Is New
 
 1. `logger`, from `@atelic-action/ui/monitoring` in the browser and `@atelic-action/ui/monitoring/server` in a function: `logger.debug`, `.info`, `.warn`, `.error`, and `.fatal`, each taking a message and one flat object of attributes. Every level writes a structured log line to Sentry Logs. `error` and `fatal` also raise an issue from `attributes.error` (an Error made from the message when none is given), with the other attributes as its tags, grouped by the error's name and the message. The shape, `Logger` and `LogAttributes`, is one file both sides share, `src/monitoring/logShape.ts`.
-2. In the browser a log written before the SDK has loaded is held on the early catcher, up to its cap, and replayed marked `early`, as an error is.
-3. `createLogger({ request, context })` on the server makes a logger whose issues carry the request as a report does and whose sends are held by the handler's `waitUntil`. No call waits or throws.
-4. `reportServerError`, `reportServerErrorLater`, and `buildEnvelope` take a `fingerprint`, which groups the event in place of Sentry's own grouping by stack.
+2. In the browser a log written before the SDK has loaded is held on the early catcher, up to its cap, and replayed marked `early`, as an error is. Logs past the cap are counted apart from errors.
+3. A field named `source`, `early`, or `runtime` stays on the log line and is left off the issue's tags, since the package sets those tags itself.
+4. `createLogger({ request, context })` on the server makes a logger whose issues carry the request as a report does and whose sends are held by the handler's `waitUntil`. No call waits or throws.
+5. `reportServerError`, `reportServerErrorLater`, and `buildEnvelope` take a `fingerprint`, which groups the event in place of Sentry's own grouping by stack.
 
 ## 12.0.0
 

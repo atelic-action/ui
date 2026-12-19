@@ -30,10 +30,10 @@ import {
 	issueError,
 	issueFingerprint,
 	issueTags,
-	LOG_LEVELS,
 	type LogAttributes,
 	type Logger,
 	type LogLevel,
+	makeLogger,
 	raisesIssue,
 	splitAttributes,
 } from "./logShape.js";
@@ -749,7 +749,7 @@ export interface ServerLoggerOptions {
  */
 export function createLogger(options: ServerLoggerOptions = {}): Logger {
 	const { request, context, ...shared } = options;
-	const write = (level: LogLevel, message: string, attributes?: LogAttributes) => {
+	return makeLogger((level: LogLevel, message: string, attributes?: LogAttributes) => {
 		try {
 			const { error, fields } = splitAttributes(attributes);
 			holdLater(logServerEvent(message, { ...shared, level, attributes: fields }), context);
@@ -768,13 +768,7 @@ export function createLogger(options: ServerLoggerOptions = {}): Logger {
 		} catch {
 			// A log never becomes a failure of its own.
 		}
-	};
-	return Object.fromEntries(
-		LOG_LEVELS.map((level) => [
-			level,
-			(message: string, attributes?: LogAttributes) => write(level, message, attributes),
-		]),
-	) as unknown as Logger;
+	});
 }
 
 /**

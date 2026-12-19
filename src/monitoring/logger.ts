@@ -19,10 +19,10 @@
 import { type HeldLog, readCatcher } from "./catcher";
 import {
 	issueError,
-	LOG_LEVELS,
 	type LogAttributes,
 	type Logger,
 	type LogLevel,
+	makeLogger,
 	raisesIssue,
 	splitAttributes,
 } from "./logShape";
@@ -47,7 +47,7 @@ function write(level: LogLevel, message: string, attributes?: LogAttributes): vo
 		}
 		if (!catcher.logs) catcher.logs = [];
 		if (catcher.logs.length < catcher.max) catcher.logs.push(entry);
-		else catcher.dropped++;
+		else catcher.droppedLogs = (catcher.droppedLogs ?? 0) + 1;
 	} catch {
 		// A log never becomes a failure of its own.
 	}
@@ -57,9 +57,4 @@ function write(level: LogLevel, message: string, attributes?: LogAttributes): vo
  * The browser's logger: `logger.debug`, `.info`, `.warn`, `.error`, and
  * `.fatal`, each taking a message and its attributes (`Logger`).
  */
-export const logger: Logger = Object.fromEntries(
-	LOG_LEVELS.map((level) => [
-		level,
-		(message: string, attributes?: LogAttributes) => write(level, message, attributes),
-	]),
-) as unknown as Logger;
+export const logger: Logger = makeLogger(write);

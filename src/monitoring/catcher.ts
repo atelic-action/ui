@@ -61,10 +61,15 @@ export interface Catcher {
 	report?: (error: unknown, kind: CaughtKind) => void;
 	/**
 	 * The logs the logger wrote before the SDK loaded (12.1.0), held up to
-	 * `max` and counted in `dropped` past it. The inline script never makes
-	 * it; the logger does, on its first early log.
+	 * `max`. The inline script never makes it; the logger does, on its first
+	 * early log.
 	 */
 	logs?: HeldLog[];
+	/**
+	 * Logs past the cap, counted and let go, apart from `dropped`, which
+	 * counts errors alone.
+	 */
+	droppedLogs?: number;
 	/** Set once the SDK is up: every log from then on goes straight to it. */
 	log?: (entry: HeldLog) => void;
 	/**

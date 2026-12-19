@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { logger } from "../monitoring/logger";
 import { revealOnceDrawn } from "./revealInView";
 
 /**
@@ -151,11 +152,8 @@ export class SpamCheckReport extends Error {
  * `token` gave: `SpamCheckRefusal` for a challenge Cloudflare failed, with
  * its code, and `SpamCheckUnanswered` for every other rejection, a check
  * that gave no answer, with why. The two names keep them two issues. `form`
- * names the form in a word ("contact", "schedule"). A form hands the report
- * to the logger:
- *
- *   const report = challengeReport("contact", error);
- *   logger.error(report.message, { error: report, ...report.attributes });
+ * names the form in a word ("contact", "schedule"). `reportStoppedSend`
+ * hands it to the logger.
  */
 export function challengeReport(form: string, error: unknown): SpamCheckReport {
 	if (error instanceof TurnstileChallengeFailed) {
@@ -164,6 +162,17 @@ export function challengeReport(form: string, error: unknown): SpamCheckReport {
 	return error instanceof TurnstileUnanswered
 		? new SpamCheckReport("SpamCheckUnanswered", form, error.reason, error, error.code)
 		: new SpamCheckReport("SpamCheckUnanswered", form, "unknown", error);
+}
+
+/**
+ * Reports a send the spam check stopped, once, through the logger: the
+ * `challengeReport` of the rejection as the issue, its message as the log's,
+ * and its attributes as the fields. Every guarded form calls this where
+ * `token` rejects.
+ */
+export function reportStoppedSend(form: string, error: unknown): void {
+	const report = challengeReport(form, error);
+	logger.error(report.message, { error: report, ...report.attributes });
 }
 
 /**

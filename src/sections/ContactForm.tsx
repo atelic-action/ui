@@ -29,8 +29,7 @@ import { newTabProps } from "../lib/newTabProps";
 import { revealInView } from "../lib/revealInView";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { challengeReport, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
-import { logger } from "../monitoring/logger";
+import { reportStoppedSend, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
 import {
 	type AddressParts,
 	type AddressProvider,
@@ -643,8 +642,7 @@ export function ContactForm({
 				try {
 					token = await turnstile.token();
 				} catch (error) {
-					const report = challengeReport("contact", error);
-					logger.error(report.message, { error: report, ...report.attributes });
+					reportStoppedSend("contact", error);
 					stopped = true;
 					setBlocked(true);
 					throw error;

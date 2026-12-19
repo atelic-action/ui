@@ -88,6 +88,28 @@ const said = (report: ReturnType<typeof listening>, call = 0) =>
 /** What the report's cause said, in its own words. */
 const causeOf = (entry: HeldLog) => String((entry.error as Error | undefined)?.cause);
 
+/**
+ * Every word a report could send: the log's message and fields, and the
+ * error's name, message, stack, and attributes with its cause's, none of
+ * which `JSON.stringify` shows of an Error.
+ */
+const wordsOf = (entry: HeldLog) => {
+	const error = entry.error as (Error & { attributes?: unknown }) | undefined;
+	const cause = error?.cause as Error | undefined;
+	return JSON.stringify([
+		entry.message,
+		entry.fields,
+		error?.name,
+		error?.message,
+		error?.stack,
+		error?.attributes,
+		cause?.name,
+		cause?.message,
+		cause?.stack,
+		String(cause),
+	]);
+};
+
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
@@ -320,7 +342,7 @@ describe("ContactForm with the guard", () => {
 		expect(entry.error?.name).toBe("SpamCheckUnanswered");
 		expect(entry.error?.message).toBe("The contact form did not send");
 		expect(causeOf(entry)).toContain("The Turnstile script did not load");
-		expect(JSON.stringify(entry)).not.toContain("robin@example.com");
+		expect(wordsOf(entry)).not.toContain("robin@example.com");
 	});
 
 	it("posts nothing when no token arrives within twenty seconds", async () => {
@@ -487,7 +509,7 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 		});
 		expect(entry.error?.name).toBe("SpamCheckRefusal");
 		expect(causeOf(entry)).toContain("The Turnstile challenge failed (600010)");
-		expect(JSON.stringify(entry)).not.toContain("robin@example.com");
+		expect(wordsOf(entry)).not.toContain("robin@example.com");
 	});
 
 	it("stays usable, so a second press runs a fresh widget and sends", async () => {

@@ -81,12 +81,13 @@ describe.each(installs)("the logger over a catcher installed by %s", (_name, ins
 		expect(catcher.q).toHaveLength(0);
 	});
 
-	it("holds up to the catcher's cap and counts the rest as dropped", () => {
+	it("holds up to the catcher's cap and counts the rest apart from dropped errors", () => {
 		const catcher = install();
 		for (let i = 0; i < CATCHER_CAP + 3; i++) logger.info("The menu opened", { turn: i });
 		expect(catcher.logs).toHaveLength(CATCHER_CAP);
 		expect(catcher.logs?.at(-1)?.fields).toEqual({ turn: CATCHER_CAP - 1 });
-		expect(catcher.dropped).toBe(3);
+		expect(catcher.droppedLogs).toBe(3);
+		expect(catcher.dropped).toBe(0);
 	});
 
 	it("goes straight to the SDK once it is up, holding nothing", () => {

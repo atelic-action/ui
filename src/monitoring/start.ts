@@ -112,7 +112,13 @@ export function startErrorReporting({
 				const held = catcher.q.splice(0, catcher.q.length);
 				for (const item of held) capture(item.error, item.kind, true, catcher.dropped);
 				const heldLogs = catcher.logs?.splice(0, catcher.logs.length) ?? [];
-				for (const entry of heldLogs) log(entry, true);
+				for (const entry of heldLogs) {
+					try {
+						log(entry, true, catcher.droppedLogs ?? 0);
+					} catch {
+						// One held log that cannot be sent costs that log alone.
+					}
+				}
 			})
 			.catch(() => {
 				// The SDK failed to load (offline, blocked by a content blocker):

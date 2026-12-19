@@ -44,8 +44,7 @@ import { isTrapDrop, TRAP_FIELD, TRAP_INPUT_PROPS, TRAP_LABEL } from "../lib/hon
 import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { challengeReport, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
-import { logger } from "../monitoring/logger";
+import { reportStoppedSend, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
 import {
 	type AddressParts,
 	type AddressProvider,
@@ -573,8 +572,7 @@ export function ScheduleRequestForm({
 					// No token, no send (ContactForm says why): a failed challenge and
 					// a check that gave no answer each post nothing and are reported
 					// as their own issue.
-					const report = challengeReport("schedule", error);
-					logger.error(report.message, { error: report, ...report.attributes });
+					reportStoppedSend("schedule", error);
 					setNotice(blockedMessage);
 					return;
 				}
