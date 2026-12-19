@@ -453,7 +453,7 @@ export function useTurnstile(
 						? new TurnstileChallengeFailed(String(code))
 						: new TurnstileUnanswered(
 								"widget-error",
-								`The Turnstile challenge failed (${code})`,
+								`The Turnstile widget gave an error (${code})`,
 								String(code),
 							);
 					const waiter = waiting.current;

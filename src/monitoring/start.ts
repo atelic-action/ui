@@ -110,7 +110,13 @@ export function startErrorReporting({
 				catcher.report = (error, kind) => capture(error, kind);
 				catcher.log = (entry) => log(entry);
 				const held = catcher.q.splice(0, catcher.q.length);
-				for (const item of held) capture(item.error, item.kind, true, catcher.dropped);
+				for (const item of held) {
+					try {
+						capture(item.error, item.kind, true, catcher.dropped);
+					} catch {
+						// One held error that cannot be sent costs that error alone.
+					}
+				}
 				const heldLogs = catcher.logs?.splice(0, catcher.logs.length) ?? [];
 				for (const entry of heldLogs) {
 					try {

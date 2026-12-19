@@ -101,7 +101,7 @@ export interface SentryHandles {
 	 * level, with the fields as tags, grouped by the error's name and the
 	 * message. `early` marks a log held before the SDK loaded, and `dropped`
 	 * is how many logs the catcher let go past its cap, carried on each
-	 * replayed line as `earlyDropped`.
+	 * replayed line, and on its issue, as `earlyDropped`.
 	 */
 	log: (entry: HeldLog, early?: boolean, dropped?: number) => void;
 }
@@ -152,6 +152,7 @@ export function initSentry({ dsn, release, environment }: SDKOptions): SentryHan
 					...(early ? { early: "true" } : {}),
 				},
 				fingerprint: issueFingerprint(entry.error, entry.message),
+				...(dropped > 0 ? { extra: { earlyDropped: dropped } } : {}),
 			});
 		},
 	};

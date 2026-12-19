@@ -156,7 +156,7 @@ describe("challengeReport", () => {
 	it("carries Cloudflare's code from a widget that errored outside the failed family", () => {
 		const errored = new TurnstileUnanswered(
 			"widget-error",
-			"The Turnstile challenge failed (110200)",
+			"The Turnstile widget gave an error (110200)",
 			"110200",
 		);
 		expect(challengeReport("contact", errored).attributes).toEqual({
@@ -242,7 +242,7 @@ describe("useTurnstile", () => {
 		window.turnstile = api as unknown as TurnstileAPI;
 		const { result } = mounted();
 		const errored = await result.current.token().catch((caught: unknown) => caught);
-		expect(String(errored)).toContain("The Turnstile challenge failed (110200)");
+		expect(String(errored)).toContain("The Turnstile widget gave an error (110200)");
 		expect(errored).toBeInstanceOf(TurnstileUnanswered);
 		expect(errored).toMatchObject({ reason: "widget-error", code: "110200" });
 	});
@@ -292,7 +292,7 @@ describe("useTurnstile", () => {
 			const error = await result.current.token().catch((caught: unknown) => caught);
 			expect(error).toBeInstanceOf(Error);
 			expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
-			expect((error as Error).message).toBe(`The Turnstile challenge failed (${code})`);
+			expect((error as Error).message).toBe(`The Turnstile widget gave an error (${code})`);
 		},
 	);
 
@@ -356,7 +356,7 @@ describe("useTurnstile", () => {
 		);
 		await expect(
 			Promise.race([result.current.token().catch((error: Error) => error.message), prompt]),
-		).resolves.toBe("The Turnstile challenge failed (110100)");
+		).resolves.toBe("The Turnstile widget gave an error (110100)");
 		expect(api.execute).not.toHaveBeenCalled();
 	});
 
