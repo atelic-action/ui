@@ -1,11 +1,13 @@
 import { errorCatcherScript, readCatcher } from "../../src/monitoring/catcher";
 
-const { capture, initSentry } = vi.hoisted(() => {
+const { capture, log, initSentry } = vi.hoisted(() => {
 	const capture = vi.fn();
-	return { capture, initSentry: vi.fn((_options: unknown) => capture) };
+	const log = vi.fn();
+	return { capture, log, initSentry: vi.fn((_options: unknown) => ({ capture, log })) };
 });
 vi.mock("../../src/monitoring/sdk", () => ({ initSentry }));
 
+import { logger } from "../../src/monitoring/logger";
 import {
 	afterFirstPaint,
 	LAUNCH_CHECK_MESSAGE,
@@ -44,6 +46,7 @@ describe("startErrorReporting", () => {
 	beforeEach(() => {
 		clear();
 		capture.mockClear();
+		log.mockClear();
 		initSentry.mockClear();
 	});
 	afterEach(clear);
@@ -89,6 +92,70 @@ describe("startErrorReporting", () => {
 		const crash = new Error("render crash");
 		catcher?.report?.(crash, "boundary");
 		expect(capture).toHaveBeenLastCalledWith(crash, "boundary");
+	});
+
+	it("replays the logs held before the SDK loaded, in order and marked early, after the held errors", async () => {
+		runInline();
+		const order: string[] = [];
+		capture.mockImplementation(() => order.push("capture"));
+		log.mockImplementation(() => order.push("log"));
+		rejectOnWindow("rejected before the app ran");
+		const stopped = new Error("The contact form did not send");
+		logger.info("The menu opened", { route: "menu" });
+		logger.error("The contact form did not send", { error: stopped, form: "contact" });
+
+		startErrorReporting({ dsn: "https://key@o1.ingest.example.com/42" });
+		await settle();
+		capture.mockReset();
+		log.mockReset();
+
+		expect(order).toEqual(["capture", "log", "log"]);
+		expect(readCatcher(window)?.logs).toHaveLength(0);
+	});
+
+	it("hands each held log to the SDK as it was written, with early set", async () => {
+		runInline();
+		const stopped = new Error("The contact form did not send");
+		logger.info("The menu opened", { route: "menu" });
+		logger.error("The contact form did not send", { error: stopped, form: "contact" });
+
+		startErrorReporting({ dsn: "https://key@o1.ingest.example.com/42" });
+		await settle();
+
+		expect(log.mock.calls).toEqual([
+			[
+				{
+					level: "info",
+					message: "The menu opened",
+					fields: { route: "menu" },
+					at: expect.any(Number),
+				},
+				true,
+			],
+			[
+				{
+					level: "error",
+					message: "The contact form did not send",
+					fields: { form: "contact" },
+					error: stopped,
+					at: expect.any(Number),
+				},
+				true,
+			],
+		]);
+
+		// A log written once the SDK is up goes straight to it, not early.
+		logger.warn("The map took long to draw", { route: "contact" });
+		expect(log).toHaveBeenCalledTimes(3);
+		expect(log.mock.calls[2]).toEqual([
+			{
+				level: "warn",
+				message: "The map took long to draw",
+				fields: { route: "contact" },
+				at: expect.any(Number),
+			},
+		]);
+		expect(readCatcher(window)?.logs).toHaveLength(0);
 	});
 
 	it("installs the catcher itself when the page has no inline script", async () => {
@@ -185,6 +252,7 @@ describe("startErrorReporting's count of what the catcher let go", () => {
 	beforeEach(() => {
 		clear();
 		capture.mockClear();
+		log.mockClear();
 		initSentry.mockClear();
 	});
 	afterEach(clear);
@@ -203,6 +271,7 @@ describe("startErrorReporting's environment and launch check", () => {
 	beforeEach(() => {
 		clear();
 		capture.mockClear();
+		log.mockClear();
 		initSentry.mockClear();
 	});
 	afterEach(() => {

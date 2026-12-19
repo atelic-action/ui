@@ -12,6 +12,8 @@
  * module is safe in a prerender and costs a page next to nothing.
  */
 
+import type { LogLevel, LogValue } from "./logShape";
+
 /** The global the catcher lives on. */
 export const CATCHER_GLOBAL = "__atelicErrors";
 
@@ -33,6 +35,19 @@ export interface CaughtError {
 	at: number;
 }
 
+/**
+ * One log held until the SDK has loaded, as the logger wrote it: its level
+ * and message, the fields its line carries, the error its issue is raised
+ * from (at `error` and `fatal` alone), and when.
+ */
+export interface HeldLog {
+	level: LogLevel;
+	message: string;
+	fields: Record<string, LogValue>;
+	error?: Error;
+	at: number;
+}
+
 /** The catcher, as the inline script and `installCatcher` both shape it. */
 export interface Catcher {
 	q: CaughtError[];
@@ -44,6 +59,14 @@ export interface Catcher {
 	onRejection: (event: PromiseRejectionEvent) => void;
 	/** Set once the SDK is up: every error from then on goes straight to it. */
 	report?: (error: unknown, kind: CaughtKind) => void;
+	/**
+	 * The logs the logger wrote before the SDK loaded (12.1.0), held up to
+	 * `max` and counted in `dropped` past it. The inline script never makes
+	 * it; the logger does, on its first early log.
+	 */
+	logs?: HeldLog[];
+	/** Set once the SDK is up: every log from then on goes straight to it. */
+	log?: (entry: HeldLog) => void;
 	/**
 	 * The launch check, set once reporting starts: throws a clearly named
 	 * error from the package's own code on the next turn, uncaught, so a

@@ -22,6 +22,7 @@
     "src/gate/*.ts",
     "src/forms/*.ts",
     "src/monitoring/server.ts",
+    "src/monitoring/logShape.ts",
     "src/vite/*.ts",
     "src/artifact/readers.ts",
     "src/routing/basePath.ts",

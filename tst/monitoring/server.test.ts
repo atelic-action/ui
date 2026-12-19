@@ -2,6 +2,8 @@
 import {
 	buildEnvelope,
 	buildLogEnvelope,
+	createLogger,
+	logger,
 	logServerEvent,
 	logServerEventLater,
 	parseDSN,
@@ -1015,5 +1017,214 @@ describe("refusalError and reportRefusedResponse", () => {
 			"Resend answered 422: validation_error: Cannot send to [address]",
 		);
 		expect(event.tags.route).toBe("contact");
+	});
+});
+
+describe("buildEnvelope's fingerprint", () => {
+	it("carries the fingerprint given, and none otherwise", () => {
+		const grouped = lines(
+			buildEnvelope(new Error("Stopped"), DSN, {
+				fingerprint: ["SpamCheckUnanswered", "The contact form did not send"],
+			}),
+		)[2];
+		expect(grouped.fingerprint).toEqual(["SpamCheckUnanswered", "The contact form did not send"]);
+		expect(lines(buildEnvelope(new Error("Stopped"), DSN))[2]).not.toHaveProperty("fingerprint");
+		expect(
+			lines(buildEnvelope(new Error("Stopped"), DSN, { fingerprint: [] }))[2],
+		).not.toHaveProperty("fingerprint");
+	});
+});
+
+describe("createLogger", () => {
+	const VERCEL_CONTEXT = Symbol.for("@vercel/request-context");
+	afterEach(() => {
+		delete (globalThis as Record<symbol, unknown>)[VERCEL_CONTEXT];
+	});
+
+	/** A fetch that takes every envelope, and a context that holds each send. */
+	function listening() {
+		const fetch = vi.fn(async () => new Response("{}"));
+		vi.stubGlobal("fetch", fetch);
+		const held: Promise<unknown>[] = [];
+		const context = { waitUntil: vi.fn((promise: Promise<unknown>) => void held.push(promise)) };
+		/** Every envelope posted so far, parsed, in the order sent. */
+		const sent = () =>
+			(fetch.mock.calls as unknown as [string, RequestInit][]).map(([, init]) =>
+				lines(String(init.body)),
+			);
+		return { fetch, held, context, sent };
+	}
+
+	const request = () =>
+		new Request("https://kestrelhollow.example.com/api/contact?email=a%40example.com", {
+			method: "POST",
+			headers: { "user-agent": "Mozilla/5.0 Test", "x-forwarded-for": "203.0.113.9" },
+		});
+
+	it("has a method for each level, and none returns anything to wait on", () => {
+		const { context } = listening();
+		const log = createLogger({ dsn: DSN, context });
+		for (const level of ["debug", "info", "warn", "error", "fatal"] as const) {
+			expect(log[level]("The oven is warm")).toBeUndefined();
+		}
+	});
+
+	it("at info posts one log line with the fields, and no issue", async () => {
+		const { held, context, sent } = listening();
+		const log = createLogger({ dsn: DSN, request: request(), context });
+		log.info("Form submission: contact delivered", {
+			route: "contact",
+			status: 200,
+			receipt: false,
+			nested: { dropped: true },
+		});
+		expect(context.waitUntil).toHaveBeenCalledOnce();
+		await Promise.all(held);
+		expect(sent()).toHaveLength(1);
+		const [, item, payload] = sent()[0] ?? [];
+		expect(item.type).toBe("log");
+		const [line] = payload.items;
+		expect(line.level).toBe("info");
+		expect(line.body).toBe("Form submission: contact delivered");
+		expect(line.attributes).toMatchObject({
+			route: { value: "contact", type: "string" },
+			status: { value: 200, type: "integer" },
+			receipt: { value: false, type: "boolean" },
+		});
+		expect(line.attributes).not.toHaveProperty("nested");
+		// A log line never names the visitor, whatever the logger was made with.
+		expect(JSON.stringify(payload)).not.toContain("203.0.113.9");
+	});
+
+	it("at warn raises no issue either, whatever error it was given", async () => {
+		const { held, context, sent } = listening();
+		createLogger({ dsn: DSN, context }).warn("The lead was filed with a doubt", {
+			error: new Error("Stopped"),
+		});
+		await Promise.all(held);
+		expect(sent().map(([, item]) => item.type)).toEqual(["log"]);
+	});
+
+	it("at error posts the log line and the issue, raised from the error given", async () => {
+		const { held, context, sent } = listening();
+		const log = createLogger({ dsn: DSN, request: request(), context });
+		const refused = new Error("The mail service refused the send");
+		refused.name = "MailRefused";
+		log.error("The contact form's mail did not go", {
+			error: refused,
+			route: "contact",
+			status: 422,
+		});
+		expect(context.waitUntil).toHaveBeenCalledTimes(2);
+		await Promise.all(held);
+		const envelopes = sent();
+		expect(envelopes.map(([, item]) => item.type)).toEqual(["log", "event"]);
+
+		const line = envelopes[0]?.[2].items[0];
+		expect(line.level).toBe("error");
+		expect(line.body).toBe("The contact form's mail did not go");
+		expect(line.attributes).toMatchObject({
+			route: { value: "contact", type: "string" },
+			status: { value: 422, type: "integer" },
+		});
+		expect(line.attributes).not.toHaveProperty("error");
+
+		const event = envelopes[1]?.[2];
+		expect(event.level).toBe("error");
+		expect(event.exception.values).toHaveLength(1);
+		expect(event.exception.values[0]).toMatchObject({
+			type: "MailRefused",
+			value: "The mail service refused the send",
+		});
+		expect(event.tags).toEqual({ runtime: "node", route: "contact", status: "422" });
+		expect(event.fingerprint).toEqual(["MailRefused", "The contact form's mail did not go"]);
+		// The request and the visitor, as a report carries them.
+		expect(event.request).toEqual({
+			method: "POST",
+			url: "https://kestrelhollow.example.com/api/contact",
+			headers: { "User-Agent": "Mozilla/5.0 Test" },
+		});
+		expect(event.user).toEqual({ ip_address: "203.0.113.9" });
+	});
+
+	it("at fatal raises the issue at that level", async () => {
+		const { held, context, sent } = listening();
+		createLogger({ dsn: DSN, context }).fatal("The function could not start");
+		await Promise.all(held);
+		const event = sent().find(([, item]) => item.type === "event")?.[2];
+		expect(event.level).toBe("fatal");
+		expect(event).not.toHaveProperty("request");
+		expect(event).not.toHaveProperty("user");
+	});
+
+	it("with no error given raises the issue from the message", async () => {
+		const { held, context, sent } = listening();
+		createLogger({ dsn: DSN, context }).error("The calendar gave no answer", { route: "schedule" });
+		await Promise.all(held);
+		const event = sent().find(([, item]) => item.type === "event")?.[2];
+		expect(event.exception.values).toHaveLength(1);
+		expect(event.exception.values[0]).toMatchObject({
+			type: "Error",
+			value: "The calendar gave no answer",
+		});
+		expect(event.fingerprint).toEqual(["Error", "The calendar gave no answer"]);
+	});
+
+	it("with something that is no Error raises the issue from the message, with it as the cause", async () => {
+		const { held, context, sent } = listening();
+		createLogger({ dsn: DSN, context }).error("The calendar gave no answer", {
+			error: "The upstream answered 503",
+		});
+		await Promise.all(held);
+		const event = sent().find(([, item]) => item.type === "event")?.[2];
+		const values = event.exception.values;
+		expect(values.at(-1)).toMatchObject({ type: "Error", value: "The calendar gave no answer" });
+		expect(values[0].value).toBe("The upstream answered 503");
+	});
+
+	it("never throws and never rejects when the send fails", async () => {
+		const fetch = vi.fn(async () => {
+			throw new TypeError("fetch failed");
+		});
+		vi.stubGlobal("fetch", fetch);
+		const held: Promise<unknown>[] = [];
+		const context = { waitUntil: (promise: Promise<unknown>) => void held.push(promise) };
+		const log = createLogger({ dsn: DSN, context });
+		expect(() => log.error("The calendar gave no answer", { error: new Error("x") })).not.toThrow();
+		expect(fetch).toHaveBeenCalledTimes(2);
+		await expect(Promise.all(held)).resolves.toEqual([false, false]);
+	});
+
+	it("never throws on a context whose waitUntil does, and still sends", () => {
+		const { fetch } = listening();
+		const context = {
+			waitUntil: () => {
+				throw new Error("The context threw");
+			},
+		};
+		expect(() =>
+			createLogger({ dsn: DSN, context }).error("The calendar gave no answer"),
+		).not.toThrow();
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+
+	it("sends nothing with no DSN", async () => {
+		vi.stubEnv("SENTRY_DSN", "");
+		vi.stubEnv("VITE_SENTRY_DSN", "");
+		const { fetch, held, context } = listening();
+		createLogger({ context }).error("The calendar gave no answer");
+		await Promise.all(held);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it("the plain logger reads the DSN from the environment and holds on Vercel's own context", async () => {
+		vi.stubEnv("SENTRY_DSN", DSN);
+		const { sent } = listening();
+		const waitUntil = vi.fn();
+		(globalThis as Record<symbol, unknown>)[VERCEL_CONTEXT] = { get: () => ({ waitUntil }) };
+		logger.info("Form submission: contact delivered", { route: "contact" });
+		expect(waitUntil).toHaveBeenCalledOnce();
+		await waitUntil.mock.calls[0]?.[0];
+		expect(sent()[0]?.[1].type).toBe("log");
 	});
 });

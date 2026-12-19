@@ -2,6 +2,26 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.1.0
+
+A Logger, the Same in the Browser and in a Function, and the Spam Check's Reports on It.
+
+Nothing to do for a site. No prop, option, or export is removed or renamed.
+
+### What Every Site Sees
+
+1. A send the spam check stopped is reported under one fixed message, "The contact form did not send" ("The schedule form did not send" for the schedule form), where the message used to end on the cause. The two names are unchanged, `SpamCheckRefusal` for a challenge Cloudflare failed and `SpamCheckUnanswered` for a check that gave no answer, so a fingerprint rule on `error.type:"SpamCheckRefusal"` keeps working.
+2. Each report carries its details as tags on the issue and fields on a log line: `form` (`contact` or `schedule`), `reason`, and `turnstileCode` when Cloudflare gave a code. `reason` is `challenge-failed` for a refusal, and for a check that gave no answer one of `no-token`, `script-failed`, `script-empty`, `script-stalled`, `no-widget`, `form-gone`, `widget-error`, `unsupported`, `visitor-timeout`, `token-expired`, `no-site-key`, `no-browser`, or `unknown`; `TurnstileUnansweredReason` in `src/lib/turnstile.ts` says what each means. The rejection is still the report's cause.
+3. Every check that gave no answer on one form is now one issue in Sentry, whatever its cause, where each cause used to open its own. The first one after a site takes this release opens that issue anew. A second cause arriving while the issue is unresolved raises its count and sends no mail, so resolve the issue each time it is read.
+4. A send whose twenty second wait ends with Cloudflare's script neither loaded nor failed is reported with the reason `script-stalled`, where it used to read as no token.
+
+### What Is New
+
+1. `logger`, from `@atelic-action/ui/monitoring` in the browser and `@atelic-action/ui/monitoring/server` in a function: `logger.debug`, `.info`, `.warn`, `.error`, and `.fatal`, each taking a message and one flat object of attributes. Every level writes a structured log line to Sentry Logs. `error` and `fatal` also raise an issue from `attributes.error` (an Error made from the message when none is given), with the other attributes as its tags, grouped by the error's name and the message. The shape, `Logger` and `LogAttributes`, is one file both sides share, `src/monitoring/logShape.ts`.
+2. In the browser a log written before the SDK has loaded is held on the early catcher, up to its cap, and replayed marked `early`, as an error is.
+3. `createLogger({ request, context })` on the server makes a logger whose issues carry the request as a report does and whose sends are held by the handler's `waitUntil`. No call waits or throws.
+4. `reportServerError`, `reportServerErrorLater`, and `buildEnvelope` take a `fingerprint`, which groups the event in place of Sentry's own grouping by stack.
+
 ## 12.0.0
 
 A New Thanks After a Send: a Band, What Was Sent Folded Away, Any Number of Steps, and Buttons the Site Chooses.

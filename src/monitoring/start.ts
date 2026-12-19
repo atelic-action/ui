@@ -84,10 +84,10 @@ export function afterFirstPaint(task: () => void, win: Window = window): void {
  * At once it makes sure the early catcher is listening (the inline script
  * from the root route, or one installed here), so nothing thrown before the
  * SDK arrives is lost. After first paint it loads the SDK, set up for errors
- * alone, replays what the catcher held (each tagged `early`), hands the
- * catcher's later errors to the SDK, and takes the catcher's own listeners
- * off, since the SDK's global handlers listen from then on and an error
- * must never be reported twice.
+ * alone, replays what the catcher held, errors and the logger's logs alike
+ * (each tagged `early`), hands the catcher's later errors and logs to the
+ * SDK, and takes the catcher's own listeners off, since the SDK's global
+ * handlers listen from then on and an error must never be reported twice.
  *
  * With no `dsn` it does nothing and loads nothing. Call it once, in the
  * browser (a site's router module, guarded by `typeof window`).
@@ -104,12 +104,15 @@ export function startErrorReporting({
 	afterFirstPaint(() => {
 		import("./sdk")
 			.then(({ initSentry }) => {
-				const capture = initSentry({ dsn, release, environment });
+				const { capture, log } = initSentry({ dsn, release, environment });
 				win.removeEventListener("error", catcher.onError);
 				win.removeEventListener("unhandledrejection", catcher.onRejection);
 				catcher.report = (error, kind) => capture(error, kind);
+				catcher.log = (entry) => log(entry);
 				const held = catcher.q.splice(0, catcher.q.length);
 				for (const item of held) capture(item.error, item.kind, true, catcher.dropped);
+				const heldLogs = catcher.logs?.splice(0, catcher.logs.length) ?? [];
+				for (const entry of heldLogs) log(entry, true);
 			})
 			.catch(() => {
 				// The SDK failed to load (offline, blocked by a content blocker):

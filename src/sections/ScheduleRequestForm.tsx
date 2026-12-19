@@ -45,7 +45,7 @@ import { newTabProps } from "../lib/newTabProps";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
 import { challengeReport, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
-import { reportError } from "../monitoring/catcher";
+import { logger } from "../monitoring/logger";
 import {
 	type AddressParts,
 	type AddressProvider,
@@ -573,7 +573,8 @@ export function ScheduleRequestForm({
 					// No token, no send (ContactForm says why): a failed challenge and
 					// a check that gave no answer each post nothing and are reported
 					// as their own issue.
-					reportError(challengeReport("Schedule form", "request", error), "handled");
+					const report = challengeReport("schedule", error);
+					logger.error(report.message, { error: report, ...report.attributes });
 					setNotice(blockedMessage);
 					return;
 				}

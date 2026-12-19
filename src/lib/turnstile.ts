@@ -64,54 +64,106 @@ export class TurnstileChallengeFailed extends Error {
 }
 
 /**
- * What a form reports of a send a failed challenge stopped: its own words
- * and its own name, `SpamCheckRefusal`, so it groups as a different issue
- * from the report of a check that gave no answer, and carries the code.
- * `form` names the form ("Contact form"), `what` the thing not sent
- * ("message").
+ * Why a check gave no answer, as one word a report can be searched and
+ * counted by:
+ *
+ * - `no-browser`: there is no window (a prerender).
+ * - `no-site-key`: the form was given no site key.
+ * - `script-failed`: Cloudflare's script did not load.
+ * - `script-empty`: the script loaded and left no API on the page, as when
+ *   something between the visitor and Cloudflare answers with an empty file.
+ * - `script-stalled`: the script had neither loaded nor failed when the
+ *   submit's wait ended.
+ * - `no-widget`: Turnstile rendered no widget.
+ * - `form-gone`: the form left the page before the script loaded.
+ * - `widget-error`: the widget errored with a code that is no failed
+ *   challenge's (a site key or a domain refused, a page that could not load
+ *   the widget).
+ * - `unsupported`: the browser cannot run the challenge.
+ * - `no-token`: no token arrived within `TOKEN_WAIT_MS`.
+ * - `visitor-timeout`: the visitor was asked to act and did not in time.
+ * - `token-expired`: the token expired before the form sent it.
+ * - `unknown`: anything else, such as a throw from Turnstile's own call.
  */
-export function challengeRefusal(
-	form: string,
-	what: string,
-	failure: TurnstileChallengeFailed,
-): Error {
-	const report = new Error(
-		`${form}: the spam check failed, and the ${what} was not sent: ${failure.message}`,
-		{ cause: failure },
-	);
-	report.name = "SpamCheckRefusal";
-	return report;
+export type TurnstileUnansweredReason =
+	| "no-browser"
+	| "no-site-key"
+	| "script-failed"
+	| "script-empty"
+	| "script-stalled"
+	| "no-widget"
+	| "form-gone"
+	| "widget-error"
+	| "unsupported"
+	| "no-token"
+	| "visitor-timeout"
+	| "token-expired"
+	| "unknown";
+
+/**
+ * The rejection of a check that gave no answer (12.1.0), carrying why as
+ * one word and, when the widget errored, Cloudflare's code. Its message is
+ * the sentence for a person reading the report's cause.
+ */
+export class TurnstileUnanswered extends Error {
+	readonly reason: TurnstileUnansweredReason;
+	/** Cloudflare's error code, when the widget gave one. */
+	readonly code?: string;
+
+	constructor(reason: TurnstileUnansweredReason, message: string, code?: string) {
+		super(message);
+		this.name = "TurnstileUnanswered";
+		this.reason = reason;
+		if (code !== undefined) this.code = code;
+	}
 }
 
 /**
- * What a form reports of a send stopped because the check gave no answer
- * (11.0.0): no token in time, a script that did not load, a widget that
- * errored with a code other than a failed challenge's, a browser that cannot
- * run it, or a challenge the visitor was asked to answer and did not. Its
- * own name, `SpamCheckUnanswered`, keeps it a different issue from
- * `challengeRefusal`'s, in words of the same shape. `form` and `what` are as
- * there; `cause` is the rejection `token` gave.
+ * What a form reports of a send the spam check stopped (12.1.0): an error
+ * with a fixed message, "The contact form did not send", whose name says
+ * which of the two cases it was and whose `attributes` carry every detail,
+ * so the report is one issue per case and form whatever the cause, and the
+ * details can be searched. The rejection `token` gave is its `cause`.
  */
-export function challengeUnanswered(form: string, what: string, cause: unknown): Error {
-	const said = cause instanceof Error ? cause.message : String(cause);
-	const report = new Error(
-		`${form}: the spam check gave no answer, and the ${what} was not sent: ${said}`,
-		{ cause },
-	);
-	report.name = "SpamCheckUnanswered";
-	return report;
+export class SpamCheckReport extends Error {
+	/**
+	 * The report's details, for a log's attributes: the form, why the send
+	 * was stopped (`challenge-failed`, or a `TurnstileUnansweredReason`), and
+	 * Cloudflare's code when it gave one.
+	 */
+	readonly attributes: { form: string; reason: string; turnstileCode?: string };
+
+	constructor(
+		name: "SpamCheckRefusal" | "SpamCheckUnanswered",
+		form: string,
+		reason: string,
+		cause: unknown,
+		code?: string,
+	) {
+		super(`The ${form} form did not send`, { cause });
+		this.name = name;
+		this.attributes = { form, reason, ...(code !== undefined ? { turnstileCode: code } : {}) };
+	}
 }
 
 /**
  * What a form reports of a send the spam check stopped, from the rejection
- * `token` gave: `challengeRefusal` for a challenge Cloudflare failed, and
- * `challengeUnanswered` for every other rejection, a check that gave no
- * answer. `form` and `what` are as there.
+ * `token` gave: `SpamCheckRefusal` for a challenge Cloudflare failed, with
+ * its code, and `SpamCheckUnanswered` for every other rejection, a check
+ * that gave no answer, with why. The two names keep them two issues. `form`
+ * names the form in a word ("contact", "schedule"). A form hands the report
+ * to the logger:
+ *
+ *   const report = challengeReport("contact", error);
+ *   logger.error(report.message, { error: report, ...report.attributes });
  */
-export function challengeReport(form: string, what: string, error: unknown): Error {
-	return error instanceof TurnstileChallengeFailed
-		? challengeRefusal(form, what, error)
-		: challengeUnanswered(form, what, error);
+export function challengeReport(form: string, error: unknown): SpamCheckReport {
+	if (error instanceof TurnstileChallengeFailed) {
+		return new SpamCheckReport("SpamCheckRefusal", form, "challenge-failed", error, error.code);
+	}
+	return error instanceof TurnstileUnanswered
+		? new SpamCheckReport("SpamCheckUnanswered", form, error.reason, error, error.code)
+		: new SpamCheckReport("SpamCheckUnanswered", form, "unknown", error);
 }
 
 /**
@@ -176,7 +228,9 @@ let loading: {
  */
 export function loadTurnstile(): Promise<TurnstileAPI> {
 	if (typeof window === "undefined") {
-		return Promise.reject(new Error("Turnstile loads only in a browser"));
+		return Promise.reject(
+			new TurnstileUnanswered("no-browser", "Turnstile loads only in a browser"),
+		);
 	}
 	if (window.turnstile) return Promise.resolve(window.turnstile);
 	if (loading?.script.isConnected) return loading.promise;
@@ -199,7 +253,11 @@ export function loadTurnstile(): Promise<TurnstileAPI> {
 				if (abandoned) return;
 				if (loading?.script === script) loading = null;
 				if (window.turnstile) resolve(window.turnstile);
-				else reject(new Error("The Turnstile script loaded without its API"));
+				else {
+					reject(
+						new TurnstileUnanswered("script-empty", "The Turnstile script loaded without its API"),
+					);
+				}
 			},
 			{ once: true },
 		);
@@ -209,7 +267,7 @@ export function loadTurnstile(): Promise<TurnstileAPI> {
 				if (abandoned) return;
 				if (loading?.script === script) loading = null;
 				script.remove();
-				reject(new Error("The Turnstile script did not load"));
+				reject(new TurnstileUnanswered("script-failed", "The Turnstile script did not load"));
 			},
 			{ once: true },
 		);
@@ -360,7 +418,10 @@ export function useTurnstile(
 		const made = loadTurnstile().then((api) => {
 			const container = containerRef.current;
 			if (gone.current || !container) {
-				throw new Error("The form left the page before Turnstile loaded");
+				throw new TurnstileUnanswered(
+					"form-gone",
+					"The form left the page before Turnstile loaded",
+				);
 			}
 			// A fresh widget starts with nothing raised.
 			raised.current = null;
@@ -381,7 +442,11 @@ export function useTurnstile(
 					if (live.current !== generation) return true;
 					const error = isFailedChallengeCode(String(code))
 						? new TurnstileChallengeFailed(String(code))
-						: new Error(`The Turnstile challenge failed (${code})`);
+						: new TurnstileUnanswered(
+								"widget-error",
+								`The Turnstile challenge failed (${code})`,
+								String(code),
+							);
 					const waiter = waiting.current;
 					waiting.current = null;
 					if (waiter) waiter.reject(error);
@@ -391,7 +456,12 @@ export function useTurnstile(
 				"unsupported-callback": () => {
 					if (live.current !== generation) return;
 					unsupported.current = true;
-					fail(new Error("This browser cannot run the Turnstile challenge"));
+					fail(
+						new TurnstileUnanswered(
+							"unsupported",
+							"This browser cannot run the Turnstile challenge",
+						),
+					);
 				},
 				"before-interactive-callback": () => {
 					if (live.current !== generation) return;
@@ -407,14 +477,24 @@ export function useTurnstile(
 				"after-interactive-callback": () => {},
 				"timeout-callback": () => {
 					if (live.current !== generation) return;
-					fail(new Error("The visitor did not answer the Turnstile challenge in time"));
+					fail(
+						new TurnstileUnanswered(
+							"visitor-timeout",
+							"The visitor did not answer the Turnstile challenge in time",
+						),
+					);
 				},
 				"expired-callback": () => {
 					if (live.current !== generation) return;
-					fail(new Error("The Turnstile token expired before the form sent it"));
+					fail(
+						new TurnstileUnanswered(
+							"token-expired",
+							"The Turnstile token expired before the form sent it",
+						),
+					);
 				},
 			});
-			if (!id) throw new Error("Turnstile rendered no widget");
+			if (!id) throw new TurnstileUnanswered("no-widget", "Turnstile rendered no widget");
 			if (widget.current === made) renderedInto.current = container;
 			return { api, id };
 		});
@@ -428,16 +508,30 @@ export function useTurnstile(
 	const token = useCallback((): Promise<string> => {
 		prepare();
 		const made = widget.current;
-		if (!made) return Promise.reject(new Error("Turnstile has no site key"));
+		if (!made) {
+			return Promise.reject(new TurnstileUnanswered("no-site-key", "Turnstile has no site key"));
+		}
 		return new Promise<string>((resolve, reject) => {
 			let done = false;
 			const noToken = () => {
-				waiter.reject(new Error(`Turnstile sent no token within ${TOKEN_WAIT_MS} ms`));
-				// A script that has not even arrived is given up on, so pressing send
-				// again starts a fresh load rather than waiting on this one.
-				abandonStalledLoad(
-					new Error(`The Turnstile script did not load within ${TOKEN_WAIT_MS} ms`),
+				// A script that has not even arrived is the reason, and is given up
+				// on, so pressing send again starts a fresh load rather than waiting
+				// on this one. Any other form waiting on the same load hears it too.
+				const stalled = new TurnstileUnanswered(
+					"script-stalled",
+					`The Turnstile script did not load within ${TOKEN_WAIT_MS} ms`,
 				);
+				const scriptStalled =
+					typeof window !== "undefined" && !window.turnstile && loading !== null;
+				waiter.reject(
+					scriptStalled
+						? stalled
+						: new TurnstileUnanswered(
+								"no-token",
+								`Turnstile sent no token within ${TOKEN_WAIT_MS} ms`,
+							),
+				);
+				abandonStalledLoad(stalled);
 			};
 			let timer = setTimeout(noToken, TOKEN_WAIT_MS);
 			const waiter: Waiter = {
@@ -473,7 +567,8 @@ export function useTurnstile(
 					timer = setTimeout(
 						() =>
 							waiter.reject(
-								new Error(
+								new TurnstileUnanswered(
+									"visitor-timeout",
 									`The visitor did not answer the Turnstile challenge within ${INTERACTIVE_WAIT_MS} ms`,
 								),
 							),
@@ -486,7 +581,12 @@ export function useTurnstile(
 				({ api, id }) => {
 					if (done) return;
 					if (unsupported.current) {
-						waiter.reject(new Error("This browser cannot run the Turnstile challenge"));
+						waiter.reject(
+							new TurnstileUnanswered(
+								"unsupported",
+								"This browser cannot run the Turnstile challenge",
+							),
+						);
 						return;
 					}
 					if (raised.current) {
