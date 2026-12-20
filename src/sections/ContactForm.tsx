@@ -29,8 +29,7 @@ import { newTabProps } from "../lib/newTabProps";
 import { revealInView } from "../lib/revealInView";
 import { type HeldSubmission, SUBMISSION_ID_KEY, submissionIDFor } from "../lib/submissionId";
 import { trackEvent } from "../lib/trackEvent";
-import { challengeReport, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
-import { reportError } from "../monitoring/catcher";
+import { reportStoppedSend, type TurnstileTheme, useTurnstile } from "../lib/turnstile";
 import {
 	type AddressParts,
 	type AddressProvider,
@@ -316,10 +315,11 @@ export interface ContactFormProps {
 	 * checkbox the visitor was shown and did not answer before Turnstile's
 	 * own timeout or two minutes) are both refused: nothing is posted, the
 	 * form shows `blockedMessage` and stays usable, `onError` is told it was
-	 * blocked, and no lead is counted. Each is reported once through
-	 * `reportError`, under the `handled` kind, as its own issue: a failed
-	 * challenge as `SpamCheckRefusal` with the code, a check with no answer
-	 * as `SpamCheckUnanswered` with its cause. Pressing send again runs a
+	 * blocked, and no lead is counted. Each is reported once through the
+	 * logger (`logger.error`, 12.1.0), as its own issue with one fixed
+	 * message: a failed challenge as `SpamCheckRefusal`, a check with no
+	 * answer as `SpamCheckUnanswered`, each carrying the form, the reason,
+	 * and Cloudflare's code as attributes. Pressing send again runs a
 	 * fresh widget, so a person who hit a passing fault gets through. An
 	 * error the widget raised before the submit (a site key or a domain
 	 * Cloudflare refuses, or a failed challenge) fails the next submit at
@@ -642,7 +642,7 @@ export function ContactForm({
 				try {
 					token = await turnstile.token();
 				} catch (error) {
-					reportError(challengeReport("Contact form", "message", error), "handled");
+					reportStoppedSend("contact", error);
 					stopped = true;
 					setBlocked(true);
 					throw error;

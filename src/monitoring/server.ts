@@ -2,10 +2,11 @@
  * Error reporting on the server: a dependency free Sentry reporter for a
  * Vercel function or middleware. Built to dist/ with the gate (CLAUDE.md,
  * the built corner), since Vercel runs a function's package imports as
- * shipped, so this file imports nothing and touches only what a function and
- * the middleware runtime both have (fetch, `AbortController`, `crypto`).
+ * shipped, so this file imports only the log's shape beside it
+ * (`logShape.ts`, built with it) and touches only what a function and the
+ * middleware runtime both have (fetch, `AbortController`, `crypto`).
  *
- *   import { reportServerError, reportServerErrorLater, withErrorReporting } from "@atelic-action/ui/monitoring/server";
+ *   import { logger, createLogger, reportServerError, withErrorReporting } from "@atelic-action/ui/monitoring/server";
  *
  * Privacy: a report carries the request's method and path, and its user
  * agent, never its body or its query string. A report
@@ -18,7 +19,26 @@
  * It also sends structured logs to Sentry Logs through the same envelope
  * transport (`logServerEvent`, `logServerEventLater`, 10.15.0), each carrying
  * only the attributes its caller names.
+ *
+ * `logger` and `createLogger` (12.1.0) are the one call over both, in the
+ * shape the browser's logger takes too: `logger.info(message, attributes)`
+ * writes a log line, and `logger.error(message, { error, ...attributes })`
+ * writes the line and raises the issue.
  */
+
+import {
+	issueError,
+	issueFingerprint,
+	issueTags,
+	type LogAttributes,
+	type Logger,
+	type LogLevel,
+	makeLogger,
+	raisesIssue,
+	splitAttributes,
+} from "./logShape.js";
+
+export type { LogAttributes, Logger, LogLevel, LogValue } from "./logShape.js";
 
 /** The parts of a DSN a report is sent with. */
 export interface ParsedDSN {
@@ -50,6 +70,12 @@ export interface ServerReportOptions {
 	tags?: Record<string, string>;
 	/** The event's level in Sentry. Defaults to `error` (10.15.0). */
 	level?: ServerReportLevel;
+	/**
+	 * What groups the event into an issue, in place of Sentry's own grouping
+	 * by stack (12.1.0). Events with the same fingerprint are one issue.
+	 * None by default.
+	 */
+	fingerprint?: string[];
 	/** Defaults to `VERCEL_GIT_COMMIT_SHA`. */
 	release?: string;
 	/** Defaults to `VERCEL_ENV`. */
@@ -392,6 +418,7 @@ export function buildEnvelope(
 		...(release ? { release } : {}),
 		...(environment ? { environment } : {}),
 		tags: { runtime: runtime(), ...options.tags },
+		...(options.fingerprint?.length ? { fingerprint: options.fingerprint } : {}),
 		...(request ? { request } : {}),
 		...(user ? { user } : {}),
 		exception: { values: exceptionsOf(error) },
@@ -678,6 +705,78 @@ export function logServerEventLater(
 		// A log never becomes a failure of its own.
 	}
 }
+
+/** What a server logger is made with: where its logs and issues go, and what each issue carries. */
+export interface ServerLoggerOptions {
+	/** Defaults to `SENTRY_DSN`, then `VITE_SENTRY_DSN`, from the environment. */
+	dsn?: string;
+	/**
+	 * The request being handled, which an issue carries as a report does
+	 * (its method, path, and user agent, and the visitor's IP address as
+	 * Sentry's user). A log line never carries any of it. None by default.
+	 */
+	request?: Request;
+	/**
+	 * The handler's context, whose `waitUntil` holds each send past the
+	 * answer. Defaults to Vercel's own request context.
+	 */
+	context?: WaitUntilContext;
+	/** Defaults to `VERCEL_GIT_COMMIT_SHA`. */
+	release?: string;
+	/** Defaults to `VERCEL_ENV`. */
+	environment?: string;
+	/** How long one send may take, in milliseconds. Defaults to 2000. */
+	timeoutMs?: number;
+}
+
+/**
+ * A logger for a function or the middleware (12.1.0), in the shape the
+ * browser's takes (`Logger`): a method for each level, a message, and one
+ * flat object of attributes. Every level sends a structured log line to
+ * Sentry Logs, with the attributes as its fields. `error` and `fatal` also
+ * raise an issue from `attributes.error` (an Error made from the message
+ * when none is given), at the log's level, with the fields as its tags,
+ * grouped by the error's name and the message, and carrying the request
+ * when the logger was made with one.
+ *
+ * No call waits or throws: each send starts at once and is held past the
+ * answer by `waitUntil`, as `reportServerErrorLater` holds a report. Where
+ * a report must land before the handler goes on, await `reportServerError`.
+ *
+ *   const log = createLogger({ request });
+ *   log.info("Form submission: contact delivered", { route: "contact", outcome: "delivered" });
+ *   log.error("The mail service refused the send", { error, route: "contact" });
+ */
+export function createLogger(options: ServerLoggerOptions = {}): Logger {
+	const { request, context, ...shared } = options;
+	return makeLogger((level: LogLevel, message: string, attributes?: LogAttributes) => {
+		try {
+			const { error, fields } = splitAttributes(attributes);
+			holdLater(logServerEvent(message, { ...shared, level, attributes: fields }), context);
+			if (!raisesIssue(level)) return;
+			const raised = issueError(message, error);
+			holdLater(
+				reportServerError(raised, {
+					...shared,
+					request,
+					level,
+					tags: issueTags(fields),
+					fingerprint: issueFingerprint(raised, message),
+				}),
+				context,
+			);
+		} catch {
+			// A log never becomes a failure of its own.
+		}
+	});
+}
+
+/**
+ * The server's logger with nothing set: no request on its issues, and each
+ * send held by Vercel's own request context. `createLogger` makes one that
+ * carries a request.
+ */
+export const logger: Logger = createLogger();
 
 /**
  * Anything shaped like an email address, which a refusal may quote (the

@@ -1,4 +1,5 @@
 import { addEventProcessor, type Event, getClient } from "@sentry/browser";
+import type { HeldLog } from "../../src/monitoring/catcher";
 import { DENY_URLS, IGNORE_ERRORS, initSentry, scrubRequest } from "../../src/monitoring/sdk";
 
 describe("the browser SDK, set up for errors alone", () => {
@@ -73,15 +74,25 @@ describe("the browser SDK, set up for errors alone", () => {
 	});
 });
 
+/**
+ * Every event the SDK prepared, held here so nothing is sent. One processor
+ * for the whole file: the SDK keeps a processor for the life of the page,
+ * and the first to hold an event is the last to see it.
+ */
+const seen: Event[] = [];
+beforeAll(() => {
+	addEventProcessor((event) => {
+		seen.push(event);
+		return null;
+	});
+});
+beforeEach(() => {
+	seen.length = 0;
+});
+
 describe("what a capture carries", () => {
 	it("tags an error by what raised it, marks a replayed one early, and counts what the catcher dropped", async () => {
-		const capture = initSentry({ dsn: "https://key@o1.ingest.example.com/42" });
-		const seen: Event[] = [];
-		// Held here, so nothing is sent.
-		addEventProcessor((event) => {
-			seen.push(event);
-			return null;
-		});
+		const { capture } = initSentry({ dsn: "https://key@o1.ingest.example.com/42" });
 		capture(new Error("thrown before the app ran"), "error", true, 3);
 		capture(new Error("render crash"), "boundary");
 		await vi.waitFor(() => expect(seen).toHaveLength(2));
@@ -89,5 +100,95 @@ describe("what a capture carries", () => {
 		expect(seen[0]?.extra).toEqual({ earlyDropped: 3 });
 		expect(seen[1]?.tags).toEqual({ source: "boundary" });
 		expect(seen[1]?.extra).toBeUndefined();
+	});
+});
+
+describe("what a log carries", () => {
+	/** One log line as the SDK took it, before it is buffered. */
+	interface SeenLog {
+		level: string;
+		message: unknown;
+		attributes?: Record<string, unknown>;
+	}
+
+	/**
+	 * A fresh client whose log lines are read off the SDK's own hook and
+	 * then dropped, so nothing is sent. Its events are held in `seen`.
+	 */
+	function start() {
+		const { log } = initSentry({ dsn: "https://key@o1.ingest.example.com/42" });
+		const events = seen;
+		const lines: SeenLog[] = [];
+		const client = getClient();
+		client?.on("beforeCaptureLog", (line) => {
+			lines.push({ level: line.level, message: line.message, attributes: { ...line.attributes } });
+		});
+		// The line is dropped once seen: the buffer never fills, so nothing flushes.
+		if (client) client.getOptions().beforeSendLog = () => null;
+		return { log, events, lines };
+	}
+
+	const entry = (over: Partial<HeldLog>): HeldLog => ({
+		level: "info",
+		message: "The menu opened",
+		fields: { route: "menu", items: 12, open: true },
+		at: 0,
+		...over,
+	});
+
+	it("at info writes the line with its fields and raises no issue", async () => {
+		const { log, events, lines } = start();
+		log(entry({}));
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(events).toHaveLength(0);
+		expect(lines).toHaveLength(1);
+		expect(lines[0]?.level).toBe("info");
+		expect(lines[0]?.message).toBe("The menu opened");
+		expect(lines[0]?.attributes).toMatchObject({ route: "menu", items: 12, open: true });
+		expect(lines[0]?.attributes).not.toHaveProperty("early");
+	});
+
+	it("at error writes the line and raises one issue, tagged by its fields and grouped by name and message", async () => {
+		const { log, events, lines } = start();
+		const stopped = new Error("The contact form did not send");
+		stopped.name = "SpamCheckUnanswered";
+		log(
+			entry({
+				level: "error",
+				message: "The contact form did not send",
+				fields: { form: "contact", reason: "no-token" },
+				error: stopped,
+			}),
+		);
+		await vi.waitFor(() => expect(events).toHaveLength(1));
+		expect(lines).toHaveLength(1);
+		expect(lines[0]?.level).toBe("error");
+		expect(lines[0]?.attributes).toMatchObject({ form: "contact", reason: "no-token" });
+		expect(events[0]?.level).toBe("error");
+		expect(events[0]?.tags).toEqual({ form: "contact", reason: "no-token", source: "handled" });
+		expect(events[0]?.fingerprint).toEqual([
+			"SpamCheckUnanswered",
+			"The contact form did not send",
+		]);
+		expect(events[0]?.exception?.values?.at(-1)).toMatchObject({
+			type: "SpamCheckUnanswered",
+			value: "The contact form did not send",
+		});
+	});
+
+	it("marks a log held before the SDK loaded early, on its line and on its issue", async () => {
+		const { log, events, lines } = start();
+		log(entry({ level: "fatal", error: new Error("The page could not start") }), true);
+		await vi.waitFor(() => expect(events).toHaveLength(1));
+		expect(lines[0]?.attributes).toMatchObject({ early: true });
+		expect(events[0]?.level).toBe("fatal");
+		expect(events[0]?.tags).toMatchObject({ source: "handled", early: "true" });
+	});
+
+	it("never lets a field named source change what raised the issue", async () => {
+		const { log, events } = start();
+		log(entry({ level: "error", fields: { source: "form" }, error: new Error("Stopped") }));
+		await vi.waitFor(() => expect(events).toHaveLength(1));
+		expect(events[0]?.tags).toEqual({ source: "handled" });
 	});
 });

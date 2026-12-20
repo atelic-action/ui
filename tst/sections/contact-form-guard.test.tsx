@@ -7,7 +7,7 @@ import {
 	type TurnstileAPI,
 	type TurnstileRenderOptions,
 } from "../../src/lib/turnstile";
-import { CATCHER_GLOBAL, type Catcher } from "../../src/monitoring/catcher";
+import { CATCHER_GLOBAL, type Catcher, type HeldLog } from "../../src/monitoring/catcher";
 import { ContactForm, type ContactFormProps } from "../../src/sections/ContactForm";
 
 const BASE: ContactFormProps = {
@@ -63,9 +63,12 @@ function fakeTurnstile() {
 	return api;
 }
 
-/** A catcher already wired to the SDK, so a report lands in `report`. */
+/**
+ * A catcher already wired to the SDK, so what the form logs lands in the
+ * mock returned, one `HeldLog` a call.
+ */
 function listening() {
-	const report = vi.fn();
+	const report = vi.fn<(entry: HeldLog) => void>();
 	(window as unknown as Record<string, Catcher>)[CATCHER_GLOBAL] = {
 		q: [],
 		max: 20,
@@ -73,10 +76,39 @@ function listening() {
 		push: vi.fn(),
 		onError: vi.fn(),
 		onRejection: vi.fn(),
-		report,
+		log: report,
 	};
 	return report;
 }
+
+/** The log the form wrote, as the catcher was handed it. */
+const said = (report: ReturnType<typeof listening>, call = 0) =>
+	report.mock.calls[call]?.[0] as HeldLog;
+
+/** What the report's cause said, in its own words. */
+const causeOf = (entry: HeldLog) => String((entry.error as Error | undefined)?.cause);
+
+/**
+ * Every word a report could send: the log's message and fields, and the
+ * error's name, message, stack, and attributes with its cause's, none of
+ * which `JSON.stringify` shows of an Error.
+ */
+const wordsOf = (entry: HeldLog) => {
+	const error = entry.error as (Error & { attributes?: unknown }) | undefined;
+	const cause = error?.cause as Error | undefined;
+	return JSON.stringify([
+		entry.message,
+		entry.fields,
+		error?.name,
+		error?.message,
+		error?.stack,
+		error?.attributes,
+		cause?.name,
+		cause?.message,
+		cause?.stack,
+		String(cause),
+	]);
+};
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -303,13 +335,14 @@ describe("ContactForm with the guard", () => {
 		expect(fetch).not.toHaveBeenCalled();
 		expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
 		expect(report).toHaveBeenCalledOnce();
-		const [error, kind] = report.mock.calls[0] ?? [];
-		expect(kind).toBe("handled");
-		expect((error as Error).name).toBe("SpamCheckUnanswered");
-		expect((error as Error).message).toBe(
-			"Contact form: the spam check gave no answer, and the message was not sent: The Turnstile script did not load",
-		);
-		expect(String((error as Error).message)).not.toContain("robin@example.com");
+		const entry = said(report);
+		expect(entry.level).toBe("error");
+		expect(entry.message).toBe("The contact form did not send");
+		expect(entry.fields).toEqual({ form: "contact", reason: "script-failed" });
+		expect(entry.error?.name).toBe("SpamCheckUnanswered");
+		expect(entry.error?.message).toBe("The contact form did not send");
+		expect(causeOf(entry)).toContain("The Turnstile script did not load");
+		expect(wordsOf(entry)).not.toContain("robin@example.com");
 	});
 
 	it("posts nothing when no token arrives within twenty seconds", async () => {
@@ -327,7 +360,8 @@ describe("ContactForm with the guard", () => {
 		await screen.findByText(BLOCKED);
 		expect(fetch).not.toHaveBeenCalled();
 		expect(report).toHaveBeenCalledOnce();
-		expect(String(report.mock.calls[0]?.[0])).toContain("no token within");
+		expect(said(report).fields).toEqual({ form: "contact", reason: "no-token" });
+		expect(causeOf(said(report))).toContain("no token within");
 	});
 
 	it("reports nothing, and posts nothing, for a send left waiting when the visitor leaves the page", async () => {
@@ -393,29 +427,34 @@ describe("ContactForm when Cloudflare asks the visitor to act", () => {
 		vi.useRealTimers();
 		await screen.findByText(BLOCKED);
 		expect(fetch).not.toHaveBeenCalled();
-		expect((report.mock.calls[0]?.[0] as Error | undefined)?.name).toBe("SpamCheckUnanswered");
-		expect(String(report.mock.calls[0]?.[0])).toContain("did not answer");
+		expect(said(report).error?.name).toBe("SpamCheckUnanswered");
+		expect(said(report).fields).toEqual({ form: "contact", reason: "visitor-timeout" });
+		expect(causeOf(said(report))).toContain("did not answer");
 		expect(container.querySelector(".contact-guard")).not.toHaveClass("is-asking");
 	});
 
 	it.each([
-		["Turnstile's own timeout", "timeout-callback", "did not answer"],
-		["a token that expired", "expired-callback", "expired"],
-	] as const)("posts nothing on %s, reported as no answer", async (_name, callback, words) => {
-		const report = listening();
-		const { options } = asking();
-		render(<ContactForm {...BASE} guard={GUARD} />);
-		fillIn();
-		send();
-		await waitFor(() => expect(options()).toBeDefined());
-		await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeVisible());
-		options()[callback]();
-		await screen.findByText(BLOCKED);
-		expect(fetch).not.toHaveBeenCalled();
-		expect(report).toHaveBeenCalledOnce();
-		expect((report.mock.calls[0]?.[0] as Error | undefined)?.name).toBe("SpamCheckUnanswered");
-		expect(String(report.mock.calls[0]?.[0])).toContain(words);
-	});
+		["Turnstile's own timeout", "timeout-callback", "did not answer", "visitor-timeout"],
+		["a token that expired", "expired-callback", "expired", "token-expired"],
+	] as const)(
+		"posts nothing on %s, reported as no answer",
+		async (_name, callback, words, reason) => {
+			const report = listening();
+			const { options } = asking();
+			render(<ContactForm {...BASE} guard={GUARD} />);
+			fillIn();
+			send();
+			await waitFor(() => expect(options()).toBeDefined());
+			await waitFor(() => expect(screen.getByRole("button", { name: /Sending/ })).toBeVisible());
+			options()[callback]();
+			await screen.findByText(BLOCKED);
+			expect(fetch).not.toHaveBeenCalled();
+			expect(report).toHaveBeenCalledOnce();
+			expect(said(report).error?.name).toBe("SpamCheckUnanswered");
+			expect(said(report).fields).toEqual({ form: "contact", reason });
+			expect(causeOf(said(report))).toContain(words);
+		},
+	);
 });
 
 /** A stand in whose widgets fail or pass the challenge as the test says, one answer per widget. */
@@ -460,13 +499,17 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 		expect(onLead).not.toHaveBeenCalled();
 		expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
 		expect(report).toHaveBeenCalledOnce();
-		const [error, kind] = report.mock.calls[0] ?? [];
-		expect(kind).toBe("handled");
-		expect((error as Error).message).toBe(
-			"Contact form: the spam check failed, and the message was not sent: The Turnstile challenge failed (600010)",
-		);
-		expect((error as Error).name).toBe("SpamCheckRefusal");
-		expect((error as Error).message).not.toContain("robin@example.com");
+		const entry = said(report);
+		expect(entry.level).toBe("error");
+		expect(entry.message).toBe("The contact form did not send");
+		expect(entry.fields).toEqual({
+			form: "contact",
+			reason: "challenge-failed",
+			turnstileCode: "600010",
+		});
+		expect(entry.error?.name).toBe("SpamCheckRefusal");
+		expect(causeOf(entry)).toContain("The Turnstile challenge failed (600010)");
+		expect(wordsOf(entry)).not.toContain("robin@example.com");
 	});
 
 	it("stays usable, so a second press runs a fresh widget and sends", async () => {
@@ -498,7 +541,12 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 		expect(fetch).not.toHaveBeenCalled();
 		expect(api.execute).not.toHaveBeenCalled();
 		expect(report).toHaveBeenCalledOnce();
-		expect(String(report.mock.calls[0]?.[0])).toContain("was not sent");
+		expect(said(report).error?.name).toBe("SpamCheckRefusal");
+		expect(said(report).fields).toEqual({
+			form: "contact",
+			reason: "challenge-failed",
+			turnstileCode: "600010",
+		});
 	});
 
 	it.each([
@@ -506,20 +554,23 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 			"a code outside the failed family",
 			(o: TurnstileRenderOptions) => o["error-callback"]("110200"),
 			"(110200)",
+			{ reason: "widget-error", turnstileCode: "110200" },
 		],
 		[
 			"a site key Cloudflare refuses",
 			(o: TurnstileRenderOptions) => o["error-callback"]("400020"),
 			"(400020)",
+			{ reason: "widget-error", turnstileCode: "400020" },
 		],
 		[
 			"a browser that cannot run it",
 			(o: TurnstileRenderOptions) => o["unsupported-callback"](),
 			"cannot run",
+			{ reason: "unsupported" },
 		],
 	])(
 		"posts nothing on %s, reported as no answer under its own name",
-		async (_name, answer, words) => {
+		async (_name, answer, words, why) => {
 			const report = listening();
 			widgets([answer]);
 			const onLead = vi.fn();
@@ -532,12 +583,11 @@ describe("ContactForm on a challenge Cloudflare failed", () => {
 			expect(onLead).not.toHaveBeenCalled();
 			expect(onError).toHaveBeenCalledWith(undefined, { blocked: true });
 			expect(report).toHaveBeenCalledOnce();
-			const error = report.mock.calls[0]?.[0] as Error;
-			expect(error.message).toContain(
-				"Contact form: the spam check gave no answer, and the message was not sent:",
-			);
-			expect(error.message).toContain(words);
-			expect(error.name).toBe("SpamCheckUnanswered");
+			const entry = said(report);
+			expect(entry.message).toBe("The contact form did not send");
+			expect(entry.fields).toEqual({ form: "contact", ...why });
+			expect(causeOf(entry)).toContain(words);
+			expect(entry.error?.name).toBe("SpamCheckUnanswered");
 		},
 	);
 

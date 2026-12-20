@@ -30,9 +30,11 @@ import {
 	httpContextIntegration,
 	linkedErrorsIntegration,
 	makeFetchTransport,
+	logger as sentryLogger,
 	setCurrentClient,
 } from "@sentry/browser";
-import type { CaughtKind } from "./catcher";
+import type { CaughtKind, HeldLog } from "./catcher";
+import { issueFingerprint, issueTags, raisesIssue } from "./logShape";
 
 /**
  * Noise the reports leave out, kept short on purpose. An error whose top
@@ -88,8 +90,24 @@ export interface SDKOptions {
 	environment?: string;
 }
 
-/** Starts the client and returns how an error reaches it, tagged with what raised it. */
-export function initSentry({ dsn, release, environment }: SDKOptions) {
+/** How an error and a log each reach the SDK, once it is up. */
+export interface SentryHandles {
+	/** Reports an error, tagged with what raised it. */
+	capture: (error: unknown, kind: CaughtKind, early?: boolean, dropped?: number) => void;
+	/**
+	 * Sends one log the logger wrote (12.1.0): its line to Sentry Logs, with
+	 * its fields as attributes, and at `error` or `fatal` its issue as well,
+	 * raised from the log's error under the `handled` kind, at the log's
+	 * level, with the fields as tags, grouped by the error's name and the
+	 * message. `early` marks a log held before the SDK loaded, and `dropped`
+	 * is how many logs the catcher let go past its cap, carried on each
+	 * replayed line, and on its issue, as `earlyDropped`.
+	 */
+	log: (entry: HeldLog, early?: boolean, dropped?: number) => void;
+}
+
+/** Starts the client and returns how an error and a log each reach it. */
+export function initSentry({ dsn, release, environment }: SDKOptions): SentryHandles {
 	const client = new BrowserClient({
 		dsn,
 		release,
@@ -110,12 +128,32 @@ export function initSentry({ dsn, release, environment }: SDKOptions) {
 	});
 	setCurrentClient(client);
 	client.init();
-	return (error: unknown, kind: CaughtKind, early = false, dropped = 0) => {
-		captureException(error, {
-			tags: { source: kind, ...(early ? { early: "true" } : {}) },
-			// How many errors the early catcher let go past its cap, on each
-			// replayed one, so a burst before the SDK arrived is still visible.
-			...(dropped > 0 ? { extra: { earlyDropped: dropped } } : {}),
-		});
+	return {
+		capture: (error, kind, early = false, dropped = 0) => {
+			captureException(error, {
+				tags: { source: kind, ...(early ? { early: "true" } : {}) },
+				// How many errors the early catcher let go past its cap, on each
+				// replayed one, so a burst before the SDK arrived is still visible.
+				...(dropped > 0 ? { extra: { earlyDropped: dropped } } : {}),
+			});
+		},
+		log: (entry, early = false, dropped = 0) => {
+			sentryLogger[entry.level](entry.message, {
+				...entry.fields,
+				...(early ? { early: true } : {}),
+				...(dropped > 0 ? { earlyDropped: dropped } : {}),
+			});
+			if (!raisesIssue(entry.level) || !entry.error) return;
+			captureException(entry.error, {
+				level: entry.level,
+				tags: {
+					...issueTags(entry.fields),
+					source: "handled",
+					...(early ? { early: "true" } : {}),
+				},
+				fingerprint: issueFingerprint(entry.error, entry.message),
+				...(dropped > 0 ? { extra: { earlyDropped: dropped } } : {}),
+			});
+		},
 	};
 }

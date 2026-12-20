@@ -1,8 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import {
-	challengeRefusal,
 	challengeReport,
-	challengeUnanswered,
 	INTERACTIVE_WAIT_MS,
 	isFailedChallengeCode,
 	loadTurnstile,
@@ -11,6 +9,7 @@ import {
 	type TurnstileAPI,
 	TurnstileChallengeFailed,
 	type TurnstileRenderOptions,
+	TurnstileUnanswered,
 	useTurnstile,
 } from "../../src/lib/turnstile";
 
@@ -92,7 +91,10 @@ describe("loadTurnstile", () => {
 	it("refuses a script that loads without its API", async () => {
 		const pending = loadTurnstile();
 		scripts()[0]?.dispatchEvent(new Event("load"));
-		await expect(pending).rejects.toThrow("loaded without its API");
+		const refused = await pending.catch((caught: unknown) => caught);
+		expect(String(refused)).toContain("loaded without its API");
+		expect(refused).toBeInstanceOf(TurnstileUnanswered);
+		expect((refused as TurnstileUnanswered).reason).toBe("script-empty");
 	});
 });
 
@@ -120,46 +122,58 @@ describe("isFailedChallengeCode", () => {
 	});
 });
 
-describe("challengeRefusal", () => {
-	it("says the check failed and nothing was sent, with the code, under its own name", () => {
-		const failure = new TurnstileChallengeFailed("600010");
-		const report = challengeRefusal("Contact form", "message", failure);
-		expect(report.message).toBe(
-			"Contact form: the spam check failed, and the message was not sent: The Turnstile challenge failed (600010)",
-		);
-		expect(report.name).toBe("SpamCheckRefusal");
-		expect(report.cause).toBe(failure);
-	});
-});
-
-describe("challengeUnanswered", () => {
-	it("says the check gave no answer and nothing was sent, with the cause, under its own name", () => {
-		const cause = new Error("Turnstile sent no token within 20000 ms");
-		const report = challengeUnanswered("Schedule form", "request", cause);
-		expect(report.message).toBe(
-			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 20000 ms",
-		);
-		expect(report.name).toBe("SpamCheckUnanswered");
-		expect(report.cause).toBe(cause);
-	});
-
-	it("words a cause that is no error as text", () => {
-		expect(challengeUnanswered("Contact form", "message", "gone").message).toBe(
-			"Contact form: the spam check gave no answer, and the message was not sent: gone",
-		);
-	});
-});
-
 describe("challengeReport", () => {
-	it("reports a failed challenge as a refusal, and every other rejection as no answer", () => {
+	it("reports a failed challenge as a refusal, in fixed words, with the code as an attribute", () => {
 		const failed = new TurnstileChallengeFailed("600010");
-		expect(challengeReport("Contact form", "message", failed).name).toBe("SpamCheckRefusal");
-		expect(challengeReport("Contact form", "message", failed).cause).toBe(failed);
-		const silent = new Error("Turnstile sent no token within 20000 ms");
-		expect(challengeReport("Schedule form", "request", silent).name).toBe("SpamCheckUnanswered");
-		expect(challengeReport("Schedule form", "request", silent).message).toBe(
-			"Schedule form: the spam check gave no answer, and the request was not sent: Turnstile sent no token within 20000 ms",
+		const report = challengeReport("contact", failed);
+		expect(report.name).toBe("SpamCheckRefusal");
+		expect(report.message).toBe("The contact form did not send");
+		expect(report.attributes).toEqual({
+			form: "contact",
+			reason: "challenge-failed",
+			turnstileCode: "600010",
+		});
+		expect(report.cause).toBe(failed);
+		expect(report).toBeInstanceOf(Error);
+	});
+
+	it("reports a check that gave no answer under its own name, in the same words whatever the cause", () => {
+		const silent = new TurnstileUnanswered("no-token", "Turnstile sent no token within 20000 ms");
+		const empty = new TurnstileUnanswered(
+			"script-empty",
+			"The Turnstile script loaded without its API",
 		);
+		const first = challengeReport("schedule", silent);
+		const second = challengeReport("schedule", empty);
+		expect(first.name).toBe("SpamCheckUnanswered");
+		expect(first.message).toBe("The schedule form did not send");
+		expect(second.message).toBe(first.message);
+		expect(first.attributes).toEqual({ form: "schedule", reason: "no-token" });
+		expect(second.attributes).toEqual({ form: "schedule", reason: "script-empty" });
+		expect(first.cause).toBe(silent);
+	});
+
+	it("carries Cloudflare's code from a widget that errored outside the failed family", () => {
+		const errored = new TurnstileUnanswered(
+			"widget-error",
+			"The Turnstile widget gave an error (110200)",
+			"110200",
+		);
+		expect(challengeReport("contact", errored).attributes).toEqual({
+			form: "contact",
+			reason: "widget-error",
+			turnstileCode: "110200",
+		});
+	});
+
+	it("reports a rejection it does not know, an error or not, as no answer for an unknown reason", () => {
+		for (const cause of [new Error("execute threw"), "gone", undefined]) {
+			const report = challengeReport("contact", cause);
+			expect(report.name).toBe("SpamCheckUnanswered");
+			expect(report.message).toBe("The contact form did not send");
+			expect(report.attributes).toEqual({ form: "contact", reason: "unknown" });
+			expect(report.cause).toBe(cause);
+		}
 	});
 });
 
@@ -218,14 +232,19 @@ describe("useTurnstile", () => {
 		const { result } = mounted();
 		const pending = result.current.token();
 		scripts()[0]?.dispatchEvent(new Event("error"));
-		await expect(pending).rejects.toThrow("The Turnstile script did not load");
+		const failed = await pending.catch((caught: unknown) => caught);
+		expect(String(failed)).toContain("The Turnstile script did not load");
+		expect((failed as TurnstileUnanswered).reason).toBe("script-failed");
 	});
 
 	it("rejects with Cloudflare's code when the challenge errors", async () => {
 		const api = fakeTurnstile((options) => options["error-callback"]("110200"));
 		window.turnstile = api as unknown as TurnstileAPI;
 		const { result } = mounted();
-		await expect(result.current.token()).rejects.toThrow("The Turnstile challenge failed (110200)");
+		const errored = await result.current.token().catch((caught: unknown) => caught);
+		expect(String(errored)).toContain("The Turnstile widget gave an error (110200)");
+		expect(errored).toBeInstanceOf(TurnstileUnanswered);
+		expect(errored).toMatchObject({ reason: "widget-error", code: "110200" });
 	});
 
 	it("rejects a challenge Cloudflare failed as one, with its code", async () => {
@@ -273,7 +292,7 @@ describe("useTurnstile", () => {
 			const error = await result.current.token().catch((caught: unknown) => caught);
 			expect(error).toBeInstanceOf(Error);
 			expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
-			expect((error as Error).message).toBe(`The Turnstile challenge failed (${code})`);
+			expect((error as Error).message).toBe(`The Turnstile widget gave an error (${code})`);
 		},
 	);
 
@@ -282,6 +301,7 @@ describe("useTurnstile", () => {
 		const loading = failed.result.current.token().catch((caught: unknown) => caught);
 		scripts()[0]?.dispatchEvent(new Event("error"));
 		expect(await loading).not.toBeInstanceOf(TurnstileChallengeFailed);
+		expect(await loading).toMatchObject({ reason: "script-failed" });
 		failed.unmount();
 
 		window.turnstile = fakeTurnstile((options) =>
@@ -291,6 +311,7 @@ describe("useTurnstile", () => {
 		const refused = await unsupported.result.current.token().catch((caught: unknown) => caught);
 		expect(String(refused)).toContain("cannot run");
 		expect(refused).not.toBeInstanceOf(TurnstileChallengeFailed);
+		expect(refused).toMatchObject({ reason: "unsupported" });
 		unsupported.unmount();
 
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -301,6 +322,7 @@ describe("useTurnstile", () => {
 		const timedOut = await waiting;
 		expect(String(timedOut)).toContain("no token within");
 		expect(timedOut).not.toBeInstanceOf(TurnstileChallengeFailed);
+		expect(timedOut).toMatchObject({ reason: "no-token" });
 	});
 
 	it("rejects when the browser cannot run the challenge, then and on every later ask", async () => {
@@ -308,7 +330,10 @@ describe("useTurnstile", () => {
 		window.turnstile = api as unknown as TurnstileAPI;
 		const { result } = mounted();
 		await expect(result.current.token()).rejects.toThrow("cannot run the Turnstile challenge");
-		await expect(result.current.token()).rejects.toThrow("cannot run the Turnstile challenge");
+		// The later ask is refused before the widget runs, for the same reason.
+		const later = await result.current.token().catch((caught: unknown) => caught);
+		expect(String(later)).toContain("cannot run the Turnstile challenge");
+		expect(later).toMatchObject({ reason: "unsupported" });
 	});
 
 	it("rejects at once with an error the widget raised before any submit, such as a refused site key", async () => {
@@ -331,7 +356,7 @@ describe("useTurnstile", () => {
 		);
 		await expect(
 			Promise.race([result.current.token().catch((error: Error) => error.message), prompt]),
-		).resolves.toBe("The Turnstile challenge failed (110100)");
+		).resolves.toBe("The Turnstile widget gave an error (110100)");
 		expect(api.execute).not.toHaveBeenCalled();
 	});
 
@@ -430,6 +455,8 @@ describe("useTurnstile", () => {
 		await vi.advanceTimersByTimeAsync(1);
 		await pending;
 		expect(String(settled)).toContain(`no token within ${TOKEN_WAIT_MS} ms`);
+		// The script is on the page and the widget ran, so the reason is the token.
+		expect(settled).toMatchObject({ reason: "no-token" });
 	});
 
 	describe("when Cloudflare asks the visitor to act", () => {
@@ -490,6 +517,7 @@ describe("useTurnstile", () => {
 			await pending;
 			expect(String(settled)).toContain(`within ${INTERACTIVE_WAIT_MS} ms`);
 			expect(settled).not.toBeInstanceOf(TurnstileChallengeFailed);
+			expect(settled).toMatchObject({ reason: "visitor-timeout" });
 			expect(result.current.asking).toBe(false);
 			await vi.waitFor(() => expect(api.remove).toHaveBeenCalledWith("widget-1"));
 		});
@@ -499,19 +527,29 @@ describe("useTurnstile", () => {
 				"Turnstile's own timeout",
 				"timeout-callback",
 				"did not answer the Turnstile challenge in time",
+				"visitor-timeout",
 			],
-			["a token that expired", "expired-callback", "expired before the form sent it"],
-		] as const)("rejects on %s as a check that gave no answer", async (_name, callback, words) => {
-			const { options } = asking();
-			const { result } = mounted();
-			const pending = result.current.token().catch((error: unknown) => error);
-			await vi.waitFor(() => expect(result.current.asking).toBe(true));
-			act(() => options()[callback]());
-			const error = await pending;
-			expect(String(error)).toContain(words);
-			expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
-			expect(result.current.asking).toBe(false);
-		});
+			[
+				"a token that expired",
+				"expired-callback",
+				"expired before the form sent it",
+				"token-expired",
+			],
+		] as const)(
+			"rejects on %s as a check that gave no answer",
+			async (_name, callback, words, reason) => {
+				const { options } = asking();
+				const { result } = mounted();
+				const pending = result.current.token().catch((error: unknown) => error);
+				await vi.waitFor(() => expect(result.current.asking).toBe(true));
+				act(() => options()[callback]());
+				const error = await pending;
+				expect(String(error)).toContain(words);
+				expect(error).not.toBeInstanceOf(TurnstileChallengeFailed);
+				expect(error).toMatchObject({ reason });
+				expect(result.current.asking).toBe(false);
+			},
+		);
 
 		it("still rejects a failed challenge as one after asking", async () => {
 			const { options } = asking();
@@ -542,7 +580,9 @@ describe("useTurnstile", () => {
 	it("refuses with no site key, loading nothing", async () => {
 		const { result } = renderHook(() => useTurnstile(undefined));
 		result.current.prepare();
-		await expect(result.current.token()).rejects.toThrow("no site key");
+		const refused = await result.current.token().catch((caught: unknown) => caught);
+		expect(String(refused)).toContain("no site key");
+		expect(refused).toMatchObject({ reason: "no-site-key" });
 		expect(scripts()).toHaveLength(0);
 	});
 
@@ -652,7 +692,12 @@ describe("useTurnstile when a send is cut short (11.0.1)", () => {
 	it("gives up on a script that never arrives, so the next send adds a fresh one", async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		const first = mounted();
-		const firstSend = watch(first.result.current.token());
+		let firstSaid: unknown;
+		const firstAsk = first.result.current.token();
+		firstAsk.catch((error: unknown) => {
+			firstSaid = error;
+		});
+		const firstSend = watch(firstAsk);
 		const stalled = scripts()[0] as HTMLScriptElement;
 		// Another form on the page joins the same load halfway through its wait.
 		await vi.advanceTimersByTimeAsync(TOKEN_WAIT_MS / 2);
@@ -667,6 +712,10 @@ describe("useTurnstile when a send is cut short (11.0.1)", () => {
 		expect(stalled.isConnected).toBe(false);
 		// The other form is told, not left waiting out its own clock.
 		expect(String(secondSaid)).toContain(`did not load within ${TOKEN_WAIT_MS} ms`);
+		expect(secondSaid).toMatchObject({ reason: "script-stalled" });
+		// The form whose wait ran out hears the script, not the token, as the reason (12.1.0).
+		expect(String(firstSaid)).toContain(`did not load within ${TOKEN_WAIT_MS} ms`);
+		expect(firstSaid).toMatchObject({ reason: "script-stalled" });
 		// Pressing send again adds a fresh script.
 		watch(first.result.current.token());
 		expect(scripts()).toHaveLength(1);
