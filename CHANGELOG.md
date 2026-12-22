@@ -2,6 +2,16 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.1.1
+
+The Facebook App's Browser on iPhone No Longer Raises an Issue.
+
+Nothing to do for a site.
+
+### What Every Site Sees
+
+1. An error reading "undefined is not an object (evaluating 'window.webkit.messageHandlers')" is left out of the reports. It is thrown by the script the Facebook app injects into its built in browser on iOS, not by the site, and joins the two Android webview messages already left out.
+
 ## 12.1.0
 
 A Logger, the Same in the Browser and in a Function, and the Spam Check's Reports on It.

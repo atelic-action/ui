@@ -43,7 +43,19 @@ describe("the browser SDK, set up for errors alone", () => {
 		expect(IGNORE_ERRORS.some((pattern) => pattern.test("Error invoking postMessage: Java"))).toBe(
 			true,
 		);
+		expect(
+			IGNORE_ERRORS.some((pattern) =>
+				pattern.test("undefined is not an object (evaluating 'window.webkit.messageHandlers')"),
+			),
+		).toBe(true);
 		expect(IGNORE_ERRORS.some((pattern) => pattern.test("TypeError: x is undefined"))).toBe(false);
+		expect(
+			IGNORE_ERRORS.some((pattern) =>
+				pattern.test(
+					"undefined is not an object (evaluating 'window.webkit.messageHandlers.chat.postMessage')",
+				),
+			),
+		).toBe(false);
 	});
 
 	it("cuts an event's request to the URL without query or fragment, and the user agent alone", () => {

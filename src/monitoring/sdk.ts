@@ -39,15 +39,22 @@ import { issueFingerprint, issueTags, raisesIssue } from "./logShape";
 /**
  * Noise the reports leave out, kept short on purpose. An error whose top
  * frame is a browser extension's script is the extension's, not the site's.
- * The two messages are the bridges in app webviews (an email app's or a
- * social app's built in browser) failing between the page and the app.
+ * The three messages are the bridges in app webviews (an email app's or a
+ * social app's built in browser) failing between the page and the app: two
+ * on Android, and on iOS the app's own injected script reaching for
+ * `window.webkit.messageHandlers` where the app has not set it up, as the
+ * Facebook app's browser does.
  */
 export const DENY_URLS = [
 	/^chrome-extension:\/\//,
 	/^moz-extension:\/\//,
 	/^safari-(web-)?extension:\/\//,
 ];
-export const IGNORE_ERRORS = [/Java object is gone/, /Error invoking postMessage/];
+export const IGNORE_ERRORS = [
+	/Java object is gone/,
+	/Error invoking postMessage/,
+	/evaluating 'window\.webkit\.messageHandlers'\)/,
+];
 
 /**
  * What an event may carry of its request, matching the server reporter: the
