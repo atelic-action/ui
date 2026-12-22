@@ -226,7 +226,13 @@ export interface SiteConfig {
 		onLight?: string;
 		onDark?: string;
 	};
-	/** Google Fonts stylesheet URL for the theme's font stack. */
+	/**
+	 * The address of a remote stylesheet that serves the theme's fonts, from
+	 * any font host (an Adobe Fonts kit, Google Fonts), which the site's root
+	 * route links from its head; nothing in the package reads it. Defaults to
+	 * none: the site self hosts its faces, as the template does, since a
+	 * remote stylesheet is a request to another host before the text is final.
+	 */
 	fontsHref?: string;
 	nav: NavItem[];
 	/** The site's primary conversion action; rendered in nav, sticky bar, and menus. */

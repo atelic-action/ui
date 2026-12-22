@@ -1,6 +1,7 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { imageSetAttributes } from "../lib/imageSet";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { useWithBase } from "../routing/BasePathProvider";
 import type { ImageSet } from "../types";
 
@@ -15,7 +16,9 @@ export interface FullBleedVideoProps {
 	 * The poster cut at several widths (`sources`, `sizes`, the `ImageSet`
 	 * every lead picture takes), for the browser to fetch the cut the screen
 	 * needs; `poster` stays the picture for a browser that reads no `srcset`.
-	 * The band runs edge to edge, so `sizes` defaults to `100vw`. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. Read only
+	 * The band runs edge to edge, so `sizes` defaults to `100vw`; the poster
+	 * covers a band taller than its shape on a phone, so `leadPoster` from
+	 * `@atelic-action/ui/pictures` gives a set the drawn width. Read only
 	 * with `poster`; defaults to none, the poster alone.
 	 */
 	posterSet?: ImageSet;
@@ -44,6 +47,9 @@ export interface FullBleedVideoProps {
 	playLabel?: string;
 	id?: string;
 }
+
+/** How wide the band draws its poster's box: the full width. */
+const BAND_SIZES = frameSizes(PICTURE_FRAMES.band);
 
 /**
  * A silent, looping video band that runs edge to edge. The poster (the
@@ -152,7 +158,7 @@ export function FullBleedVideo({
 			{poster ? (
 				<img
 					className="fbv-poster"
-					{...imageSetAttributes(posterSet, withBase, "100vw")}
+					{...imageSetAttributes(posterSet, withBase, BAND_SIZES)}
 					src={withBase(poster)}
 					alt={label}
 					decoding="async"

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { CTASection } from "../../src/sections";
 import { site } from "../fixtures/bakery";
 import { image } from "../fixtures/sections";
@@ -485,5 +485,37 @@ export const ReferralThenCloserPhone: Story = {
 			canvas.getByRole("img", { name: promo.alt }).getBoundingClientRect().top,
 		).toBeGreaterThanOrEqual(parts.footnote.getBoundingClientRect().bottom);
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** A lazy picture under a full run's load can take longer than the default second to load. */
+const LAZY = { timeout: 5000 };
+
+/**
+ * A picture cut at three widths, named in the query so each story's cuts are
+ * its own and the one the browser chose can be read off `currentSrc`.
+ */
+const cuts = (story: string) =>
+	[400, 640, 1024].map((width) => ({ src: `${promo.src}?cut=${story}-${width}`, width }));
+
+/**
+ * The picture given as a set of widths: beside the words on a desktop it is
+ * drawn under 600px, so the browser takes the 640 pixel cut.
+ */
+export const PictureWidths: Story = {
+	args: { ...referral, image: { ...promo, sources: cuts("closing") } },
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: promo.alt });
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=closing-640$/), LAZY);
+	},
+};
+
+/** The same picture on a phone, under the words: the 400 pixel cut. */
+export const PictureWidthsPhone: Story = {
+	globals: pin("phone"),
+	args: { ...referral, image: { ...promo, sources: cuts("closing-phone") } },
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: promo.alt });
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=closing-phone-400$/), LAZY);
 	},
 };

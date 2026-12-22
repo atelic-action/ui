@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import { displayDate } from "../lib/displayDate";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { ImageFrame } from "../primitives/ImageFrame";
 import { type ProseBlock, ProseBlocks } from "../primitives/ProseBlocks";
 import { useWithBase } from "../routing/BasePathProvider";
@@ -19,12 +20,19 @@ export interface BlogPostDoc {
 	/**
 	 * The picture the post leads with, under the dateline and above the body,
 	 * loaded at once at high priority. It may carry a set of widths
-	 * (`sources`, `sizes`, the `ImageSet` every lead picture takes); drawn at
-	 * the page's width, its `sizes` defaults to `100vw`.
+	 * (`sources`, `sizes`, the `ImageSet` every lead picture takes); drawn
+	 * across the page's column, its `sizes` defaults to a phone's column,
+	 * `calc(100vw - 32px)`, the widest the column is at any width. A picture
+	 * wider than the frame (21 by 9 from 760px, 16 by 9 below) is drawn wider
+	 * still, so `leadImage` with `PICTURE_FRAMES.post` gives a set the drawn
+	 * width.
 	 */
 	image?: ImageSet & { src: string; alt: string };
 	blocks: ProseBlock[];
 }
+
+/** How wide the post draws its lead picture's box: the column. */
+const LEAD_SIZES = frameSizes(PICTURE_FRAMES.post);
 
 export interface BlogPostProps {
 	doc: BlogPostDoc;
@@ -120,7 +128,7 @@ export function BlogPost({
 						src={doc.image.src}
 						alt={doc.image.alt}
 						sources={doc.image.sources}
-						sizes={doc.image.sizes}
+						sizes={doc.image.sizes || LEAD_SIZES}
 						priority
 					/>
 				) : null}

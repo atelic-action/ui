@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
+import { imageSetAttributes } from "../lib/imageSet";
 import { newTabProps } from "../lib/newTabProps";
 import { telText } from "../lib/phoneText";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { Button } from "../primitives/Button";
 import { TickList } from "../primitives/TickList";
 import type {
@@ -15,6 +17,15 @@ import type {
 import { navIcons } from "./icons";
 import { NavBadge } from "./NavBadge";
 import { isLinkColumn, panelSections } from "./navSections";
+
+/**
+ * How wide the panel draws its pictures, the `sizes` a set takes when it
+ * names none: a picture section at its widest, 340px, and the feature card's
+ * 340px. The shell has already put the base path on every path.
+ */
+const PICTURE_SIZES = frameSizes(PICTURE_FRAMES.menuPicture);
+const FEATURE_SIZES = frameSizes(PICTURE_FRAMES.menuFeature);
+const asGiven = (path: string) => path;
 
 export interface NavMegaPanelProps {
 	id: string;
@@ -176,6 +187,7 @@ function PictureSection({
 		>
 			<img
 				className="nav-mega-picture"
+				{...imageSetAttributes(section.image, asGiven, PICTURE_SIZES)}
 				src={section.image.src}
 				alt={section.image.alt ?? ""}
 				loading="lazy"
@@ -372,6 +384,7 @@ export function NavMegaPanel({ id, group, open, currentPath, onNavigate }: NavMe
 						{feature.image && (
 							<img
 								className="nav-feature-img"
+								{...imageSetAttributes(feature.image, asGiven, FEATURE_SIZES)}
 								src={feature.image.src}
 								alt={feature.image.alt}
 								loading="lazy"

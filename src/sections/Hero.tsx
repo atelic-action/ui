@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { imageSetAttributes } from "../lib/imageSet";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { Eyebrow } from "../primitives";
 import { Button, type ButtonProps } from "../primitives/Button";
 import { useWithBase } from "../routing/BasePathProvider";
@@ -64,8 +65,13 @@ export interface HeroProps {
 	layout?: "overlay" | "split";
 }
 
-/** How wide the split layout draws its photo: 1.15 parts of 2.15 from 900px, the full width below. */
-const SPLIT_SIZES = "(min-width: 900px) 54vw, 100vw";
+/**
+ * How wide the split layout draws its photo's box: 1.15 parts of 2.15 from
+ * 900px, the full width below. The photo covers a box taller than most
+ * pictures' shape, so it is drawn wider than this; `pictureSet` with
+ * `PICTURE_FRAMES.split` gives a set the drawn width.
+ */
+const SPLIT_SIZES = frameSizes(PICTURE_FRAMES.split);
 
 /**
  * The home page's opener: a full bleed image under a scrim (the token

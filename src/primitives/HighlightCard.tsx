@@ -1,7 +1,21 @@
 import type { ReactNode } from "react";
 import { newTabProps } from "../lib/newTabProps";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 import { ImageFrame } from "./ImageFrame";
+
+/**
+ * How wide each layout draws its picture, the `sizes` a set takes when it
+ * names none: the 112px square, the stacked picture across a card (the
+ * column on a phone, at most 460px in a grid), and the wide card's 320px
+ * column (the card's width below 560px).
+ */
+const CARD_SIZES = {
+	compact: frameSizes(PICTURE_FRAMES.cardCompact),
+	stacked: frameSizes(PICTURE_FRAMES.cardStacked),
+	wide: frameSizes(PICTURE_FRAMES.cardWide),
+} as const;
 
 /** One link inside a card, a row under its text: e.g. a page beneath the one the card names. */
 export interface HighlightCardLink {
@@ -44,8 +58,15 @@ export interface HighlightCardProps {
 	 * link as a whole when it has no `links`.
 	 */
 	layout?: "compact" | "wide" | "stacked";
-	/** The picture: a small square beside the text, the wide layout's column, or the stacked layout's top. */
-	image?: { src: string; alt: string };
+	/**
+	 * The picture: a small square beside the text, the wide layout's column,
+	 * or the stacked layout's top. It may carry a set of widths (`sources`,
+	 * `sizes`, the `ImageSet` every picture takes), so a phone fetches a
+	 * phone's cut; its `sizes` defaults to how wide the layout draws it (112px
+	 * compact, at most 460px stacked, 320px wide, a phone's column below).
+	 * Without `sources` the card draws `src` alone.
+	 */
+	image?: ImageSet & { src: string; alt: string };
 	/** The shot brief drawn in the picture's place while there is no `image`; with neither, the card has no picture. */
 	placeholder?: string;
 	/**
@@ -122,6 +143,8 @@ export function HighlightCard({
 		<ImageFrame
 			src={image?.src}
 			alt={image?.alt}
+			sources={image?.sources}
+			sizes={image?.sizes || CARD_SIZES[layout]}
 			placeholder={placeholder}
 			aspectRatio={wide || stacked ? undefined : "1/1"}
 			priority={priority}

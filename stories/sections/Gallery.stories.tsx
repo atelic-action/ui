@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { Gallery } from "../../src/sections";
 import { image, photos, unbroken } from "../fixtures/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
@@ -223,5 +223,48 @@ export const UnbrokenCaption: Story = {
 	args: { photos: [{ ...photos[0], caption: unbroken }] },
 	play: async () => {
 		await expectNoSidewaysScroll();
+	},
+};
+
+/** A lazy picture under a full run's load can take longer than the default second to load. */
+const LAZY = { timeout: 5000 };
+
+/**
+ * A picture cut at three widths, named in the query so each story's cuts are
+ * its own and the one the browser chose can be read off `currentSrc`.
+ */
+const cuts = (src: string, story: string) =>
+	[400, 640, 1024].map((width) => ({ src: `${src}?cut=${story}-${width}`, width }));
+
+/**
+ * The tiles given as sets of widths: three across a desktop, each tile drawn
+ * under 420px, so the browser takes the 640 pixel cut.
+ */
+export const Widths: Story = {
+	args: {
+		photos: photos.slice(0, 3).map((photo, at) => ({
+			...photo,
+			sources: cuts(photo.src ?? "", `tile${at}`),
+		})),
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: "Loaves cooling on a rack" });
+		await expect(img).toHaveAttribute("loading", "lazy");
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=tile0-640$/), LAZY);
+	},
+};
+
+/** The same tiles on a phone, one to a row: the 400 pixel cut. */
+export const WidthsPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		photos: photos.slice(0, 1).map((photo) => ({
+			...photo,
+			sources: cuts(photo.src ?? "", "tile-phone"),
+		})),
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: "Loaves cooling on a rack" });
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=tile-phone-400$/), LAZY);
 	},
 };
