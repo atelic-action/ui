@@ -2839,8 +2839,15 @@
 	   while the band keeps its height. It wears the plain arrow, with its
 	   toggle or as its own control, so its words show no text cursor and the
 	   row no hand; `cursor` sets another on the element. A link inside keeps
-	   its pointer. */
+	   its pointer. It is positioned so its clip holds every item, an
+	   absolutely placed one too (a `.visually-hidden` word): with the band as
+	   their containing block, such items escaped the clip whenever the row
+	   stood still (before the first measure, and under reduced motion), ran
+	   the page thousands of pixels wide, and a phone laid its fixed header
+	   and bars out across that width until the script ran, a layout shift
+	   on every page with a marquee. */
 	.atelic-ui .marquee {
+		position: relative;
 		overflow: hidden;
 		padding-block: 4px;
 		margin-block: -4px;
