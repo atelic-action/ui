@@ -36,7 +36,7 @@ function run(command: string, args: string[], cwd: string, env: Record<string, s
  * package publishes, run by the program its first line names.
  */
 describe("the bin map", () => {
-	it("names the fourteen commands", () => {
+	it("names the fifteen commands", () => {
 		expect(Object.keys(manifest.bin).sort()).toEqual([
 			"atelic-check-access",
 			"atelic-check-base-path",
@@ -47,6 +47,7 @@ describe("the bin map", () => {
 			"atelic-check-wall",
 			"atelic-clean-sitemap",
 			"atelic-contact-canary",
+			"atelic-picture-cuts",
 			"atelic-print-sheets",
 			"atelic-reader-link",
 			"atelic-seal-document",
@@ -89,6 +90,26 @@ describe("the commands' own lines", () => {
 		const result = run("atelic-check-wall", [], site);
 		expect(result.status).toBe(2);
 		expect(result.stderr).toContain("usage: bun run check:wall <host> [path ...]");
+	});
+
+	it("atelic-picture-cuts refuses a flag it does not know", () => {
+		const result = run("atelic-picture-cuts", ["--dry-run"], site);
+		expect(result.status).toBe(1);
+		expect(result.stderr).toContain("unknown --dry-run; the flags are --check, --force, --prune");
+	});
+
+	it("atelic-picture-cuts writes the site's record from the directory it is run in, and --check passes it", () => {
+		mkdirSync(join(site, "src", "content"), { recursive: true });
+		mkdirSync(join(site, "public", "images"), { recursive: true });
+		const written = run("atelic-picture-cuts", [], site);
+		expect(written.status).toBe(0);
+		expect(written.stdout).toContain("[picture-cuts] src/content/images.gen.ts written");
+		expect(readFileSync(join(site, "src", "content", "images.gen.ts"), "utf8")).toContain(
+			"export const pictureDimensions",
+		);
+		const checked = run("atelic-picture-cuts", ["--check"], site);
+		expect(checked.status).toBe(0);
+		expect(checked.stdout).toContain("every image the pages name is there");
 	});
 
 	it("atelic-reader-link with no email prints its usage and exits 1", () => {
