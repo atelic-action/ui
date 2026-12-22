@@ -165,6 +165,24 @@ export const Cards: Story = {
 	},
 };
 
+/**
+ * A list that opens its page (`leadPriority`) loads its first post's picture
+ * at once and at high priority, and only that one.
+ */
+export const LeadPriority: Story = {
+	args: { items: blogPosts.slice(0, 3), layout: "cards", ariaLabel: "Posts", leadPriority: true },
+	play: async ({ canvasElement }) => {
+		const [first, ...rest] = [...canvasElement.querySelectorAll("img")];
+		await expect(first).toHaveAttribute("fetchpriority", "high");
+		await expect(first).not.toHaveAttribute("loading");
+		await expect(rest.length).toBeGreaterThan(0);
+		for (const picture of rest) {
+			await expect(picture).toHaveAttribute("loading", "lazy");
+			await expect(picture).not.toHaveAttribute("fetchpriority");
+		}
+	},
+};
+
 /** The cards held to one row of two, the rest behind the Show All button. */
 export const CardsShowAll: Story = {
 	args: { items: blogPosts, layout: "cards", columns: 2, visibleRows: 1, ariaLabel: "Posts" },
