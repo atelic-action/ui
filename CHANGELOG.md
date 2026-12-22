@@ -2,7 +2,7 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
-## 12.3.1
+## 12.4.0
 
 A Build No Longer Fails on an Outside Picture, and a Wide Card and an Overlay Hero Ask for a Cut Wide Enough.
 
