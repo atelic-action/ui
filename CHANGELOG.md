@@ -2,6 +2,31 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.3.0
+
+Every Picture Ships at the Width It Is Drawn At: the Cuts, the Helper, and Sets on Cards, Galleries, Features, the Closing Band, and the Menu.
+
+Nothing breaks: no prop, option, or export is removed or renamed, and a piece given no set draws exactly the `<img>` it drew before. A site takes the release and then moves its own picture code onto the package (below).
+
+### What Every Site Sees
+
+1. A `BlogPost` lead picture given a set with no `sizes` of its own is sized to the page's column, `calc(100vw - 32px)`, where it was `100vw`, so a phone fetches one step narrower. Nothing looks different.
+2. Nothing else changes until a site hands its pictures over as sets.
+
+### What Is New
+
+1. `atelic-picture-cuts`, a command: it writes `src/content/images.gen.ts` (every WebP's own size, the `pictureDimensions` record) and makes each picture cut the built pages name with ImageMagick, never wider than the picture. `--force` makes them again after a picture's file is replaced, and `--prune` deletes the cuts no page names. `atelic-picture-cuts --check` is the last step of a marketing site's `build`: it fails on a stale record, a page that names an image the build lacks, or a cut that is not the width its name says. The README's [Cutting Pictures](README.md#cutting-pictures) says the order to run it in.
+2. `@atelic-action/ui/pictures`, built so a site's config and records can import it under Node: `pictureSet` turns a picture and the site's `pictureDimensions` into the set a piece takes, its cuts at 640, 800, 1024, and 1600 pixels; given a frame from `PICTURE_FRAMES` it also writes a `sizes` that knows the frame's cover crop, so a picture wider than its box fetches the cut it is really drawn at. `leadImage` and `leadPoster` do the same for a hero, a post, and a video band, and `frameSizes`, `cutPath`, `cutOf`, `cutWidths`, `imageSources`, and `middleSource` are exported beside them.
+3. `HighlightCard`'s `image`, a `BlogIndex` post's `image`, `Gallery`'s photos, `FeatureDetail`'s `image`, `CTASection`'s `image`, and a menu panel's picture section and feature card (`NavPictureSection`, `NavFeature`) take a set of widths (`sources`, `sizes`), the `ImageSet` the lead pictures already take. Each draws it as `srcset` and `sizes`, with a default `sizes` from how wide it draws the picture, and `SiteShell` puts the base path on every cut of a menu picture, as on its `src`.
+4. The split `Hero`, `FullBleedVideo`, and `BlogPost` read their default `sizes` from the same frames.
+5. `SiteConfig`'s `fontsHref` says what it is: a remote font stylesheet from any host, not only Google Fonts.
+
+### What a Site Changes
+
+1. Put `atelic-picture-cuts --check` last in `build`, and delete any script of its own that cuts pictures or checks them.
+2. Build each picture's set with `pictureSet`, `leadImage`, or `leadPoster` from `@atelic-action/ui/pictures`, passing the record from `src/content/images.gen.ts` and the frame the piece draws it in, and delete any helper of its own that resized pictures, chose a fixed cut, or wrote `sizes`.
+3. Run `atelic-picture-cuts --prune`, build, and run it again, so the new sets' cuts exist and the old fixed widths are gone.
+
 ## 12.2.0
 
 A Marquee No Longer Shifts the Page on a Phone, and a Blog's First Picture Loads First.

@@ -139,7 +139,8 @@ Every export, grouped by the entry it is imported from. The Storybook column lin
 | `HighlightCard`, `HighlightCardProps` | `@atelic-action/ui/primitives` | Lifts out one thing (a finished piece of work, an article, an event) as a card, when a page shows a few of them side by side; `HighlightGrid` sets a band of them. | [Primitives/HighlightCard](https://ui.atelic.me/?path=/docs/primitives-highlightcard--docs) |
 | `Bubble`, `ImageFrame`, `ProseBlocks`, `QuoteCard`, `StarRow`, `TickList` | `@atelic-action/ui/primitives` | Holds an icon or a step number in a round tile (`Bubble`), frames an image, sets prose (with its lists, links, and tables), a pull quote, a row of stars, and a tick list. | [Primitives/Bubble](https://ui.atelic.me/?path=/docs/primitives-bubble--docs) |
 | `MarkRow`, `MarkRowProps`, `Mark` | `@atelic-action/ui/primitives` | Shows the marks a business has earned and is licensed to show (a certification, an accreditation, a membership), each whole and unaltered at one height. | [Primitives/MarkRow](https://ui.atelic.me/?path=/docs/primitives-markrow--docs) |
-| `ImageSet`, `ImageSource` | `@atelic-action/ui/primitives`, `@atelic-action/ui/sections` | Gives a page's lead picture a set of widths, so a phone fetches a narrow cut and a wide screen a wide one. | none |
+| `ImageSet`, `ImageSource` | `@atelic-action/ui/primitives`, `@atelic-action/ui/sections` | Gives a picture a set of widths, so a phone fetches a narrow cut and a wide screen a wide one. | none |
+| `pictureSet`, `leadImage`, `leadPoster`, `frameSizes`, `PICTURE_FRAMES`, `PictureFrameName`, `PictureFrame`, `PictureBox`, `PictureDimensions`, `PictureSize`, `CUT_WIDTHS`, `NARROWEST_CUT`, `cutPath`, `cutOf`, `cutWidths`, `imageSources`, `middleSource` | `@atelic-action/ui/pictures` | Turns a picture into the set of widths a piece takes, from the sizes `atelic-picture-cuts` writes, so a site never writes its own resizing or `srcset` code; built, so a site's config can import it ([Cutting Pictures](#cutting-pictures)). | none |
 | `SiteShell` | `@atelic-action/ui/chrome` | Wraps a whole marketing page in its header, footer, and the rest of the chrome; reach for it first, and for the pieces alone only when a page differs. | [Chrome/SiteShell](https://ui.atelic.me/?path=/docs/chrome-siteshell--docs) |
 | `BasePathProvider`, `useBasePath`, `useWithBase`, `joinBase`, `stripBase`, `hasBase`, `normalizeBasePath` | `@atelic-action/ui/routing` | The base path a site is served under, read by every piece that builds a link. | none |
 | `joinBase`, `stripBase`, `hasBase`, `normalizeBasePath` | `@atelic-action/ui/routing/base-path` | The same pure base path helpers, built, for what Node runs. | none |
@@ -843,6 +844,8 @@ The package installs the scripts every artifact site used to carry as files, so 
 | `atelic-clean-sitemap` | Strips fragment and trailing slash duplicates, and links to files, out of `dist/client/sitemap.xml`; says so and passes when a based build wrote none | A marketing site's `build`, after vite |
 | `atelic-check-base-path` | Fails the build when a root path in `dist/client` lacks the base path, or `vercel.json` lacks (or strays from) the two rewrites a based cut needs; a `VITE_BASE_PATH` rehearsal only warns about `vercel.json` off Vercel | Last step of a marketing site's `build` |
 | `atelic-check-images` | Fails the build when `public/images` holds an image over 250 KB, a PNG over 64 KB, or a JPEG that is not a sharing card (`og.jpg` or `<name>-og.jpg`): every photo ships as WebP at about 2x its rendered width (template-marketing's CLAUDE.md, Image budget) | First step of a marketing site's `build` |
+| `atelic-picture-cuts [--force] [--prune]` | Writes `src/content/images.gen.ts`, every WebP's own size, and makes each picture cut the built pages name with ImageMagick; `--force` makes them again after a picture's file is replaced, `--prune` deletes the cuts no page names ([Cutting Pictures](#cutting-pictures)) | By hand, after adding or replacing a picture |
+| `atelic-picture-cuts --check` | Fails the build when `images.gen.ts` is stale, a built page names an image `dist/client` lacks, or a cut is not the width its name says | Last step of a marketing site's `build` |
 | `atelic-contact-canary` | Posts a token bearing test message to `$SITE_URL/api/contact` and passes only on a Resend id and the expected destination (`CONTACT_EXPECTED_TO`, `CONTACT_CANARY_TOKEN`); a `.invalid` `SITE_URL` is the off switch | `check:contact`, run daily by the canary workflow |
 | `atelic-check-forms` | Runs the contact canary against each form a site names, the schedule form too, and fails when any fails; the keys it reads are on `src/scripts/check-forms.ts` (10.15.0) | `check:forms`, run daily by the canary workflow in place of `check:contact` |
 
@@ -1003,7 +1006,7 @@ export default marketingConfig({ site, pages: [{ path: "/blog/first-post" }] });
 
 ```json
 {
-	"build": "tsc -b && vite build && cp dist/client/404/index.html dist/client/404.html && atelic-clean-sitemap && atelic-stamp-health && atelic-check-base-path",
+	"build": "tsc -b && vite build && cp dist/client/404/index.html dist/client/404.html && atelic-clean-sitemap && atelic-stamp-health && atelic-check-base-path && atelic-picture-cuts --check",
 	"check:links": "atelic-check-links",
 	"check:contact": "atelic-contact-canary",
 	"check:forms": "atelic-check-forms"
@@ -1011,6 +1014,16 @@ export default marketingConfig({ site, pages: [{ path: "/blog/first-post" }] });
 ```
 
 `playwright.config.ts` serves the build with `atelic-serve-static`, which serves a based build both under its prefix and without it, as the template's copy did.
+
+### Cutting Pictures
+
+Every picture a site draws ships at the width it is drawn at, never at its file's full size, and the package does the whole of it, so a site writes no resizing or `srcset` code of its own (12.3.0). Three parts:
+
+- **The command,** `atelic-picture-cuts`, run from the site's root. It writes `src/content/images.gen.ts`, the `pictureDimensions` record of every WebP's own width and height in `public/images`, and makes each cut the built pages name beside its picture as `<name>-<width>.webp`, never wider than the picture. Its rules are on `src/scripts/picture-cuts.ts`.
+- **The helper,** `@atelic-action/ui/pictures`. `pictureSet(picture, pictureDimensions, frame)` gives a picture the set of widths every piece that draws one takes, and with the piece's frame from `PICTURE_FRAMES` a `sizes` that knows the frame's cover crop; `leadImage` and `leadPoster` do the same for a hero, a post, and a video band. Each piece's default `sizes` is its frame's widths, so a set handed over without a frame still fetches a phone's cut on a phone. The contract is on `src/lib/pictures.ts`.
+- **The check,** `atelic-picture-cuts --check`, the last step of `build`, which fails on a stale record or a page that names an image the build lacks.
+
+After adding or replacing a picture: run `atelic-picture-cuts` (with `--force` after a replaced file), build, and when the build's check names a missing cut, run `atelic-picture-cuts` again and build again. The first pass writes the record, the build names the cuts the new sets need, and the second pass makes them. `--prune` clears the cuts no page names any longer. The command needs ImageMagick's `magick` only when it has a cut to make.
 
 ### Thinning a Marketing Site
 
