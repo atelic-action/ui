@@ -31,6 +31,14 @@ export interface FullBleedVideoProps {
 	height?: string;
 	/** Shows a pause and play button over the band's corner. Off by default. */
 	controls?: boolean;
+	/**
+	 * Fetches the poster at high priority, for a band that opens its page,
+	 * where the poster is the largest thing a phone paints first. A component
+	 * cannot tell where on a page it sits, so the page says so. Defaults to
+	 * false: the poster still loads at once, at the browser's own priority,
+	 * and never competes with a lead picture above it.
+	 */
+	priority?: boolean;
 	/** The button's names while playing and while paused. */
 	pauseLabel?: string;
 	playLabel?: string;
@@ -57,6 +65,7 @@ export function FullBleedVideo({
 	placeholder,
 	height = "clamp(260px, 42vw, 560px)",
 	controls = false,
+	priority = false,
 	pauseLabel = "Pause the video",
 	playLabel = "Play the video",
 	id,
@@ -147,6 +156,7 @@ export function FullBleedVideo({
 					src={withBase(poster)}
 					alt={label}
 					decoding="async"
+					fetchPriority={priority ? "high" : undefined}
 				/>
 			) : (
 				<div className="fbv-poster ph" role="img" aria-label={label}>

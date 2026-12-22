@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { renderToString } from "react-dom/server";
 import { HighlightCard } from "../../src/primitives";
-import { HighlightGrid } from "../../src/sections";
+import { FullBleedVideo, HighlightGrid } from "../../src/sections";
 import { BlogBrowser } from "../../src/sections/BlogBrowser";
 import { BlogIndex, type BlogIndexItem } from "../../src/sections/BlogIndex";
 
@@ -111,5 +111,31 @@ describe("BlogBrowser raises its first post's picture by default", () => {
 	it("and none when the page turns it off", () => {
 		const html = renderToString(<BlogBrowser hero={hero} items={posts} leadPriority={false} />);
 		expect(loads(html)).toEqual(["lazy", "lazy", "lazy", "lazy"]);
+	});
+});
+
+describe("FullBleedVideo's priority", () => {
+	const band = (priority?: boolean) =>
+		images(
+			renderToString(
+				<FullBleedVideo
+					src="/video/ovens.mp4"
+					poster="/images/ovens.webp"
+					label="The ovens warming"
+					priority={priority}
+				/>,
+			),
+		);
+
+	it("fetches the poster at high priority for a band that opens its page", () => {
+		const [poster] = band(true);
+		expect(high(poster)).toBe(true);
+		expect(eager(poster)).toBe(true);
+	});
+
+	it("leaves the poster at the browser's own priority by default, still loading at once", () => {
+		const [poster] = band();
+		expect(high(poster)).toBe(false);
+		expect(eager(poster)).toBe(true);
 	});
 });
