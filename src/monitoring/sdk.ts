@@ -53,7 +53,7 @@ export const DENY_URLS = [
 export const IGNORE_ERRORS = [
 	/Java object is gone/,
 	/Error invoking postMessage/,
-	/window\.webkit\.messageHandlers/,
+	/evaluating 'window\.webkit\.messageHandlers'\)/,
 ];
 
 /**
