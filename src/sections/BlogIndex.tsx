@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { displayDate } from "../lib/displayDate";
 import { SectionHeading } from "../primitives";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 import { HighlightGrid } from "./HighlightGrid";
 import type { Surface } from "./siteConfig";
 
@@ -14,8 +15,12 @@ export interface BlogIndexItem {
 	publishedAt: string;
 	/** Reading time in minutes, when the caller has computed one. */
 	readingMinutes?: number;
-	/** The post's picture, shown by the `rows` and `cards` layouts. */
-	image?: { src: string; alt: string };
+	/**
+	 * The post's picture, shown by the `rows` and `cards` layouts. It may
+	 * carry a set of widths (`sources`, `sizes`), which its card draws as
+	 * `HighlightCard` does.
+	 */
+	image?: ImageSet & { src: string; alt: string };
 	/** What the post is about, one of a site's few topics; `relatedPosts` reads it. */
 	topic?: string;
 	/** The post's page, when it is not `basePath` and the slug. */

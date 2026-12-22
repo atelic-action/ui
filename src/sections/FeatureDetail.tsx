@@ -1,11 +1,25 @@
 import type { ReactNode } from "react";
 import { newTabProps } from "../lib/newTabProps";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { Eyebrow, Lead } from "../primitives";
 import { Chip } from "../primitives/Chip";
 import { ImageFrame } from "../primitives/ImageFrame";
 import { type Mark, MarkRow } from "../primitives/MarkRow";
 import { TickList } from "../primitives/TickList";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
+
+/**
+ * How wide the photo is drawn, the `sizes` a set takes when it names none:
+ * a phone's column, and beside the copy from 900px half the page (at most
+ * 640px); with the heading above, beside the points once two 440px tracks
+ * fit (at most 660px), or the whole column when nothing sits beside it.
+ */
+const PHOTO_SIZES = {
+	beside: frameSizes(PICTURE_FRAMES.feature),
+	above: frameSizes(PICTURE_FRAMES.featureAbove),
+	alone: frameSizes(PICTURE_FRAMES.featureAboveAlone),
+} as const;
 
 /** A link under a feature row's copy, e.g. to the service's own page. */
 export interface FeatureDetailLink {
@@ -38,7 +52,13 @@ export interface FeatureDetailProps {
 	 * `points`.
 	 */
 	marksOn?: "points" | "media";
-	image?: { src: string; alt: string };
+	/**
+	 * The photo. It may carry a set of widths (`sources`, `sizes`, the
+	 * `ImageSet` every picture takes), so a phone fetches a phone's cut; its
+	 * `sizes` defaults to how wide the row draws it. Without `sources` the row
+	 * draws `src` alone.
+	 */
+	image?: ImageSet & { src: string; alt: string };
 	/** Placeholder label rendered in the media frame until a real image exists. */
 	placeholder?: string;
 	/** Media on the left on wide screens (alternating rows); with the heading above, the photo comes first in the reading order too. Defaults to false. */
@@ -126,10 +146,17 @@ export function FeatureDetail({
 		</>
 	);
 	const aspectRatio = heading === "above" ? "16/10" : "4/3";
+	// With the heading above and no ticks and no link there is nothing to put
+	// beside the photo, so no empty column is rendered and the photo takes the row.
+	const hasPoints = Boolean((ticks && ticks.length > 0) || marksUnderPoints || link);
+	const photoSizes =
+		heading !== "above" ? PHOTO_SIZES.beside : hasPoints ? PHOTO_SIZES.above : PHOTO_SIZES.alone;
 	const frame = (
 		<ImageFrame
 			src={image?.src}
 			alt={image?.alt}
+			sources={image?.sources}
+			sizes={image?.sizes || photoSizes}
 			placeholder={placeholder}
 			aspectRatio={aspectRatio}
 		/>
@@ -151,9 +178,6 @@ export function FeatureDetail({
 	if (heading === "above") {
 		// The photo comes first in the reading order when flipped, so the stacked
 		// row reads as it looks.
-		// With no ticks and no link there is nothing to put beside the photo, so no
-		// empty column is rendered and the photo takes the row.
-		const hasPoints = Boolean((ticks && ticks.length > 0) || marksUnderPoints || link);
 		const copy = hasPoints ? <div className="feature-detail-points">{points}</div> : null;
 		return (
 			<article

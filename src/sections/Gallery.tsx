@@ -1,9 +1,30 @@
 import type { ReactNode } from "react";
+import { imageSetAttributes } from "../lib/imageSet";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { Eyebrow, Lead } from "../primitives";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 import type { Surface } from "./siteConfig";
 
-export interface GalleryPhoto {
+/**
+ * How wide each tile size draws its photo, the `sizes` a set takes when it
+ * names none: a phone's column, half the page from 620px, and a third
+ * (at most 420px) from 960px, or at most 640px in two columns; a small
+ * tile never more than 200px.
+ */
+const TILE_SIZES = {
+	three: frameSizes(PICTURE_FRAMES.gallery),
+	two: frameSizes(PICTURE_FRAMES.galleryTwo),
+	small: frameSizes(PICTURE_FRAMES.gallerySmall),
+} as const;
+
+/**
+ * One tile's photo. It may carry a set of widths (`sources`, `sizes`, the
+ * `ImageSet` every picture takes), so a phone fetches a phone's cut; its
+ * `sizes` defaults to how wide the tile is drawn. Without `sources` the tile
+ * draws `src` alone.
+ */
+export interface GalleryPhoto extends ImageSet {
 	src?: string;
 	/** Alt text: describe the work in the frame, never the brand. */
 	alt?: string;
@@ -60,6 +81,8 @@ export function Gallery({
 }: GalleryProps) {
 	const withBase = useWithBase();
 	const gridClass = size === "sm" ? "gallery-grid gallery-grid-sm" : `gallery-grid cols-${columns}`;
+	const tileSizes =
+		size === "sm" ? TILE_SIZES.small : columns === 2 ? TILE_SIZES.two : TILE_SIZES.three;
 	return (
 		<section
 			id={id}
@@ -79,6 +102,7 @@ export function Gallery({
 								{photo.src ? (
 									<div className="gallery-frame">
 										<img
+											{...imageSetAttributes(photo, withBase, tileSizes)}
 											src={withBase(photo.src)}
 											alt={photo.alt ?? ""}
 											loading="lazy"

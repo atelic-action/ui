@@ -1457,3 +1457,56 @@ export const LinkedGroupEscapeFromLabel: Story = {
 		await expect(label).toHaveFocus();
 	},
 };
+
+/** A lazy picture under a full run's load can take longer than the default second to load. */
+const LAZY = { timeout: 5000 };
+
+/**
+ * A panel's picture and its feature card's picture given as sets of widths,
+ * named in the query so the cut the browser chose can be read off
+ * `currentSrc`: each is drawn 340px wide at most, so the browser takes the
+ * 400 pixel cut, not the panel's full file.
+ */
+export const PanelPictureWidths: Story = {
+	args: {
+		currentPath: "/",
+		links: sectionedLinks.map((group) => ({
+			...group,
+			columns: group.columns?.map((section) =>
+				section.kind === "picture"
+					? {
+							...section,
+							image: {
+								...section.image,
+								sources: [400, 640, 1024].map((width) => ({
+									src: `${section.image.src}?cut=panel-${width}`,
+									width,
+								})),
+							},
+						}
+					: section,
+			),
+			feature: group.feature && {
+				...group.feature,
+				image: {
+					src: "/images/bakery-loop-first-frame.jpg",
+					alt: "The ovens at dawn",
+					sources: [400, 640, 1024].map((width) => ({
+						src: `/images/bakery-loop-first-frame.jpg?cut=card-${width}`,
+						width,
+					})),
+				},
+			},
+		})),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await openGroup(canvas, userEvent, "Menu");
+		// The picture is silent (its caption names the link), so it is reached from the link.
+		const picture = canvas
+			.getByRole("link", { name: "See the morning bake" })
+			.querySelector<HTMLImageElement>("img");
+		await waitFor(() => expect(picture?.currentSrc).toMatch(/cut=panel-400$/), LAZY);
+		const card = canvas.getByRole<HTMLImageElement>("img", { name: "The ovens at dawn" });
+		await waitFor(() => expect(card.currentSrc).toMatch(/cut=card-400$/), LAZY);
+	},
+};

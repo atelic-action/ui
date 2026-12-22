@@ -1,13 +1,23 @@
 import type { ReactNode } from "react";
 import { newTabProps } from "../lib/newTabProps";
+import { frameSizes, PICTURE_FRAMES } from "../lib/pictures";
 import { Eyebrow, Lead } from "../primitives";
 import { PrimaryButton, SecondaryButton } from "../primitives/CallToAction";
 import { ImageFrame } from "../primitives/ImageFrame";
 import { useWithBase } from "../routing/BasePathProvider";
+import type { ImageSet } from "../types";
 import type { SiteConfig, Surface } from "./siteConfig";
 
-/** The picture `CTASection` sets beside its words. */
-export interface CTASectionImage {
+/** How wide the picture is drawn, the `sizes` a set takes when it names none: a phone's column, half the page (at most 640px) from 900px. */
+const PICTURE_SIZES = frameSizes(PICTURE_FRAMES.closing);
+
+/**
+ * The picture `CTASection` sets beside its words. It may carry a set of
+ * widths (`sources`, `sizes`, the `ImageSet` every picture takes), so a phone
+ * fetches a phone's cut; its `sizes` defaults to how wide the band draws it.
+ * Without `sources` the band draws `src` alone.
+ */
+export interface CTASectionImage extends ImageSet {
 	src: string;
 	/**
 	 * What the picture shows, words drawn into it included; with `href` it is
@@ -173,6 +183,8 @@ export function CTASection({
 		<ImageFrame
 			src={image?.src || undefined}
 			alt={image?.alt}
+			sources={image?.sources}
+			sizes={image?.sizes || PICTURE_SIZES}
 			width={image?.width}
 			height={image?.height}
 			placeholder={placeholder}

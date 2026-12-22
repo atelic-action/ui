@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, within } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 import { Button, GridLayout, HighlightCard, ImageFrame } from "../../src/primitives";
 import { journalCards, longWord, menuCards, recentOrders } from "../fixtures/primitives";
 import { expectNoSidewaysScroll } from "../support/geometry";
@@ -522,5 +522,61 @@ export const ButtonInside: Story = {
 		await expect(look(canvas.getByRole("link", { name: "Cakes" }))).toBe(
 			look(canvas.getByRole("link", { name: "Cakes outside" })),
 		);
+	},
+};
+
+/** A lazy picture under a full run's load can take longer than the default second to load. */
+const LAZY = { timeout: 5000 };
+
+/**
+ * A picture cut at three widths, named in the query so each story's cuts are
+ * its own and the one the browser chose can be read off `currentSrc`.
+ */
+const cuts = (src: string, story: string, widths = [400, 640, 1024]) =>
+	widths.map((width) => ({ src: `${src}?cut=${story}-${width}`, width }));
+
+/**
+ * A stacked card given its picture as a set of widths: on a desktop the
+ * browser takes the cut for the 460px the card is drawn at at most, the 640.
+ */
+export const StackedWidths: Story = {
+	args: {
+		layout: "stacked",
+		image: { ...recentOrders[0].image, sources: cuts(recentOrders[0].image.src, "stacked") },
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: "The lemon cake on its stand" });
+		await expect(img).toHaveAttribute("loading", "lazy");
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=stacked-640$/), LAZY);
+	},
+};
+
+/** The same set on a phone: the 400 pixel cut, the phone's, never the desktop's. */
+export const StackedWidthsPhone: Story = {
+	globals: pin("phone"),
+	args: {
+		layout: "stacked",
+		image: {
+			...recentOrders[0].image,
+			sources: cuts(recentOrders[0].image.src, "stacked-phone"),
+		},
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: "The lemon cake on its stand" });
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=stacked-phone-400$/), LAZY);
+	},
+};
+
+/** A compact card's 112px square takes the smallest cut that fills it, never a screen's width. */
+export const CompactWidths: Story = {
+	args: {
+		image: {
+			...recentOrders[0].image,
+			sources: cuts(recentOrders[0].image.src, "compact", [120, 400, 640]),
+		},
+	},
+	play: async ({ canvas }) => {
+		const img = canvas.getByRole<HTMLImageElement>("img", { name: "The lemon cake on its stand" });
+		await waitFor(() => expect(img.currentSrc).toMatch(/cut=compact-120$/), LAZY);
 	},
 };

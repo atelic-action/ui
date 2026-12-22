@@ -56,11 +56,14 @@ export interface ImageSource {
  * The widths a picture comes in, so the browser fetches the smallest file
  * that fills the room the piece draws it in (a phone takes the narrow cut, a
  * wide screen the wide one), rather than one file for every screen. Every
- * piece that draws a page's lead picture takes it beside its one `src`
- * (`Hero`'s `image`, `FullBleedVideo`'s `posterSet`, `ImageFrame`, and a
- * `BlogPost`'s `image`), and renders `srcset` and `sizes` from it on the same
- * `<img>`. Left out, the piece draws its `src` alone, as it always has; the
- * `src` stays the picture for a browser that reads no `srcset`.
+ * piece that draws a picture takes it beside its one `src` (`Hero`'s
+ * `image`, `FullBleedVideo`'s `posterSet`, `ImageFrame`, a `BlogPost`'s
+ * `image`, and since 12.3.0 `HighlightCard`, `Gallery`, `FeatureDetail`,
+ * `CTASection`, and a menu panel's picture and feature card), and renders
+ * `srcset` and `sizes` from it on the same `<img>`. Left out, the piece draws
+ * its `src` alone, as it always has; the `src` stays the picture for a
+ * browser that reads no `srcset`. `pictureSet` in `@atelic-action/ui/pictures`
+ * builds one from a site's generated picture sizes.
  */
 export interface ImageSet {
 	/**
@@ -72,10 +75,14 @@ export interface ImageSet {
 	sources?: ImageSource[];
 	/**
 	 * How wide the picture is drawn, as a `sizes` list, which the browser
-	 * reads to choose among `sources` before any layout. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. Defaults to the
-	 * piece's own width (`100vw` for a full bleed picture, about half the
-	 * screen beside a split hero's copy), so set it only when a site draws the
-	 * picture narrower. Read only with `sources`.
+	 * reads to choose among `sources` before any layout. Defaults to the
+	 * width of the box the piece draws the picture in (`100vw` for a full
+	 * bleed picture, about half the screen beside a split hero's copy). A
+	 * picture drawn with a cover crop in a box whose shape is narrower than
+	 * the picture's is drawn wider than the box (a phone's tall hero is the
+	 * usual case), and a piece never knows its picture's ratio, so
+	 * `pictureSet` with the piece's frame (`PICTURE_FRAMES`) writes the drawn
+	 * width here. Read only with `sources`.
 	 */
 	sizes?: string;
 }
@@ -178,8 +185,13 @@ export interface NavGroupColumn {
 /** A picture section of a nav group: one photo under its caption, the whole of it a link. */
 export interface NavPictureSection {
 	kind: "picture";
-	/** The photo. Its alt defaults to empty, since the caption names the link. */
-	image: { src: string; alt?: string };
+	/**
+	 * The photo. Its alt defaults to empty, since the caption names the link.
+	 * It may carry a set of widths (`sources`, `sizes`, the `ImageSet` every
+	 * picture takes); its `sizes` defaults to the section's widest, 340px.
+	 * Without `sources` the panel draws `src` alone.
+	 */
+	image: ImageSet & { src: string; alt?: string };
 	caption: string;
 	href: string;
 	external?: boolean;
@@ -274,8 +286,13 @@ export interface NavFeature {
 	/** Short reasons, each set beside a tick under the headline. */
 	points?: string[];
 	cta: CallToAction;
-	/** The picture that fills the card above the words. */
-	image?: { src: string; alt: string };
+	/**
+	 * The picture that fills the card above the words. It may carry a set of
+	 * widths (`sources`, `sizes`, the `ImageSet` every picture takes); its
+	 * `sizes` defaults to the card's 340px. Without `sources` the card draws
+	 * `src` alone.
+	 */
+	image?: ImageSet & { src: string; alt: string };
 }
 
 /** A number the header shows, with the words that say whose line it is. */

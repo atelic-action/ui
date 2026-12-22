@@ -6,7 +6,7 @@ import { formatHoursRange } from "../lib/hours";
 import { BasePathProvider } from "../routing/BasePathProvider";
 import { joinBase, normalizeBasePath, stripBase } from "../routing/basePath";
 import type { CTA, Density, NavItem, SiteConfig } from "../sections/siteConfig";
-import type { FooterColumn, NavLink, NavPanelSection } from "../types";
+import type { FooterColumn, ImageSource, NavLink, NavPanelSection } from "../types";
 import { ClosingBar } from "./ClosingBar";
 import { ContactDock } from "./ContactDock";
 import { Copyright } from "./Copyright";
@@ -154,7 +154,14 @@ export function SiteShell({
 	function image<T extends { src: string }>(picture: T): T;
 	function image<T extends { src: string }>(picture: T | undefined): T | undefined;
 	function image<T extends { src: string }>(picture: T | undefined) {
-		return picture && { ...picture, src: withBase(picture.src) };
+		if (!picture) return picture;
+		// A picture's set of widths takes the base on every cut, as its src does.
+		const { sources } = picture as { sources?: ImageSource[] };
+		return {
+			...picture,
+			src: withBase(picture.src),
+			...(sources ? { sources: sources.map((cut) => ({ ...cut, src: withBase(cut.src) })) } : {}),
+		};
 	}
 	const pathname = withBase(stripBase(base, currentPath));
 	const lockup = (logo: SiteConfig["logo"]) => ({
