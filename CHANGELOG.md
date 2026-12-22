@@ -2,6 +2,24 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.2.0
+
+A Marquee No Longer Shifts the Page on a Phone, and a Blog's First Picture Loads First.
+
+Nothing to do for a site: take the release and both fixes arrive. No prop, option, or export is removed or renamed.
+
+### What Every Site Sees
+
+1. A page with a `Marquee` no longer shifts as it loads on a phone. A linked `ProofFact` speaks a pause through a visually hidden span, placed absolutely, and while the row stood still (before its first measure, and always under reduced motion) those spans escaped the row's clip and ran the page thousands of pixels wide. A phone laid its fixed header and bars out across that width until the script ran, then snapped them back: a layout shift on the header (`.nav-inner`) on every such page, and on the schedule form's bottom bar (`.stf-bar`). The row is now positioned, so its clip holds them. Nothing looks different.
+2. `BlogBrowser` loads its first post's picture at once and at high fetch priority, its preload with it, since on a phone that picture is the largest thing painted first. Every other post's picture still waits until it nears the screen.
+
+### What Is New
+
+1. `HighlightCard` takes `priority`, which loads its picture at once and at high fetch priority.
+2. `HighlightGrid` and `BlogIndex` take `leadPriority`, which does the same for the first card alone, for a list that opens its page. Off by default, right for a band lower on a page.
+3. `BlogBrowser` takes `leadPriority`, on by default; `false` turns it off.
+4. `FullBleedVideo` takes `priority`, which fetches the poster at high priority, for a band that opens its page. Off by default, since the component cannot tell where on a page it sits.
+
 ## 12.1.1
 
 The Facebook App's Browser on iPhone No Longer Raises an Issue.
