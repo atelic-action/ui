@@ -9,7 +9,9 @@ import { ImageFrame } from "./ImageFrame";
  * How wide each layout draws its picture, the `sizes` a set takes when it
  * names none: the 112px square, the stacked picture across a card (the
  * column on a phone, at most 460px in a grid), and the wide card's 320px
- * column (the card's width below 560px).
+ * column (the card's width below 560px). The wide picture covers a column as
+ * tall as the card, so a landscape picture is drawn wider than 320px there;
+ * `pictureSet` with `PICTURE_FRAMES.cardWide` gives a set that drawn width.
  */
 const CARD_SIZES = {
 	compact: frameSizes(PICTURE_FRAMES.cardCompact),

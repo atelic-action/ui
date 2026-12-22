@@ -119,9 +119,24 @@ export const PICTURE_FRAMES = {
 		{ media: "(min-width: 700px)", width: "460px", aspect: 16 / 9 },
 		{ width: COLUMN, aspect: 16 / 9 },
 	],
-	/** `HighlightCard`'s wide picture: a 320px column at least 200px tall from 560px, 16 by 9 across the card below. */
+	/**
+	 * `HighlightCard`'s wide picture: a 320px column from 560px, as tall as
+	 * the card (never under 200px), and 16 by 9 across the card below. The
+	 * heights are what a card with a short body and three links was measured
+	 * to stand across the page's column in the practice's theme, rounded up:
+	 * 251px at 900px, 276px at 700px, and 332px at 560px, where the text
+	 * beside the picture is narrowest (the frame steps at 1024px, 700px, and
+	 * 560px, so 900px to 1023px holds the 280px step, a little over). A card with only a short body
+	 * stands 200px, and one with more stands taller still: five links 339px
+	 * from 900px on, and a long body with three links up to 629px at 560px.
+	 * Overstating the height costs a slightly larger file and understating it
+	 * a soft picture, so the frame covers the card with three links; a site
+	 * whose cards stand taller names its own frame.
+	 */
 	cardWide: [
-		{ media: "(min-width: 560px)", width: "320px", height: "200px" },
+		{ media: "(min-width: 1024px)", width: "320px", height: "260px" },
+		{ media: "(min-width: 700px)", width: "320px", height: "280px" },
+		{ media: "(min-width: 560px)", width: "320px", height: "340px" },
 		{ width: COLUMN, aspect: 16 / 9 },
 	],
 	/** `Gallery`'s 4 by 3 tiles in three columns from 960px, two from 620px, one below. */
@@ -163,6 +178,13 @@ export const PICTURE_FRAMES = {
 	menuPicture: [{ width: "340px", height: "440px" }],
 	/** The picture on a menu panel's feature card, desktop only: the 340px card, up to 250px tall above its words. */
 	menuFeature: [{ width: "340px", height: "250px" }],
+	/**
+	 * The overlay `Hero`'s photo, its default layout: the full width, covering
+	 * a hero at least a screen tall (`min-height: 100svh` at every width), so
+	 * on a tall phone a landscape picture is drawn at the screen's height
+	 * times its ratio, far wider than the screen.
+	 */
+	overlay: [{ width: "100vw", height: "100svh" }],
 	/**
 	 * The split `Hero`'s photo: 54% of the page beside the copy from 900px, at
 	 * least `clamp(260px, 36vw, 500px)` tall (taller when the copy is), and the

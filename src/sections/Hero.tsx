@@ -31,7 +31,12 @@ export interface HeroProps {
 	 * a set, `sizes` defaults to `100vw` in the overlay layout and to
 	 * `(min-width: 900px) 54vw, 100vw` in the split one, where the photo takes
 	 * a little over half the hero beside the copy and the full width stacked
-	 * above it. A picture drawn with a cover crop in a box taller than the picture's own ratio is drawn wider than the box (a phone's tall hero is the usual case), so a site sets `sizes` to the drawn width there, for example the box's height times the picture's ratio, or the browser picks too small a cut. The picture loads at once at high priority, set or not.
+	 * above it. A picture drawn with a cover crop in a box taller than the
+	 * picture's own ratio is drawn wider than the box (a phone's tall hero is
+	 * the usual case), so a site builds the set with `leadImage` and the
+	 * layout's frame (`PICTURE_FRAMES.overlay` or `PICTURE_FRAMES.split`),
+	 * whose `sizes` is the drawn width, or the browser picks too small a cut.
+	 * The picture loads at once at high priority, set or not.
 	 */
 	image?: ImageSet & {
 		src: string;
@@ -72,6 +77,14 @@ export interface HeroProps {
  * `PICTURE_FRAMES.split` gives a set the drawn width.
  */
 const SPLIT_SIZES = frameSizes(PICTURE_FRAMES.split);
+
+/**
+ * How wide the overlay layout draws its photo's box: the full width. The
+ * photo covers a hero a screen tall, so on a phone it is drawn far wider
+ * than this; `leadImage` with `PICTURE_FRAMES.overlay` gives a set the drawn
+ * width.
+ */
+const OVERLAY_SIZES = frameSizes(PICTURE_FRAMES.overlay);
 
 /**
  * The home page's opener: a full bleed image under a scrim (the token
@@ -135,7 +148,7 @@ export function Hero({
 	);
 	const media = image ? (
 		<img
-			{...imageSetAttributes(image, withBase, layout === "split" ? SPLIT_SIZES : "100vw")}
+			{...imageSetAttributes(image, withBase, layout === "split" ? SPLIT_SIZES : OVERLAY_SIZES)}
 			src={withBase(image.src)}
 			alt={image.alt}
 			fetchPriority="high"

@@ -21,7 +21,9 @@
  * name says or is no narrower than its picture.
  *
  * A page under a base path names `/proto/images/...`; the image's path is
- * read from `/images/` on, so a based build is checked the same way.
+ * read from `/images/` on, so a based build is checked the same way. Only a
+ * path on the site itself is read: a picture at an outside address, even one
+ * whose path holds `/images/`, is not the site's to cut or check.
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -89,9 +91,29 @@ export function picturesModule(dimensions: PictureDimensions): string {
 	].join("\n");
 }
 
-/** Every WebP under `/images/` a page's HTML names, by its path from `/images/` on. */
+/**
+ * A WebP path on the site itself: an address that starts with one slash,
+ * after a quote (an attribute's, or one HTML escaped inside a style), a
+ * backtick, a space, a comma in a `srcset`, `url(`, a colon, `>`, or an `=`,
+ * then any path segments (a base path such as `/proto`), then `/images/`. An
+ * outside address (`https://host/images/a.webp`) or a protocol relative one
+ * (`//host/images/a.webp`) never matches, since its `/images/` does not
+ * start the address. An absolute address on the page's own origin, which its
+ * canonical link or `og:url` names (how `og:image` writes the site's own
+ * picture), is read as the path it holds: see `namedImages`.
+ */
+const LOCAL_IMAGE =
+	/(?<=^|["'`\s,(=:>]|&quot;|&apos;|&#x27;|&#39;|&#x22;|&#34;)(?:\/[^/"'\s,()?#&]+)*?(\/images\/[^"'\s,)?#]+\.webp)/g;
+
+/** Every WebP under `/images/` on the site a page's HTML names, by its path from `/images/` on. */
 export function namedImages(html: string): string[] {
-	return [...new Set([...html.matchAll(/\/images\/[^"'\s,)?#]+\.webp/g)].map((match) => match[0]))];
+	let read = html;
+	for (const tag of html.matchAll(/<(?:link|meta)\b[^>]*>/g)) {
+		if (!/rel="canonical"|property="og:url"/.test(tag[0])) continue;
+		const origin = tag[0].match(/(?:href|content)="(https?:\/\/[^/"]+)/)?.[1];
+		if (origin) read = read.split(`${origin}/`).join("/");
+	}
+	return [...new Set([...read.matchAll(LOCAL_IMAGE)].map((match) => match[1]))];
 }
 
 /** Every file under `dir` whose name passes `test`. */

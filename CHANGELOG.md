@@ -2,6 +2,26 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.4.0
+
+A Build No Longer Fails on an Outside Picture, and a Wide Card and an Overlay Hero Ask for a Cut Wide Enough.
+
+Nothing breaks: no prop, option, or export is removed or renamed, and a piece given no frame draws exactly the `<img>` it drew before.
+
+### What Every Site Sees
+
+1. `atelic-picture-cuts --check` no longer fails a build on a picture drawn from an outside address. It read any address holding `/images/` as the site's own, so `https://cdn.example.com/images/job.webp` failed the build naming `/images/job.webp`, a file the site could never add. It now reads only a path on the site itself (`/images/...`, or the same under a base path, or an absolute address on the page's own origin as `og:image` writes it), in a `src`, a `srcset`, or a `url(...)`.
+2. A wide `HighlightCard` given a set through `pictureSet` and `PICTURE_FRAMES.cardWide` asks for a cut wide enough. The frame assumed a picture 200px tall, while a card with a short body and three links stands about 251px at 900px wide and up to 332px at 560px, so a sharp screen fetched a cut too narrow for the cover crop. The frame now holds the height a card with three links stands at each width. A card with no set, or a set with its own `sizes`, is unchanged, and so is the card's default `sizes`.
+
+### What Is New
+
+1. `PICTURE_FRAMES.overlay`, the frame of `Hero`'s default layout: the full width over a hero at least a screen tall. A site that builds its hero's set with `leadImage` and this frame gets a `sizes` that knows the crop (`max(100vw, calc((100svh) * 1.5))` for a 3 by 2 picture), so a tall phone fetches the cut the photo is really drawn at, where the bare `100vw` fetched one far too narrow. `Hero`'s own default `sizes` stays `100vw`, read from the frame, since the piece never knows its picture's ratio.
+
+### What a Site Changes
+
+1. A site whose overlay hero takes a set passes `PICTURE_FRAMES.overlay` to `leadImage`, and deletes any `sizes` of its own it wrote for the hero.
+2. A site whose wide cards stand taller than one with three links (five links, or a long body beside a narrow column) names its own frame, as any site may.
+
 ## 12.3.0
 
 Every Picture Ships at the Width It Is Drawn At: the Cuts, the Helper, and Sets on Cards, Galleries, Features, the Closing Band, and the Menu.

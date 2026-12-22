@@ -80,6 +80,57 @@ describe("namedImages", () => {
 	it("reads a path under a base path from /images on", () => {
 		expect(namedImages(`<img src="/proto/images/a-640.webp"/>`)).toEqual(["/images/a-640.webp"]);
 	});
+
+	it("never names a picture at an outside address, whose path is not the site's", () => {
+		const html = `<img src="https://cdn.example.com/images/job.webp"/>
+			<img srcset="https://cdn.example.com/images/job-640.webp 640w, https://cdn.example.com/images/job.webp 1600w"/>
+			<a href="http://example.com/proto/images/b.webp">b</a>
+			<div style="background:url(https://cdn.example.com/images/c.webp)"></div>`;
+		expect(namedImages(html)).toEqual([]);
+	});
+
+	it("names a picture at an address on the page's own origin, as og:image writes it", () => {
+		const html = `<link rel="canonical" href="https://acme.example.com/about"/>
+			<meta property="og:image" content="https://acme.example.com/images/hero-1024.webp"/>
+			<img src="https://cdn.example.com/images/job.webp"/>`;
+		expect(namedImages(html)).toEqual(["/images/hero-1024.webp"]);
+	});
+
+	it("names a path after a backtick, a colon, or an entity quote", () => {
+		const html =
+			'<script>var a = {src:`/images/a.webp`}</script><div style="--bg:/images/b.webp"></div><p data-x=&apos;/images/c.webp&apos;></p><i data-y=&#34;/images/d.webp&#34;></i>';
+		expect(namedImages(html).sort()).toEqual([
+			"/images/a.webp",
+			"/images/b.webp",
+			"/images/c.webp",
+			"/images/d.webp",
+		]);
+	});
+
+	it("never names a picture at a protocol relative address", () => {
+		const html = `<img src="//cdn.example.com/images/a.webp" srcset="//cdn.example.com/images/a-640.webp 640w"/>
+			<div style="background:url(//cdn.example.com/images/b.webp)"></div>`;
+		expect(namedImages(html)).toEqual([]);
+	});
+
+	it("names a local path in src, in a srcset of several, and in url(), beside outside ones", () => {
+		const html = `<img src="/images/a.webp" alt=""/><img src="https://cdn.example.com/images/a.webp"/>
+			<img srcset="/images/b-640.webp 640w, /images/b-1024.webp 1024w,/images/b.webp 1523w"/>
+			<img srcset="https://cdn.example.com/images/b-800.webp 800w, /proto/images/b-800.webp 800w"/>
+			<div style="background:url(/images/c.webp)"></div>
+			<div style="background-image:url(&quot;/proto/images/d.webp&quot;)"></div>
+			<div style="background:url('/images/e.webp')"></div>`;
+		expect(namedImages(html).sort()).toEqual([
+			"/images/a.webp",
+			"/images/b-1024.webp",
+			"/images/b-640.webp",
+			"/images/b-800.webp",
+			"/images/b.webp",
+			"/images/c.webp",
+			"/images/d.webp",
+			"/images/e.webp",
+		]);
+	});
 });
 
 describe("picturesModule", () => {
@@ -230,6 +281,14 @@ describe("pictureCuts", () => {
 			const report = pictureCuts(site, { check: true });
 			expect(report.problems).toEqual([`${GENERATED_FILE} is stale: run \`atelic-picture-cuts\``]);
 			expect(readFileSync(join(site, GENERATED_FILE), "utf8")).not.toContain("new.webp");
+		});
+
+		it("passes a page that draws a picture from an outside address the build never holds", () => {
+			put("public/images/loaf-640.webp", webp(640, 419));
+			page(
+				`<img src="/images/loaf-640.webp"/><img src="https://cdn.example.com/images/job.webp"/><img src="//cdn.example.com/images/job-800.webp"/>`,
+			);
+			expect(pictureCuts(site, { check: true }).problems).toEqual([]);
 		});
 
 		it("fails a page that names an image the build lacks", () => {

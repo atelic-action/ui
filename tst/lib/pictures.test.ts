@@ -118,6 +118,25 @@ describe("frameSizes", () => {
 		expect(frameSizes(PICTURE_FRAMES.menuFeature, 1)).toBe("340px");
 	});
 
+	it("draws the wide card's picture at the height a card with three links stands", () => {
+		// A 3 by 2 picture covers the 320px column at each height times 1.5.
+		expect(frameSizes(PICTURE_FRAMES.cardWide, 3 / 2)).toBe(
+			"(min-width: 1024px) 390px, (min-width: 700px) 420px, (min-width: 560px) 510px, calc(100vw - 32px)",
+		);
+		// A square one is never narrower than the column.
+		expect(frameSizes(PICTURE_FRAMES.cardWide, 1)).toBe(
+			"(min-width: 700px) 320px, (min-width: 560px) 340px, calc(100vw - 32px)",
+		);
+	});
+
+	it("draws the overlay hero's picture at the full width or the screen's height times the ratio", () => {
+		// The box's own width, `Hero`'s default: the frame cannot know the ratio.
+		expect(frameSizes(PICTURE_FRAMES.overlay)).toBe("100vw");
+		// A height in a unit other than pixels stays a calc() inside max(), which a browser reads.
+		expect(frameSizes(PICTURE_FRAMES.overlay, 3 / 2)).toBe("max(100vw, calc((100svh) * 1.5))");
+		expect(frameSizes(PICTURE_FRAMES.overlay, 16 / 9)).toBe("max(100vw, calc((100svh) * 1.778))");
+	});
+
 	it("reads a ratio that is not a number as no ratio", () => {
 		expect(frameSizes(PICTURE_FRAMES.cardCompact, Number.NaN)).toBe("112px");
 		expect(frameSizes(PICTURE_FRAMES.cardCompact, 0)).toBe("112px");
@@ -166,6 +185,20 @@ describe("leadImage and leadPoster", () => {
 		expect(
 			leadImage({ src: "/images/wide.webp", alt: "" }, dimensions, PICTURE_FRAMES.post),
 		).not.toHaveProperty("position");
+	});
+
+	it("give the overlay hero's picture a sizes that knows the screen tall crop", () => {
+		const lead = leadImage(
+			{ src: "/images/loaf.webp", alt: "A country loaf" },
+			dimensions,
+			PICTURE_FRAMES.overlay,
+		);
+		expect(lead.sizes).toBe(
+			`max(100vw, calc((100svh) * ${Math.round((1523 / 996) * 1000) / 1000}))`,
+		);
+		expect(pictureSet({ src: "/images/wide.webp" }, dimensions, PICTURE_FRAMES.overlay).sizes).toBe(
+			"max(100vw, calc((100svh) * 1.779))",
+		);
 	});
 
 	it("pass a lead picture with no size on record through, with its focus", () => {
