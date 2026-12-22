@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { CSSProperties } from "react";
 import { expect, waitFor, within } from "storybook/test";
+import { frameSizes, leadImage, PICTURE_FRAMES } from "../../src/lib/pictures";
 import { Hero } from "../../src/sections";
 import { expectNoSidewaysScroll } from "../support/geometry";
 import { pin } from "../support/viewports";
@@ -383,6 +384,48 @@ export const OverlayWidthsPhone: Story = {
 			name: "Loaves cooling on a rack",
 		});
 		await waitFor(() => expect(photo.currentSrc).toMatch(/cut=overlay-phone-640$/));
+	},
+};
+
+/**
+ * A 3 by 2 picture's set as a site builds it, with `leadImage` and the
+ * overlay's frame, its cuts named in the query as above. The frame gives a
+ * `sizes` that knows the cover crop.
+ */
+const overlayLead = (story: string) => {
+	const lead = leadImage(
+		{ src: "/images/hero.webp", alt: "Loaves cooling on a rack", focus: "27% 35%" },
+		{ "/images/hero.webp": [1800, 1200] },
+		PICTURE_FRAMES.overlay,
+	);
+	return {
+		...lead,
+		src: "/images/bakery-band.svg",
+		sources: lead.sources?.map(({ width }) => ({
+			src: `/images/bakery-band.svg?cut=${story}-${width}`,
+			width,
+		})),
+	};
+};
+
+/**
+ * The overlay's frame on a phone: the hero stands a screen tall, so a 3 by 2
+ * photo is drawn at the screen's height times 1.5, far wider than the screen,
+ * and the browser fetches the 1600 pixel cut where the bare `100vw` takes the
+ * 640 (`OverlayWidthsPhone`).
+ */
+export const OverlayFramePhone: Story = {
+	globals: pin("phone"),
+	args: { image: overlayLead("overlay-frame") },
+	play: async ({ canvas }) => {
+		const photo = canvas.getByRole<HTMLImageElement>("img", {
+			name: "Loaves cooling on a rack",
+		});
+		const sizes = frameSizes(PICTURE_FRAMES.overlay, 1.5);
+		await expect(photo).toHaveAttribute("sizes", sizes);
+		await expect(CSS.supports("width", sizes)).toBe(true);
+		await expect(photo).toHaveStyle({ objectPosition: "27% 35%" });
+		await waitFor(() => expect(photo.currentSrc).toMatch(/cut=overlay-frame-1600$/));
 	},
 };
 
