@@ -25,7 +25,7 @@ Nothing breaks: no prop, option, or export is removed or renamed, and a piece gi
 
 1. Put `atelic-picture-cuts --check` last in `build`, and delete any script of its own that cuts pictures or checks them.
 2. Build each picture's set with `pictureSet`, `leadImage`, or `leadPoster` from `@atelic-action/ui/pictures`, passing the record from `src/content/images.gen.ts` and the frame the piece draws it in, and delete any helper of its own that resized pictures, chose a fixed cut, or wrote `sizes`.
-3. Run `atelic-picture-cuts --prune`, build, and run it again, so the new sets' cuts exist and the old fixed widths are gone.
+3. Run `atelic-picture-cuts`, build, run `atelic-picture-cuts --prune`, and build again, so the new sets' cuts exist and the cuts no page names are gone. An older cut at another width goes too, once its file is as wide as its name says.
 
 ## 12.2.0
 

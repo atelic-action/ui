@@ -24,9 +24,22 @@
  * read from `/images/` on, so a based build is checked the same way.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { cutOf, NARROWEST_CUT, type PictureDimensions } from "../lib/pictures";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import {
+	CUT_WIDTHS,
+	cutOf as cutNamed,
+	NARROWEST_CUT,
+	type PictureDimensions,
+} from "../lib/pictures";
 import { webpSize } from "../lib/webpSize";
 import { IMAGE_BUDGET } from "./check-images";
 
@@ -103,6 +116,15 @@ export const magickResize: Resize = (from, to, width) => {
 	return undefined;
 };
 
+/** A path's cut, only when its width is one the package makes, so it never writes `team-2.webp`. */
+const cutOf = (path: string) => {
+	const cut = cutNamed(path);
+	return cut && (CUT_WIDTHS as readonly number[]).includes(cut.width) ? cut : undefined;
+};
+
+/** A generated module's text with layout and trailing commas ignored, so a formatter's rewrite is not stale. */
+const canon = (text: string) => text.replace(/\s+/g, "").replace(/,([}\]])/g, "$1");
+
 /** The command's work in the site at `cwd`, kept apart from the command line so it can be tested. */
 export function pictureCuts(cwd: string, options: PictureCutsOptions = {}): PictureCutsReport {
 	const lines: string[] = [];
@@ -118,8 +140,11 @@ export function pictureCuts(cwd: string, options: PictureCutsOptions = {}): Pict
 	const sizeOf = (path: string) => webpSize(readFileSync(path));
 	/** Whether a site path is a cut: it names a width, and the picture it is cut from exists. */
 	const isCut = (src: string) => {
-		const cut = cutOf(src);
-		return Boolean(cut && existsSync(local(cut.src)));
+		const cut = cutNamed(src);
+		if (!cut || !existsSync(local(cut.src))) return false;
+		// An older cut at another width counts only when the file is as wide as its name says,
+		// so a picture named `team-2.webp` is never taken for a cut.
+		return cutOf(src) !== undefined || sizeOf(local(src))?.width === cut.width;
 	};
 	const webps = files(imagesDir, (name) => name.endsWith(".webp")).map(sitePath);
 
@@ -140,14 +165,15 @@ export function pictureCuts(cwd: string, options: PictureCutsOptions = {}): Pict
 	);
 
 	if (options.check) {
-		if (current !== generated) problems.push(`${GENERATED_FILE} is stale: run \`${COMMAND}\``);
+		if (current === undefined || canon(current) !== canon(generated))
+			problems.push(`${GENERATED_FILE} is stale: run \`${COMMAND}\``);
 		for (const src of [...named].sort())
 			if (!existsSync(join(buildDir, src)))
 				problems.push(
 					`a built page names ${src}, which is not there: run \`${COMMAND}\`, then build`,
 				);
 		for (const src of webps.filter(isCut)) {
-			const cut = cutOf(src);
+			const cut = cutNamed(src);
 			const own = sizeOf(local(src));
 			const whole = cut && sizeOf(local(cut.src));
 			if (!cut || !own || own.width !== cut.width)
@@ -159,7 +185,10 @@ export function pictureCuts(cwd: string, options: PictureCutsOptions = {}): Pict
 		return { lines, problems };
 	}
 
-	if (current !== generated) writeFileSync(generatedFile, generated);
+	if (current === undefined || canon(current) !== canon(generated)) {
+		mkdirSync(dirname(generatedFile), { recursive: true });
+		writeFileSync(generatedFile, generated);
+	}
 	lines.push(`${GENERATED_FILE} written`);
 
 	if (named.size === 0) lines.push(`no build in ${BUILD_DIR} to read; build, then run this again`);

@@ -185,6 +185,25 @@ describe("pictureCuts", () => {
 		expect(existsSync(join(site, "public/images/loaf.webp"))).toBe(true);
 	});
 
+	it("keeps a picture whose name ends in a number, even with force and prune", () => {
+		put("public/images/team-2.webp", webp(1200, 800));
+		put("public/images/team.webp", webp(1600, 900));
+		page(`<img src="/images/team-2.webp"/>`);
+		pictureCuts(site, { resize, force: true, prune: true });
+		expect(webpSize(readFileSync(join(site, "public/images/team-2.webp")))?.width).toBe(1200);
+	});
+
+	it("takes a formatter's rewrite of the record as fresh", () => {
+		put("public/images/loaf.webp", webp(920, 602));
+		pictureCuts(site, { resize });
+		const file = join(site, GENERATED_FILE);
+		writeFileSync(
+			file,
+			readFileSync(file, "utf8").replace(/\n\t/g, "\n    ").replace("],\n}", "]\n}"),
+		);
+		expect(pictureCuts(site, { check: true }).problems).toEqual([]);
+	});
+
 	it("prunes nothing without a build to read", () => {
 		put("public/images/loaf-920.webp", webp(920, 602));
 		pictureCuts(site, { resize, prune: true });
