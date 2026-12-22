@@ -54,6 +54,13 @@ export interface BlogIndexProps {
 	/** The list's accessible name, when there is no heading. */
 	ariaLabel?: string;
 	/**
+	 * For `rows` and `cards`: loads the first post's picture at once and at
+	 * high fetch priority, for a list that opens its page (`BlogBrowser` sets
+	 * it on its first band). Defaults to false, right for a band of posts
+	 * lower on a page.
+	 */
+	leadPriority?: boolean;
+	/**
 	 * The heading level of each post's title. Defaults to 3 under the band's
 	 * own `title` and 2 without one; a band with no heading that sits under
 	 * another band's heading says its level here.
@@ -110,6 +117,7 @@ export function BlogIndex({
 	descriptions = true,
 	minutesLabel = "min read",
 	ariaLabel,
+	leadPriority = false,
 	headingLevel,
 	id,
 	className,
@@ -136,6 +144,7 @@ export function BlogIndex({
 				showFewerLabel={showFewerLabel}
 				cardHeadingLevel={headingLevel}
 				ariaLabel={ariaLabel}
+				leadPriority={leadPriority}
 				items={items.map((item) => ({
 					id: item.slug,
 					title: item.title,

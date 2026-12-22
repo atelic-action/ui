@@ -28,6 +28,14 @@ interface HighlightGridBase {
 	cardHeadingLevel?: 2 | 3 | 4;
 	/** The list's accessible name, when the band has no heading to name it. */
 	ariaLabel?: string;
+	/**
+	 * Loads the first card's picture at once and at high fetch priority, for
+	 * a grid that opens its page, where that picture is the largest thing a
+	 * phone paints first. Only the first card: the rest of the row and the
+	 * list wait until they near the screen. Defaults to false, right for a
+	 * band lower on a page.
+	 */
+	leadPriority?: boolean;
 	/** The band's background, so adjacent sections never wear the same one. Defaults to the page surface. */
 	surface?: Surface;
 	id?: string;
@@ -97,6 +105,7 @@ export function HighlightGrid({
 	stretch,
 	cardHeadingLevel,
 	ariaLabel,
+	leadPriority = false,
 	surface = "default",
 	id,
 	className,
@@ -108,6 +117,7 @@ export function HighlightGrid({
 		<HighlightCard
 			key={itemId ?? `${at}-${card.href ?? ""}`}
 			{...card}
+			priority={card.priority ?? (leadPriority && at === 0)}
 			layout={layout}
 			headingLevel={cardHeadingLevel ?? (title ? 3 : 2)}
 		/>
