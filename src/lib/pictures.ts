@@ -124,8 +124,9 @@ export const PICTURE_FRAMES = {
 	 * the card (never under 200px), and 16 by 9 across the card below. The
 	 * heights are what a card with a short body and three links was measured
 	 * to stand across the page's column in the practice's theme, rounded up:
-	 * 251px from 900px on, 276px from 700px, and 332px at 560px, where the
-	 * text beside the picture is narrowest. A card with only a short body
+	 * 251px at 900px, 276px at 700px, and 332px at 560px, where the text
+	 * beside the picture is narrowest (the frame steps at 1024px, 700px, and
+	 * 560px, so 900px to 1023px holds the 280px step, a little over). A card with only a short body
 	 * stands 200px, and one with more stands taller still: five links 339px
 	 * from 900px on, and a long body with three links up to 629px at 560px.
 	 * Overstating the height costs a slightly larger file and understating it

@@ -89,6 +89,24 @@ describe("namedImages", () => {
 		expect(namedImages(html)).toEqual([]);
 	});
 
+	it("names a picture at an address on the page's own origin, as og:image writes it", () => {
+		const html = `<link rel="canonical" href="https://acme.example.com/about"/>
+			<meta property="og:image" content="https://acme.example.com/images/hero-1024.webp"/>
+			<img src="https://cdn.example.com/images/job.webp"/>`;
+		expect(namedImages(html)).toEqual(["/images/hero-1024.webp"]);
+	});
+
+	it("names a path after a backtick, a colon, or an entity quote", () => {
+		const html =
+			'<script>var a = {src:`/images/a.webp`}</script><div style="--bg:/images/b.webp"></div><p data-x=&apos;/images/c.webp&apos;></p><i data-y=&#34;/images/d.webp&#34;></i>';
+		expect(namedImages(html).sort()).toEqual([
+			"/images/a.webp",
+			"/images/b.webp",
+			"/images/c.webp",
+			"/images/d.webp",
+		]);
+	});
+
 	it("never names a picture at a protocol relative address", () => {
 		const html = `<img src="//cdn.example.com/images/a.webp" srcset="//cdn.example.com/images/a-640.webp 640w"/>
 			<div style="background:url(//cdn.example.com/images/b.webp)"></div>`;

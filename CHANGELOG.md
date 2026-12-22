@@ -10,8 +10,8 @@ Nothing breaks: no prop, option, or export is removed or renamed, and a piece gi
 
 ### What Every Site Sees
 
-1. `atelic-picture-cuts --check` no longer fails a build on a picture drawn from an outside address. It read any address holding `/images/` as the site's own, so `https://cdn.example.com/images/job.webp` failed the build naming `/images/job.webp`, a file the site could never add. It now reads only a path on the site itself (`/images/...`, or the same under a base path), in a `src`, a `srcset`, or a `url(...)`.
-2. A wide `HighlightCard` given a set through `pictureSet` and `PICTURE_FRAMES.cardWide` asks for a cut wide enough. The frame assumed a picture 200px tall, while a card with a short body and three links stands about 251px from 1024px wide and up to 332px at 560px, so a sharp screen fetched a cut too narrow for the cover crop. The frame now holds the height a card with three links stands at each width. A card with no set, or a set with its own `sizes`, is unchanged, and so is the card's default `sizes`.
+1. `atelic-picture-cuts --check` no longer fails a build on a picture drawn from an outside address. It read any address holding `/images/` as the site's own, so `https://cdn.example.com/images/job.webp` failed the build naming `/images/job.webp`, a file the site could never add. It now reads only a path on the site itself (`/images/...`, or the same under a base path, or an absolute address on the page's own origin as `og:image` writes it), in a `src`, a `srcset`, or a `url(...)`.
+2. A wide `HighlightCard` given a set through `pictureSet` and `PICTURE_FRAMES.cardWide` asks for a cut wide enough. The frame assumed a picture 200px tall, while a card with a short body and three links stands about 251px at 900px wide and up to 332px at 560px, so a sharp screen fetched a cut too narrow for the cover crop. The frame now holds the height a card with three links stands at each width. A card with no set, or a set with its own `sizes`, is unchanged, and so is the card's default `sizes`.
 
 ### What Is New
 
