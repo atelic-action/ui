@@ -363,3 +363,23 @@ export const Phone: Story = {
 		await expectNoSidewaysScroll();
 	},
 };
+
+/**
+ * The first post's picture loads at once and at high priority, since on a
+ * phone it sits under the opener and is the largest thing painted first;
+ * every other post's picture waits until it nears the screen.
+ */
+export const FirstPictureFirst: Story = {
+	args: { layout: "rows", topics: blogTopics },
+	globals: pin("phone"),
+	play: async ({ canvasElement }) => {
+		const [first, ...rest] = [...canvasElement.querySelectorAll("img")];
+		await expect(first).toHaveAttribute("fetchpriority", "high");
+		await expect(first).not.toHaveAttribute("loading");
+		await expect(rest.length).toBeGreaterThan(0);
+		for (const picture of rest) {
+			await expect(picture).toHaveAttribute("loading", "lazy");
+			await expect(picture).not.toHaveAttribute("fetchpriority");
+		}
+	},
+};

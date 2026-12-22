@@ -223,3 +223,17 @@ export const PosterWidthsPhone: Story = {
 		await waitFor(() => expect(poster.currentSrc).toMatch(/cut=poster-640$/));
 	},
 };
+
+/**
+ * A band that opens its page (`priority`) fetches its poster at high
+ * priority, since the poster is then the largest thing painted first. Left
+ * out, the poster still loads at once, at the browser's own priority.
+ */
+export const LeadPoster: Story = {
+	args: { priority: true },
+	play: async ({ canvas }) => {
+		const poster = canvas.getByRole("img", { name: "The ovens warming before the first bake" });
+		await expect(poster).toHaveAttribute("fetchpriority", "high");
+		await expect(poster).not.toHaveAttribute("loading");
+	},
+};

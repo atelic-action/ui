@@ -812,6 +812,26 @@ export const FocusShowsLinkReducedMotion: Story = {
 };
 
 /**
+ * A standing row of linked facts on a phone keeps all of itself inside the
+ * band: the pause a screen reader hears inside each link is placed
+ * absolutely, and the row's clip holds it as it holds the rest, so the page
+ * runs no wider than the screen. A row stands still under reduced motion,
+ * and for everyone before the first measure.
+ */
+export const StandingRowStaysInBand: Story = {
+	args: { ariaLabel: "Ways in", children: manyLinkedFacts },
+	globals: pin("phone"),
+	beforeEach: withReducedMotion,
+	play: async ({ canvas }) => {
+		const region = band(canvas, "Ways in");
+		await expect(region.getAnimations({ subtree: true })).toHaveLength(0);
+		const scroller = rows(region)[0].parentElement?.parentElement as HTMLElement;
+		await expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+		await expectNoSidewaysScroll();
+	},
+};
+
+/**
  * A keyboard focus that arrives in a row a tap let go holds it again: the
  * focused link is brought into the band and the row stands still under it,
  * where the tap's release would have let it drift on.

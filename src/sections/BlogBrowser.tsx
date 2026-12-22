@@ -68,6 +68,13 @@ export interface BlogBrowserProps
 	listLabel?: string;
 	/** What shows when a search matches no post. Defaults to a plain line naming what was typed. */
 	empty?: (query: string) => ReactNode;
+	/**
+	 * Loads the first post's picture at once and at high fetch priority: on
+	 * a phone it sits under the opener and is the largest thing painted
+	 * first. Only that one picture; every other post's waits until it nears
+	 * the screen. Defaults to true.
+	 */
+	leadPriority?: boolean;
 }
 
 /** A search reads a post's title, subtitle, description, and topic. */
@@ -107,7 +114,9 @@ function anchors(topics: string[]): string[] {
  * topic's heading, the bands alternating their grounds from one the opener
  * does not wear (`firstBandGround`). A search hides the
  * posts that do not match and the topics it leaves empty, and while it is
- * typed every match shows, none held behind the Show All button.
+ * typed every match shows, none held behind the Show All button. The
+ * first post's picture loads at once at high priority (`leadPriority`),
+ * the rest as they near the screen.
  */
 export function BlogBrowser({
 	hero,
@@ -124,6 +133,7 @@ export function BlogBrowser({
 	clearLabel,
 	listLabel = "Posts",
 	empty,
+	leadPriority = true,
 	...index
 }: BlogBrowserProps) {
 	return (
@@ -149,6 +159,7 @@ export function BlogBrowser({
 							visibleRows={rows}
 							surface={surface}
 							ariaLabel={listLabel}
+							leadPriority={leadPriority}
 						/>
 					);
 				}
@@ -189,6 +200,7 @@ export function BlogBrowser({
 								layout={layout}
 								visibleRows={rows}
 								surface={ground(at)}
+								leadPriority={leadPriority && at === 0}
 							/>
 						))}
 					</>

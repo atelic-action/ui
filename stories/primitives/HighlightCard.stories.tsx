@@ -54,6 +54,19 @@ export const Picture: Story = {
 	},
 };
 
+/**
+ * The one card that opens its page (`priority`) loads its picture at once and
+ * at high fetch priority; without it the picture waits for the screen.
+ */
+export const PicturePriority: Story = {
+	args: { priority: true },
+	play: async ({ canvas }) => {
+		const picture = canvas.getByRole("img", { name: "The lemon cake on its stand" });
+		await expect(picture).toHaveAttribute("fetchpriority", "high");
+		await expect(picture).not.toHaveAttribute("loading");
+	},
+};
+
 /** No picture: the article's look, an eyebrow over its title and meta line. */
 export const NoPicture: Story = {
 	args: { ...journalCards[0], body: undefined, detail: undefined, image: undefined },

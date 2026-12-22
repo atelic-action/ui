@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { Marquee, ProofFact } from "../../src/sections";
@@ -242,5 +244,26 @@ describe("Marquee's surface", () => {
 		expect(band(row())).toBe(
 			'<section class="marquee-band has-dividers site-row" aria-label="Proof">',
 		);
+	});
+});
+
+describe("Marquee's clip", () => {
+	// The sheet is read as text, since jsdom applies none of it.
+	const sheet = readFileSync(
+		join(import.meta.dirname, "..", "..", "src", "styles", "sections.css"),
+		"utf8",
+	);
+	const rule = (selector: string) =>
+		sheet.match(new RegExp(`\\n\\t${selector.replace(/[.*]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+
+	it("is positioned, so it clips an item placed absolutely as well as the rest (ATE-890)", () => {
+		// A linked fact's spoken pause is a .visually-hidden span, placed
+		// absolutely. With the row unpositioned its containing block was the
+		// band, outside the clip, so whenever the row stood still (before the
+		// first measure, under reduced motion) the spans ran the page thousands
+		// of pixels wide and a phone laid its fixed header out across that.
+		const row = rule(".atelic-ui .marquee");
+		expect(row).toMatch(/overflow: hidden;/);
+		expect(row).toMatch(/position: relative;/);
 	});
 });

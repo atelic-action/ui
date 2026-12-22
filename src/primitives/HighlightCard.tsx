@@ -49,6 +49,13 @@ export interface HighlightCardProps {
 	/** The shot brief drawn in the picture's place while there is no `image`; with neither, the card has no picture. */
 	placeholder?: string;
 	/**
+	 * Loads the picture at once and at high fetch priority, for the one card
+	 * whose picture can be the largest thing a phone paints first: the first
+	 * card of a list that opens its page. Defaults to false, so the picture
+	 * waits until it nears the screen.
+	 */
+	priority?: boolean;
+	/**
 	 * The card's page. A compact card with no `links` becomes the link as a
 	 * whole; a wide card, or one with `links`, links its title. Without it
 	 * the card is plain.
@@ -70,8 +77,9 @@ export interface HighlightCardProps {
  * larger title, a badge, and rows of links. Given `href` a compact card
  * with no links is the link as a whole; otherwise its title is the link,
  * since links may not nest. The picture goes through `ImageFrame` (base
- * path aware, lazy, the shot brief while there is none), and a brief is
- * silent to a screen reader, so it never joins a linked card's name.
+ * path aware, lazy unless `priority`, the shot brief while there is none),
+ * and a brief is silent to a screen reader, so it never joins a linked
+ * card's name.
  */
 export function HighlightCard({
 	title,
@@ -84,6 +92,7 @@ export function HighlightCard({
 	layout = "compact",
 	image,
 	placeholder,
+	priority = false,
 	href,
 	external,
 	newTabLabel = "opens in a new tab",
@@ -115,6 +124,7 @@ export function HighlightCard({
 			alt={image?.alt}
 			placeholder={placeholder}
 			aspectRatio={wide || stacked ? undefined : "1/1"}
+			priority={priority}
 		/>
 	);
 	// In a wide card with a page the picture is a second way to it, for the

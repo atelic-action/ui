@@ -287,3 +287,22 @@ export const Phone: Story = {
 		await expectNoSidewaysScroll();
 	},
 };
+
+/**
+ * A grid that opens its page (`leadPriority`) loads its first card's picture
+ * at once and at high priority, and only that one: the rest of its row waits
+ * for the screen like every card in a band lower on a page.
+ */
+export const LeadPriority: Story = {
+	args: { leadPriority: true },
+	play: async ({ canvasElement }) => {
+		const [first, ...rest] = [...canvasElement.querySelectorAll("img")];
+		await expect(first).toHaveAttribute("fetchpriority", "high");
+		await expect(first).not.toHaveAttribute("loading");
+		await expect(rest).toHaveLength(2);
+		for (const picture of rest) {
+			await expect(picture).toHaveAttribute("loading", "lazy");
+			await expect(picture).not.toHaveAttribute("fetchpriority");
+		}
+	},
+};
