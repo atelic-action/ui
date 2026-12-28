@@ -21,6 +21,8 @@ describe("the browser SDK, set up for errors alone", () => {
 		expect(options?.release).toBe("abc123");
 		expect(options?.environment).toBe("test");
 		expect(options?.tracesSampleRate).toBeUndefined();
+		// A failed fetch reaches the page's own code with its message untouched.
+		expect(options?.enhanceFetchErrorMessages).toBe(false);
 		const names = (options?.integrations ?? []).map((integration) => integration.name).sort();
 		expect(names).toEqual(
 			[
@@ -137,6 +139,14 @@ describe("the trail an event carries", () => {
 			scrubBreadcrumb({ category: "xhr", data: { method: "GET", url: "/api/menu?token=abc" } })
 				?.data,
 		).toEqual({ method: "GET", url: "/api/menu", status_code: undefined });
+	});
+
+	it("drops a user and password from an address, and the payload of a data: one", () => {
+		const cut = (url: string) => scrubBreadcrumb({ category: "xhr", data: { url } })?.data?.url;
+		expect(cut("https://user:secret@api.example.com/menu")).toBe("https://api.example.com/menu");
+		expect(cut("//user@api.example.com/menu")).toBe("//api.example.com/menu");
+		expect(cut("https://api.example.com/users/@me")).toBe("https://api.example.com/users/@me");
+		expect(cut("data:image/png;base64,iVBORw0KGgo=")).toBe("data:");
 	});
 
 	it("keeps where a move between pages left and went, cut the same way", () => {

@@ -21,9 +21,8 @@
  * and 28 KB gzipped, replacing one of 425 KB raw and 141 KB gzipped). The
  * trail (12.5.0) took the chunk, measured alone the same way, from 75.5 KB
  * raw, 26.8 KB gzipped, and 24.2 KB in brotli to 87.4 KB, 30.8 KB, and
- * 27.7 KB. The
- * package carries `@sentry/browser`, so a site needs no Sentry dependency of
- * its own.
+ * 27.7 KB. The package carries `@sentry/browser`, so a site needs no Sentry
+ * dependency of its own.
  */
 import {
 	type Breadcrumb,
@@ -99,9 +98,15 @@ export function scrubRequest<
 	return event;
 }
 
-/** An address with no query string or fragment, or nothing when it is not text. */
+/**
+ * An address with no query string, fragment, or user and password, or nothing
+ * when it is not text. A `data:` address is all payload, so only its scheme
+ * stays.
+ */
 function bareAddress(address: unknown): string | undefined {
-	return typeof address === "string" ? address.replace(/[?#].*$/, "") : undefined;
+	if (typeof address !== "string") return undefined;
+	if (/^data:/i.test(address)) return "data:";
+	return address.replace(/[?#].*$/, "").replace(/^([a-z][\w+.-]*:)?\/\/[^/]*@/i, "$1//");
 }
 
 /** How many steps of the trail an event carries: the newest, the ones nearest the error. */
@@ -169,6 +174,9 @@ export function initSentry({ dsn, release, environment }: SDKOptions): SentryHan
 		beforeSend: scrubRequest,
 		beforeBreadcrumb: scrubBreadcrumb,
 		maxBreadcrumbs: TRAIL_LENGTH,
+		// The trail wraps fetch, and the wrapper by default adds the host to a
+		// failed fetch's message, which the page's own code reads and may show.
+		enhanceFetchErrorMessages: false,
 		integrations: [
 			breadcrumbsIntegration({ dom: false, sentry: false }),
 			eventFiltersIntegration(),
