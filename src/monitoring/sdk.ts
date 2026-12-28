@@ -4,11 +4,14 @@
  * after first paint and only when a DSN is configured.
  *
  * Built from the SDK's parts rather than `init()`: `init()` pulls in every
- * default integration (breadcrumbs, sessions, the browser API wrappers) even
- * when told not to use them, where a client given its integrations by name
- * bundles only those. No tracing, no replay, no breadcrumbs: breadcrumbs
- * would carry the console, the requests a page makes, and what a reader
- * clicked, none of which an error report needs.
+ * default integration (sessions, the browser API wrappers) even when told
+ * not to use them, where a client given its integrations by name bundles
+ * only those. No tracing and no replay. Of the breadcrumbs, the trail an
+ * event carries of what led up to it, only the requests the page made and
+ * the pages it moved between are kept, each cut by `scrubBreadcrumb`: an
+ * error the browser raises with no stack (a request cut off mid flight) can
+ * be read from nothing else. What a reader clicked or typed and the SDK's
+ * own events are never collected.
  *
  * What it weighs (8.1.0): measured alone with esbuild, this chunk is 69.9 KB
  * raw, 24.6 KB gzipped, and 22.3 KB in brotli, where the `@sentry/react`
@@ -16,11 +19,16 @@
  * 136.2 KB, 47.0 KB, and 41.5 KB. A site's own build bundles it with what it
  * shares, so its figures differ (a real site's new chunk measured 81 KB raw
  * and 28 KB gzipped, replacing one of 425 KB raw and 141 KB gzipped). The
+ * trail (12.5.0) took the chunk, measured alone the same way, from 75.5 KB
+ * raw, 26.8 KB gzipped, and 24.2 KB in brotli to 87.4 KB, 30.8 KB, and
+ * 27.7 KB. The
  * package carries `@sentry/browser`, so a site needs no Sentry dependency of
  * its own.
  */
 import {
+	type Breadcrumb,
 	BrowserClient,
+	breadcrumbsIntegration,
 	captureException,
 	dedupeIntegration,
 	defaultStackParser,
@@ -91,6 +99,41 @@ export function scrubRequest<
 	return event;
 }
 
+/** An address with no query string or fragment, or nothing when it is not text. */
+function bareAddress(address: unknown): string | undefined {
+	return typeof address === "string" ? address.replace(/[?#].*$/, "") : undefined;
+}
+
+/** How many steps of the trail an event carries: the newest, the ones nearest the error. */
+export const TRAIL_LENGTH = 30;
+
+/**
+ * What the trail may hold of one step, the SDK's last stop before it is
+ * kept. A request keeps its method, its address with no query string or
+ * fragment, and its status, and a failed one keeps the `error` level the
+ * SDK gave it. A move between pages keeps where it left and where it went,
+ * cut the same way. Each is built again from those alone, so a field a
+ * later SDK adds never rides along, and any other kind of step is dropped.
+ */
+export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
+	const { category, type, level, timestamp, data = {} } = breadcrumb;
+	const kept = { category, type, level, timestamp };
+	if (category === "fetch" || category === "xhr") {
+		return {
+			...kept,
+			data: {
+				method: data.method,
+				url: bareAddress(data.url),
+				status_code: data.status_code,
+			},
+		};
+	}
+	if (category === "navigation") {
+		return { ...kept, data: { from: bareAddress(data.from), to: bareAddress(data.to) } };
+	}
+	return null;
+}
+
 export interface SDKOptions {
 	dsn: string;
 	release?: string;
@@ -124,7 +167,10 @@ export function initSentry({ dsn, release, environment }: SDKOptions): SentryHan
 		denyUrls: DENY_URLS,
 		ignoreErrors: IGNORE_ERRORS,
 		beforeSend: scrubRequest,
+		beforeBreadcrumb: scrubBreadcrumb,
+		maxBreadcrumbs: TRAIL_LENGTH,
 		integrations: [
+			breadcrumbsIntegration({ dom: false, sentry: false }),
 			eventFiltersIntegration(),
 			functionToStringIntegration(),
 			globalHandlersIntegration(),
