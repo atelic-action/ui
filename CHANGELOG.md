@@ -2,6 +2,17 @@
 
 This is the dated record of what each release of `@atelic-action/ui` changed for a site, newest first. The current contract is on the components themselves: each one's doc comments and its page in [the Storybook](https://ui.atelic.me).
 
+## 12.5.0
+
+A Browser Error Report Carries the Requests and Page Moves That Led Up to It.
+
+Nothing breaks: no prop, option, or export is removed or renamed, and a site changes nothing to take it.
+
+### What Every Site Sees
+
+1. Each error a page reports to Sentry now carries a trail of the last 30 requests the page made and moves it made between pages. An error the browser raises with no stack, such as "NetworkError: A network error occurred" when a request is cut off, could not be traced to its request before; the failed request now sits at the end of the trail, marked as an error. A request is its method, its address with no query string or fragment, and its status, never a body or a header. A move is where it left and where it went, cut the same way. What a reader clicked or typed, console output, and the SDK's own events are still never collected. The trail starts when the SDK loads, after first paint, so a request made before then is not in it.
+2. The error reporting script, which a page downloads after first paint, grows by about 4 KB gzipped (26.8 KB to 30.8 KB measured alone).
+
 ## 12.4.0
 
 A Build No Longer Fails on an Outside Picture, and a Wide Card and an Overlay Hero Ask for a Cut Wide Enough.

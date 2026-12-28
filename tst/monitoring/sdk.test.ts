@@ -1,9 +1,16 @@
 import { addEventProcessor, type Event, getClient } from "@sentry/browser";
 import type { HeldLog } from "../../src/monitoring/catcher";
-import { DENY_URLS, IGNORE_ERRORS, initSentry, scrubRequest } from "../../src/monitoring/sdk";
+import {
+	DENY_URLS,
+	IGNORE_ERRORS,
+	initSentry,
+	scrubBreadcrumb,
+	scrubRequest,
+	TRAIL_LENGTH,
+} from "../../src/monitoring/sdk";
 
 describe("the browser SDK, set up for errors alone", () => {
-	it("starts a client with the error integrations and no tracing, replay, or breadcrumbs", () => {
+	it("starts a client with the error integrations, the trail, and no tracing or replay", () => {
 		initSentry({
 			dsn: "https://key@o1.ingest.example.com/42",
 			release: "abc123",
@@ -14,9 +21,12 @@ describe("the browser SDK, set up for errors alone", () => {
 		expect(options?.release).toBe("abc123");
 		expect(options?.environment).toBe("test");
 		expect(options?.tracesSampleRate).toBeUndefined();
+		// A failed fetch reaches the page's own code with its message untouched.
+		expect(options?.enhanceFetchErrorMessages).toBe(false);
 		const names = (options?.integrations ?? []).map((integration) => integration.name).sort();
 		expect(names).toEqual(
 			[
+				"Breadcrumbs",
 				"Dedupe",
 				"EventFilters",
 				"FunctionToString",
@@ -100,6 +110,76 @@ beforeAll(() => {
 });
 beforeEach(() => {
 	seen.length = 0;
+});
+
+describe("the trail an event carries", () => {
+	it("keeps a request's method, bare address, and status, and nothing else of it", () => {
+		expect(
+			scrubBreadcrumb({
+				category: "fetch",
+				type: "http",
+				level: "error",
+				timestamp: 12,
+				message: "a message",
+				data: {
+					method: "POST",
+					url: "https://api.example.com/contact?email=a@b.c#frag",
+					status_code: 500,
+					request_body_size: 120,
+				},
+			}),
+		).toEqual({
+			category: "fetch",
+			type: "http",
+			level: "error",
+			timestamp: 12,
+			data: { method: "POST", url: "https://api.example.com/contact", status_code: 500 },
+		});
+		expect(
+			scrubBreadcrumb({ category: "xhr", data: { method: "GET", url: "/api/menu?token=abc" } })
+				?.data,
+		).toEqual({ method: "GET", url: "/api/menu", status_code: undefined });
+	});
+
+	it("drops a user and password from an address, and the payload of a data: one", () => {
+		const cut = (url: string) => scrubBreadcrumb({ category: "xhr", data: { url } })?.data?.url;
+		expect(cut("https://user:secret@api.example.com/menu")).toBe("https://api.example.com/menu");
+		expect(cut("//user@api.example.com/menu")).toBe("//api.example.com/menu");
+		expect(cut("https://api.example.com/users/@me")).toBe("https://api.example.com/users/@me");
+		expect(cut("data:image/png;base64,iVBORw0KGgo=")).toBe("data:");
+	});
+
+	it("keeps where a move between pages left and went, cut the same way", () => {
+		expect(
+			scrubBreadcrumb({
+				category: "navigation",
+				data: { from: "/menu?token=abc", to: "/contact?email=a@b.c#form" },
+			})?.data,
+		).toEqual({ from: "/menu", to: "/contact" });
+	});
+
+	it("drops every other kind of step: a click, a key, a console line, the SDK's own event", () => {
+		for (const category of ["ui.click", "ui.input", "console", "sentry.event", undefined]) {
+			expect(scrubBreadcrumb({ category, message: "button.send" })).toBeNull();
+		}
+	});
+
+	it("reaches an event through the client: a failed request rides on the error after it", async () => {
+		const { capture } = initSentry({ dsn: "https://key@o1.ingest.example.com/42" });
+		const options = getClient()?.getOptions();
+		expect(options?.beforeBreadcrumb).toBe(scrubBreadcrumb);
+		expect(options?.maxBreadcrumbs).toBe(TRAIL_LENGTH);
+		// A fetch that cannot leave the page: nothing listens on port 9.
+		await fetch("http://127.0.0.1:9/menu?token=abc").catch(() => undefined);
+		capture(new Error("after a cut off request"), "error");
+		await vi.waitFor(() => expect(seen).toHaveLength(1));
+		const requests = (seen[0]?.breadcrumbs ?? []).filter((step) => step.category === "fetch");
+		expect(requests.at(-1)).toMatchObject({
+			level: "error",
+			data: { method: "GET", url: "http://127.0.0.1:9/menu" },
+		});
+		expect(JSON.stringify(seen[0]?.breadcrumbs)).not.toContain("token");
+	});
 });
 
 describe("what a capture carries", () => {
